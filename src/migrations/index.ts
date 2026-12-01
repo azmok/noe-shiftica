@@ -15,6 +15,7 @@ import * as migration_20261124_180000_add_markdown_render from './20261124_18000
 import * as migration_20261125_030000_add_markdown_revision from './20261125_030000_add_markdown_revision';
 import * as migration_20261125_040000_add_markdown_post_manager_settings from './20261125_040000_add_markdown_post_manager_settings';
 import * as migration_20261126_080000_add_mpm_openai_key from './20261126_080000_add_mpm_openai_key';
+import * as migration_20261201_140000_payload_3_94_upgrade from './20261201_140000_payload_3_94_upgrade';
 
 export const migrations = [
   {
@@ -101,5 +102,10 @@ export const migrations = [
     up: migration_20261126_080000_add_mpm_openai_key.up,
     down: migration_20261126_080000_add_mpm_openai_key.down,
     name: '20261126_080000_add_mpm_openai_key',
+  },
+  {
+    up: migration_20261201_140000_payload_3_94_upgrade.up,
+    down: migration_20261201_140000_payload_3_94_upgrade.down,
+    name: '20261201_140000_payload_3_94_upgrade',
   },
 ];

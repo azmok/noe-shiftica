@@ -2,8 +2,31 @@ import { withPayload } from "@payloadcms/next/withPayload";
 import type { NextConfig } from "next";
 import path from "node:path";
 
+// Baseline security headers (all paths, including the standalone /p/<slug> hosted pages).
+const securityHeaders = [
+  // Browsers must always use HTTPS for this host (2 years). Subdomains are not included on
+  // purpose: add `includeSubDomains; preload` only once every subdomain is HTTPS-only.
+  { key: "Strict-Transport-Security", value: "max-age=63072000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
+// Site pages and the admin: forbid framing by other sites (clickjacking) and lock down
+// <base> / plugins. Not applied to /p/<slug> so hosted pages can still be embedded elsewhere.
+// A full script-src CSP is not set yet: articles and hosted pages run inline / custom JS.
+const framingHeaders = [
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  },
+];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Don't advertise the framework/version in an `X-Powered-By` header.
+  poweredByHeader: false,
   // Shares the ISR cache across Cloud Run containers via GCS (see cache-handler.mjs).
   cacheHandler: path.join(process.cwd(), "cache-handler.mjs"),
   // Allow the dev server to accept requests proxied through a Cloudflare quick
@@ -77,10 +100,14 @@ export default {
   ...payloadConfig,
   async headers() {
     const rules = payloadHeaders ? await payloadHeaders() : [];
-    return rules.map((rule) =>
-      rule.source === "/:path*" && rule.headers.some((h) => h.key === "Critical-CH")
-        ? { ...rule, source: "/admin/:path*" }
-        : rule,
-    );
+    return [
+      ...rules.map((rule) =>
+        rule.source === "/:path*" && rule.headers.some((h) => h.key === "Critical-CH")
+          ? { ...rule, source: "/admin/:path*" }
+          : rule,
+      ),
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/:path((?!p/).*)", headers: framingHeaders },
+    ];
   },
 } satisfies NextConfig;

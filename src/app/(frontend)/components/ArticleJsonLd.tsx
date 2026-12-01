@@ -1,4 +1,5 @@
 import Script from 'next/script'
+import { serializeJsonLd } from '@/lib/jsonLd'
 
 const SITE_URL = 'https://noe-shiftica.com'
 const LOGO_URL = 'https://noe-shiftica.com/assets/NS_logo_White.jpg'
@@ -61,7 +62,7 @@ export function ArticleJsonLd({
     <Script
       id="article-json-ld"
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
     />
   )
 }

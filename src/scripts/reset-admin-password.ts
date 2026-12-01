@@ -1,23 +1,25 @@
 import 'dotenv/config'
-import path from 'path'
-import { config } from 'dotenv'
 
 /**
  * Payload Admin Password Reset Script (Local API)
- * 
- * 使い方:
- * 1. 下記の TARGET_EMAIL と NEW_PASSWORD を書き換える。
- * 2. コンソールで実行: npx tsx src/scripts/reset-admin-password.ts
+ *
+ * Usage (values come from the environment so nothing secret is ever committed):
+ *   RESET_EMAIL=you@example.com RESET_PASSWORD='<new strong password>' pnpm tsx src/scripts/reset-admin-password.ts
+ *
+ * The new password is never printed. It also clears the login lockout.
  */
 
 async function main() {
-  // --- ここを書き換える ---
-  const TARGET_EMAIL = 'indexlove0815@icloud.com' // リセットしたい管理者のメール
-  const NEW_PASSWORD = 'jamuojisann00'      // 新しいパスワード
-  // ---------------------
+  const TARGET_EMAIL = process.env.RESET_EMAIL?.trim()
+  const NEW_PASSWORD = process.env.RESET_PASSWORD
 
-  if (TARGET_EMAIL === 'indexlove0815@icloud.com' || NEW_PASSWORD === 'jamuojisann00') {
-    console.warn('⚠️  デフォルト設定のままです。必要に応じて src/scripts/reset-admin-password.ts を編集してください。')
+  if (!TARGET_EMAIL || !NEW_PASSWORD) {
+    console.error('❌ Set RESET_EMAIL and RESET_PASSWORD in the environment.')
+    process.exit(1)
+  }
+  if (NEW_PASSWORD.length < 12) {
+    console.error('❌ RESET_PASSWORD must be at least 12 characters.')
+    process.exit(1)
   }
 
   // Payloadを環境変数込みで動かすための動的インポート
@@ -26,8 +28,6 @@ async function main() {
 
   console.log('🚀 Initializing Payload...')
   const payload = await getPayload({ config: configPromise })
-
-  console.log(`🔍 Searching for user: ${TARGET_EMAIL}...`)
 
   const result = await payload.find({
     collection: 'users',
@@ -38,13 +38,11 @@ async function main() {
   })
 
   if (result.docs.length === 0) {
-    console.error(`❌ User not found with email: ${TARGET_EMAIL}`)
+    console.error('❌ User not found for RESET_EMAIL.')
     process.exit(1)
   }
 
   const user = result.docs[0]
-
-  console.log(`🔓 Updating password for: ${TARGET_EMAIL} (ID: ${user.id})...`)
 
   try {
     await payload.update({
@@ -52,18 +50,14 @@ async function main() {
       id: user.id,
       data: {
         password: NEW_PASSWORD,
-        // Optional: Ensure account is not locked
+        // Ensure account is not locked
         loginAttempts: 0,
         lockUntil: null,
       } as any,
       overrideAccess: true,
     })
 
-    console.log('✅ Password successfully updated!')
-    console.log('--------------------------------------------------')
-    console.log(`User: ${TARGET_EMAIL}`)
-    console.log(`Pass: ${NEW_PASSWORD}`)
-    console.log('--------------------------------------------------')
+    console.log(`✅ Password updated for user ID ${user.id}.`)
     process.exit(0)
   } catch (error) {
     console.error('❌ Failed to update password:', error)

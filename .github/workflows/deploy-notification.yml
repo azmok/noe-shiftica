@@ -4,6 +4,9 @@ on:
   check_run:
     types: [completed]
 
+# The job only sends mail with its own secrets; the GITHUB_TOKEN needs no access.
+permissions: {}
+
 jobs:
   notify:
     # Trigger only on the main branch
@@ -13,7 +16,9 @@ jobs:
       - name: Send Email Notification
         # Trigger only when the specific Firebase App Hosting check completes
         if: github.event.check_run.name == 'App Hosting - Rollout (noe-shiftica/asia-east1/noe-shiftica-backend)'
-        uses: dawidd6/action-send-mail@v3
+        # Pinned to a commit (v3.11.0, what the floating v3 tag pointed to) so a moved tag cannot
+        # swap in different code that receives the Gmail app password.
+        uses: dawidd6/action-send-mail@4226df7daafa6fc901a43789c49bf7ab309066e7 # v3.11.0
         with:
           server_address: smtp.gmail.com
           server_port: 465
