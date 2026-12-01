@@ -1,7 +1,53 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useLivePreview } from '@payloadcms/live-preview-react'
+
+const HEIGHT_MESSAGE = 'html-file-preview-height'
+
+/**
+ * The uploaded HTML runs inside a sandboxed iframe (`allow-scripts` without
+ * `allow-same-origin`), i.e. in a unique opaque origin. Its scripts and inline
+ * handlers still work, but can no longer act with the admin's session the way
+ * they did when the HTML was injected straight into the admin page.
+ * The iframe reports its own height so the card grows with the content.
+ */
+export function buildPreviewDocument(bodyHtml: string, embedCss: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8">${embedCss}
+<style>html,body{margin:0;background:transparent;color:rgba(226,232,240,0.95)}</style></head>
+<body>${bodyHtml}
+<script>(function(){function send(){parent.postMessage({type:'${HEIGHT_MESSAGE}',height:document.documentElement.scrollHeight},'*')}
+if(window.ResizeObserver){new ResizeObserver(send).observe(document.documentElement)}window.addEventListener('load',send);send()})()</script>
+</body></html>`
+}
+
+function SandboxedHtml({ bodyHtml, embedCss }: { bodyHtml: string; embedCss: string }) {
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const [height, setHeight] = useState(400)
+  const srcDoc = useMemo(() => buildPreviewDocument(bodyHtml, embedCss), [bodyHtml, embedCss])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow) return
+      const data = event.data as { type?: unknown; height?: unknown }
+      if (data?.type === HEIGHT_MESSAGE && typeof data.height === 'number' && Number.isFinite(data.height)) {
+        setHeight(Math.min(Math.max(Math.ceil(data.height), 100), 20000))
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+
+  return (
+    <iframe
+      ref={frameRef}
+      title="HTMLプレビュー"
+      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={srcDoc}
+      style={{ width: '100%', height, border: 0, display: 'block', background: 'transparent' }}
+    />
+  )
+}
 
 export function PreviewViewClient({ initialData }: { initialData: any }) {
   const { data } = useLivePreview({
@@ -21,11 +67,8 @@ export function PreviewViewClient({ initialData }: { initialData: any }) {
         </div>
 
         <div style={{ maxWidth: '56rem', margin: '0 auto', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '2rem', padding: '2rem 3rem', boxShadow: '0 25px 50px rgba(0,0,0,0.5)', backdropFilter: 'blur(12px)', position: 'relative', zIndex: 1 }}>
-          {data?.embedCss && (
-            <div dangerouslySetInnerHTML={{ __html: data.embedCss }} />
-          )}
           {data?.bodyHtml ? (
-            <div dangerouslySetInnerHTML={{ __html: data.bodyHtml }} />
+            <SandboxedHtml bodyHtml={data.bodyHtml} embedCss={data.embedCss || ''} />
           ) : (
             <div style={{ color: 'rgba(148,163,184,0.6)', fontStyle: 'italic', textAlign: 'center', padding: '5rem 0' }}>
               HTMLコンテンツが空、またはアップロードされていません。

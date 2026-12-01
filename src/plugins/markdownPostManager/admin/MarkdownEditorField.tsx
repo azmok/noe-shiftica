@@ -320,7 +320,10 @@ export const MarkdownEditorField: React.FC<TextareaFieldClientProps> = (props) =
             />
           </div>
           <div className="noe-mde__prev">
-            <iframe ref={frameRef} title="プレビュー" />
+            {/* allow-same-origin only: the editor still reads/edits the preview DOM (click edit,
+                scroll sync), but scripts and inline handlers in the article never run with the
+                admin's session. */}
+            <iframe ref={frameRef} title="プレビュー" sandbox="allow-same-origin" />
           </div>
         </div>
         {missing.length > 0 && (
