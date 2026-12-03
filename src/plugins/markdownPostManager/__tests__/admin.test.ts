@@ -77,3 +77,53 @@ describe('content sync', () => {
     expect((await syncContentFromMarkdown({ data: { ...data }, originalDoc: { markdownSource: 'new' }, req: req() } as any)).content).toBe('keep')
   })
 })
+
+describe('click edit keeps literal symbols literal', () => {
+  const roundTrip = (text: string) => {
+    const div = document.createElement('div')
+    div.textContent = text
+    const md = normalizeInline(inlineMarkdown(div))
+    const out = document.createElement('div')
+    out.innerHTML = renderMarkdownArticle(md, {}).html
+    return { md, shown: (out.textContent ?? '').trim(), html: out.innerHTML }
+  }
+
+  it.each([
+    '2 * 3 * 4 になる',
+    '<b>タグ</b> を文字として書く',
+    '&lt; は実体参照の書き方',
+    '_強調_ にならない、snake_case はそのまま',
+    '[リンク](./page) ではない',
+    '~~消し線~~ ではない、`コード` でもない、\\ も残る',
+  ])('shows %s exactly as typed after saving', (text) => {
+    const { shown, html } = roundTrip(text)
+    expect(shown).toBe(text)
+    expect(html).not.toMatch(/<(b|em|strong|a|s|del|code)\b/)
+  })
+
+  it('does not litter ordinary words with backslashes', () => {
+    expect(roundTrip('snake_case と A & B').md).toBe('snake_case と A & B')
+  })
+
+  it('keeps inline code containing a backtick intact', () => {
+    const div = document.createElement('div')
+    div.innerHTML = '<code>a`b</code>'
+    const out = document.createElement('div')
+    out.innerHTML = renderMarkdownArticle(inlineMarkdown(div), {}).html
+    expect(out.querySelector('code')?.textContent).toBe('a`b')
+  })
+})
+
+describe('MPM tab editor (public/mpm-app/editor.js) uses the same escaping', () => {
+  it('matches escapeMarkdownText on tricky input', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { escapeMarkdownText } = await import('../admin/blockEdit')
+    const src = readFileSync('public/mpm-app/editor.js', 'utf8')
+    const body = src.match(/function escMdText\(text\) \{[\s\S]*?\n  \}/)?.[0]
+    expect(body).toBeTruthy()
+    const escMdText = new Function(`${body}; return escMdText`)() as (t: string) => string
+    for (const text of ['2 * 3', '<b>x</b> &lt; &', '_a_ snake_case', '[x](y) ~~z~~ `c` \\', '']) {
+      expect(escMdText(text)).toBe(escapeMarkdownText(text))
+    }
+  })
+})

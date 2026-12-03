@@ -105,6 +105,7 @@
   var allBranchCache = null // main 以外の全ブランチ
   var onBranches = {}    // 記事のパス → main と中身が違う（または main に無い）ブランチの一覧（list() で作る）
   var refOverride = {}   // 記事フォルダ → 表示・保存に使うブランチ（ツールバーで選んだもの）
+  var readRefs = {}      // 記事のパス → 最後に読んだブランチ（読んだ所と保存先が違うときの上書き確認に使う）
   var blobCache = {}
 
   function token() { return lsGet(TOKEN_KEY) }
@@ -238,6 +239,7 @@
       var ref = await refFor(path)
       var j = await api('/repos/' + REPO + '/contents/' + enc(path) + '?ref=' + encodeURIComponent(ref))
       shaCache[ref + ':' + path] = j.sha
+      readRefs[path] = ref
       if (j.content != null && j.encoding === 'base64' && j.content) return b64decode(j.content)
       // 1MB を超えるファイルは raw で取る
       var r = await api('/repos/' + REPO + '/contents/' + enc(path) + '?ref=' + encodeURIComponent(ref), { raw: true, headers: { Accept: 'application/vnd.github.raw' } })
@@ -279,6 +281,14 @@
         refOverride[dirOf(path)] = branch
         await draftBranches(true).catch(function () {})
         return { where: branch + ' ブランチ', branch: branch, sha: commit }
+      }
+      // 読んだブランチ（例：ツールバーで選んだ main）と保存先（下書きブランチ）が違うときは、
+      // 保存先の今の中身が「読んだ中身」と同じか確かめる。違えば、保存先の新しい編集を古い中身で消してしまうので止める
+      if (isArticle(path) && original != null && readRefs[path] && readRefs[path] !== branch) {
+        var onTarget = await github.readAt(path, branch)
+        if (onTarget != null && onTarget.replace(/\r\n/g, '\n') !== original) {
+          throw new Error('保存先の ' + branch + ' ブランチの記事は、表示している ' + readRefs[path] + ' の中身と違います。保存すると ' + branch + ' の新しい編集が消えるので、保存をやめました。ツールバーで ' + branch + ' に切り替えてから直してください')
+        }
       }
       var key = branch + ':' + path, sha = shaCache[key]
       if (!sha) { try { sha = (await api('/repos/' + REPO + '/contents/' + enc(path) + '?ref=' + encodeURIComponent(branch))).sha } catch (e) { if (e.status !== 404) throw e } }

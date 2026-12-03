@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeReturnPath } from '@/plugins/draftPreviewGuard/returnPath'
 
 /**
  * Sends the native Payload admin login (`/admin/login`) to our custom 2-step
@@ -14,7 +15,11 @@ export function proxy(request: NextRequest) {
 
   const url = request.nextUrl.clone()
   url.pathname = '/2fa-login'
+  // Keep only the return path (e.g. a draft preview sends ?redirect=/dev/<slug>/preview);
+  // it is validated again on the login page before it is used.
+  const returnTo = request.nextUrl.searchParams.get('redirect')
   url.search = ''
+  if (returnTo) url.searchParams.set('redirect', safeReturnPath(returnTo))
   return NextResponse.redirect(url)
 }
 

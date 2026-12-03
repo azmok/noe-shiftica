@@ -44,3 +44,12 @@ export function checkGitOverwrite(args: {
     reason: `DB の記事は書き出したあとに更新されています（書き出した版 ${baseRevision} / DB の今の版 ${current ?? 'なし'}）。管理画面からもう一度書き出してから直してください。`,
   }
 }
+
+/**
+ * 上書きガードを確かめる必要があるか。送られてきた側か DB 側のどちらかが Markdown 記事なら確かめる。
+ * renderMode を付け忘れた送信（既定は lexical）でも、DB の Markdown 記事を古い内容で上書きしたり、
+ * 表示を lexical に切り替えたりしないようにするため。
+ */
+export function needsGitOverwriteGuard(incomingRenderMode: unknown, existingRenderMode: unknown): boolean {
+  return incomingRenderMode === 'markdown' || existingRenderMode === 'markdown'
+}

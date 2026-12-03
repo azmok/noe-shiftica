@@ -24,6 +24,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const BASE = (process.env.NOE_PAYLOAD_URL || 'https://noe-shiftica.com').replace(/\/$/, '')
 
@@ -178,7 +179,9 @@ async function publish(slug, opts) {
   console.log(`公開しました: ${BASE}${res.url}`)
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)
+// Compare as file URLs: `new URL(import.meta.url).pathname` is `/C:/...` with %20 for spaces on
+// Windows, so the old path comparison never matched there and the script silently did nothing.
+const isMain = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 if (isMain) {
   const { command, target, opts } = parseArgs(process.argv.slice(2))
   const run = command === 'draft' ? draft : command === 'publish' ? publish : null

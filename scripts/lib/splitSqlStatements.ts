@@ -22,17 +22,20 @@ export function splitSqlStatements(text: string): string[] {
       const end = text.indexOf('*/', i + 2)
       i = end === -1 ? text.length : end + 2
     } else if (ch === "'" || ch === '"') {
-      // '' / "" inside the literal is an escaped quote
+      // '' / "" inside the literal is an escaped quote. E'...' strings also escape with a backslash (\').
+      const escapeString = ch === "'" && /[Ee]/.test(text[i - 1] ?? '') && !/[A-Za-z0-9_]/.test(text[i - 2] ?? '')
       i++
       while (i < text.length) {
-        if (text[i] === ch && text[i + 1] === ch) i += 2
+        if (escapeString && text[i] === '\\') i += 2
+        else if (text[i] === ch && text[i + 1] === ch) i += 2
         else if (text[i] === ch) {
           i++
           break
         } else i++
       }
     } else if (ch === '$') {
-      const tag = text.slice(i).match(/^\$[A-Za-z_]*\$/)
+      // Dollar-quote tags may contain digits after the first character ($body1$), but not start with one ($1 is a parameter).
+      const tag = text.slice(i).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/)
       if (tag) {
         const end = text.indexOf(tag[0], i + tag[0].length)
         i = end === -1 ? text.length : end + tag[0].length
