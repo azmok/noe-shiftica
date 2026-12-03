@@ -24,6 +24,16 @@ import { assembleHtmlDocument } from '@/plugins/html-hosting/lib/assemble'
  */
 export const revalidate = 86400
 
+/**
+ * Hosted pages hold arbitrary HTML/JS written in the CMS (by admins or API-key clients).
+ * Served on our own origin, that JS could act with the logged-in admin's cookies.
+ * `sandbox` without `allow-same-origin` runs the page in a unique, opaque origin:
+ * scripts, forms and popups still work, but cookies, localStorage and same-origin
+ * requests to /api are not available to it.
+ */
+const HOSTED_PAGE_CSP =
+  'sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads'
+
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -58,6 +68,8 @@ export async function GET(
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': HOSTED_PAGE_CSP,
+      'X-Content-Type-Options': 'nosniff',
     },
   })
 }
