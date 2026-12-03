@@ -189,6 +189,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -208,6 +209,7 @@ export interface User {
 export interface Media {
   id: number;
   alt?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -617,6 +619,7 @@ export interface Video {
    * 空なら、ファイル名が入ります
    */
   alt?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -761,6 +764,7 @@ export interface ApiClient {
   enableAPIKey?: boolean | null;
   apiKey?: string | null;
   apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   collection: 'api-clients';
 }
 /**
@@ -903,6 +907,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -919,6 +924,7 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1155,6 +1161,7 @@ export interface HtmlFilesSelect<T extends boolean = true> {
  */
 export interface VideosSelect<T extends boolean = true> {
   alt?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1283,6 +1290,7 @@ export interface ApiClientsSelect<T extends boolean = true> {
   enableAPIKey?: T;
   apiKey?: T;
   apiKeyIndex?: T;
+  hasAPIKey?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1345,6 +1353,9 @@ export interface MarkdownPostManagerSetting {
    * 末尾4文字だけ表示しています
    */
   tokenHint?: string | null;
+  /**
+   * 変更するときだけ入力して保存してください。画像生成と編集を許可したプロジェクトキーを使います。
+   */
   openaiKey?: string | null;
   openaiKeyEncrypted?: string | null;
   openaiKeyHint?: string | null;

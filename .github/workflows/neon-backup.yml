@@ -5,6 +5,9 @@ on:
     branches:
       - main
 
+# Only calls the Neon API with its own secret; the GITHUB_TOKEN needs no access.
+permissions: {}
+
 jobs:
   backup:
     runs-on: ubuntu-latest

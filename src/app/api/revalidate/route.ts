@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { timingSafeEqual } from 'crypto';
+
+/** Constant-time string comparison (no early exit that leaks how many characters matched). */
+function secretsMatch(given: string, expected: string): boolean {
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * POST /api/revalidate
@@ -22,10 +30,10 @@ import { revalidatePath } from 'next/cache';
 export async function POST(req: NextRequest) {
     const { secret, slug, collection } = await req.json().catch(() => ({}));
 
-    const trimmedSecret = secret?.trim();
+    const trimmedSecret = typeof secret === 'string' ? secret.trim() : '';
     const serverSecret = process.env.REVALIDATE_SECRET?.trim();
 
-    if (!trimmedSecret || trimmedSecret !== serverSecret) {
+    if (!trimmedSecret || !serverSecret || !secretsMatch(trimmedSecret, serverSecret)) {
         return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
@@ -53,7 +61,8 @@ export async function POST(req: NextRequest) {
         revalidatedPaths.push(basePath);
     }
 
-    if (hasSlugRoute && slug && typeof slug === 'string') {
+    // Only single-segment slugs: keeps the revalidated path (and the pre-warm fetch below) inside basePath.
+    if (hasSlugRoute && typeof slug === 'string' && slug.length <= 300 && !/[\/\\?#\s]/.test(slug) && !/^\.+$/.test(slug)) {
         revalidatePath(`${basePath}/${slug}`);
         revalidatedPaths.push(`${basePath}/${slug}`);
     }

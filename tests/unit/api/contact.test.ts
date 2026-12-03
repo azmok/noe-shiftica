@@ -204,3 +204,50 @@ describe('POST /api/contact — Resend error handling', () => {
     expect(body.error).toContain('管理者宛')
   })
 })
+
+describe('POST /api/contact — abuse protection', () => {
+  const withIp = (body: unknown, ip: string) =>
+    new Request('http://localhost/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `${ip}, 10.0.0.1` },
+      body: JSON.stringify(body),
+    })
+
+  it('escapes HTML in every user-supplied value', async () => {
+    await POST(
+      makeRequest({
+        name: '<img src=x onerror=alert(1)>',
+        email: 'victim@example.com',
+        message: '<a href="https://evil.example">click</a>',
+        budget: '<b>1</b>',
+        hearingData: { data: { q1: ['<script>x</script>'] }, subData: { q1: { '<script>x</script>': '<i>sub</i>' } } },
+      })
+    )
+    for (const call of mockSend.mock.calls) {
+      const html: string = call[0].html
+      expect(html).not.toMatch(/<img|<a href|<script|<b>1|<i>sub/)
+      expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    }
+  })
+
+  it('rejects malformed email addresses', async () => {
+    const res = await POST(makeRequest({ name: 'A', email: 'not-an-email', message: 'hi' }))
+    expect(res.status).toBe(400)
+    expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it('does not leak provider error details', async () => {
+    mockSend.mockResolvedValueOnce({ data: null, error: { message: 'internal key info' } })
+    const res = await POST(makeRequest({ name: 'A', email: 'a@example.com', message: 'hi' }))
+    expect(JSON.stringify(await res.json())).not.toContain('internal key info')
+  })
+
+  it('rate-limits repeated submissions from the same IP', async () => {
+    const body = { name: 'A', email: 'a@example.com', message: 'hi' }
+    const statuses: number[] = []
+    for (let i = 0; i < 6; i++) statuses.push((await POST(withIp(body, '203.0.113.9'))).status)
+    expect(statuses.slice(0, 5)).toEqual([200, 200, 200, 200, 200])
+    expect(statuses[5]).toBe(429)
+    expect((await POST(withIp(body, '203.0.113.10'))).status).toBe(200)
+  })
+})

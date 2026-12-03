@@ -12,7 +12,7 @@ test('admin login flow redirects to dashboard', async ({ page }) => {
 
   // Enter credentials
   // Regex to handle " *" suffix in labels like "Email *"
-  await page.getByLabel(/email/i).fill(process.env.TEST_ADMIN_EMAIL || 'indexlove0815@icloud.com');
+  await page.getByLabel(/email/i).fill(process.env.TEST_ADMIN_EMAIL || 'admin@example.com');
   await page.getByLabel(/password/i).fill(process.env.TEST_ADMIN_PASSWORD || '');
   
   // Submit the form

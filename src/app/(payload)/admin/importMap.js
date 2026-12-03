@@ -51,12 +51,13 @@ import { PasskeyLoginButton as PasskeyLoginButton_d7a1b4b0077cb667ecf280d863b00b
 import { NavLink as NavLink_d83026ee864eb0ea147e17bd51c1c061 } from '@/plugins/markdownPostManager/manager/NavLink'
 import { DashboardCard as DashboardCard_efd9a6222b51a23ae390e16de1d261da } from '@/plugins/markdownPostManager/manager/DashboardCard'
 import { ImageCompressionProvider as ImageCompressionProvider_c34b7dbb3c2c11e547e0da439e2c7bbc } from '@/components/admin/ImageCompressionProvider'
-import { GcsClientUploadHandler as GcsClientUploadHandler_06e62ca02c7c441053a9b643e5545934 } from '@payloadcms/storage-gcs/client'
 import { PanelResizerProvider as PanelResizerProvider_e663389a985a61c76b0f3ac628630696 } from '@/plugins/panelResizer/Provider'
+import { GcsClientUploadHandler as GcsClientUploadHandler_06e62ca02c7c441053a9b643e5545934 } from '@payloadcms/storage-gcs/client'
 import { ManagerView as ManagerView_e2a4c7cca7b8987041ac0c16ff4f2c89 } from '@/plugins/markdownPostManager/manager/ManagerView'
 import { PreviewView as PreviewView_f2bb3e5404c34e473bc1ff306c08df18 } from '@/plugins/html-file-manager/views/PreviewView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
+/** @type import('payload').ImportMap */
 export const importMap = {
   "@/app/(frontend)/components/admin/LogoutButton#LogoutButton": LogoutButton_85bdf7120c06e19fdb8ed6d31a66cd01,
   "@/components/admin/PasskeyRegisterButton#PasskeyRegisterButton": PasskeyRegisterButton_f396d2424da1bbce880b082c7eb637c8,
@@ -111,8 +112,8 @@ export const importMap = {
   "@/plugins/markdownPostManager/manager/NavLink#NavLink": NavLink_d83026ee864eb0ea147e17bd51c1c061,
   "@/plugins/markdownPostManager/manager/DashboardCard#DashboardCard": DashboardCard_efd9a6222b51a23ae390e16de1d261da,
   "@/components/admin/ImageCompressionProvider#ImageCompressionProvider": ImageCompressionProvider_c34b7dbb3c2c11e547e0da439e2c7bbc,
-  "@payloadcms/storage-gcs/client#GcsClientUploadHandler": GcsClientUploadHandler_06e62ca02c7c441053a9b643e5545934,
   "@/plugins/panelResizer/Provider#PanelResizerProvider": PanelResizerProvider_e663389a985a61c76b0f3ac628630696,
+  "@payloadcms/storage-gcs/client#GcsClientUploadHandler": GcsClientUploadHandler_06e62ca02c7c441053a9b643e5545934,
   "@/plugins/markdownPostManager/manager/ManagerView#ManagerView": ManagerView_e2a4c7cca7b8987041ac0c16ff4f2c89,
   "@/plugins/html-file-manager/views/PreviewView#PreviewView": PreviewView_f2bb3e5404c34e473bc1ff306c08df18,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1

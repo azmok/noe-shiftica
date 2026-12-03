@@ -144,9 +144,12 @@ const MarkdownPastePlugin = () => {
     useEffect(() => {
         return editor.registerCommand(
             PASTE_COMMAND,
-            (event: ClipboardEvent) => {
-                const rawData = event.clipboardData?.getData('text/plain')
-                const htmlData = event.clipboardData?.getData('text/html')
+            (event) => {
+                // Lexical 0.50 types PASTE_COMMAND as ClipboardEvent | InputEvent | KeyboardEvent;
+                // only a ClipboardEvent carries clipboardData (same runtime behaviour as before).
+                const clipboardData = 'clipboardData' in event ? event.clipboardData : null
+                const rawData = clipboardData?.getData('text/plain')
+                const htmlData = clipboardData?.getData('text/html')
 
                 if (DEBUG) {
                     console.group('[MarkdownPaste] === PASTE EVENT ===')

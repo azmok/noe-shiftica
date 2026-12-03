@@ -26,9 +26,15 @@ if (process.env.TEST_DATABASE_URL) {
   console.warn('⚠️   TEST_DATABASE_URL not set — using DATABASE_URL (production!)')
 }
 
-const TEST_EMAIL = 'indexlove0815@icloud.com'
+// Set TEST_ADMIN_EMAIL in .env.test (never hard-code it: this repository is public).
+const TEST_EMAIL = process.env.TEST_ADMIN_EMAIL ?? ''
 
 async function main() {
+  if (!TEST_EMAIL) {
+    console.error('❌  TEST_ADMIN_EMAIL is not set.')
+    console.error('    Copy .env.test.example → .env.test and fill in the value.')
+    process.exit(1)
+  }
   const password = process.env.TEST_ADMIN_PASSWORD
   if (!password) {
     console.error('❌  TEST_ADMIN_PASSWORD is not set.')
