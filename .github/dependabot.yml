@@ -1,0 +1,16 @@
+# Dependabot (2026-12-04). Security only for npm: version-update PRs are turned off
+# (open-pull-requests-limit: 0) so only "this dependency has a known hole" PRs arrive.
+# Security PRs need "Dependabot security updates" enabled in the repository settings.
+# GitHub Actions are pinned to commit SHAs; Dependabot keeps those pins up to date monthly.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3

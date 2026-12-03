@@ -1,0 +1,76 @@
+name: Security check
+
+# Why this exists (2026-12-04): Payload 3.79 / Next.js 16.1 had published critical holes
+# (pre-auth account takeover, RCE) for months while no code changed. New advisories arrive on
+# their own schedule, so dependencies are checked weekly as well as whenever they change.
+#
+#   - pull requests that change dependencies → fail the PR on a high/critical advisory
+#   - every Monday 08:17 JST on main        → open (or update) a "security" issue so Azuma and the AI see it
+#   - by hand (Actions → Run workflow)
+#
+# Accepted advisories that cannot be fixed yet live in package.json → pnpm.auditConfig.ignoreGhsas
+# (reason and review date: ai-brains projects/noe-shiftica/security/README.md).
+# The deeper code review by an AI is not here: see that README for when it runs.
+
+on:
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - .github/workflows/security.yml
+  schedule:
+    - cron: '17 23 * * 0' # Sunday 23:17 UTC = Monday 08:17 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Audit production dependencies (high and critical)
+        id: audit
+        run: |
+          set +e
+          pnpm audit --prod --audit-level=high > audit.txt 2>&1
+          code=$?
+          tail -40 audit.txt
+          echo "failed=$([ $code -ne 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Open or update the security issue (scheduled / manual runs)
+        if: steps.audit.outputs.failed == 'true' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "毎週のセキュリティ点検で、本番の依存に high / critical の既知の穴が見つかった。"
+            echo ""
+            echo "- 実行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- 直し方: 該当する部品を更新して PR にする（AI に「セキュリティの issue を直して」と頼めばよい）"
+            echo ""
+            echo '```'
+            tail -60 audit.txt
+            echo '```'
+          } > body.md
+          number=$(gh issue list --state open --label security --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file body.md
+          else
+            gh label create security --color B60205 --description "Security check" 2>/dev/null || true
+            gh issue create --title "セキュリティ点検：依存に既知の穴がある" --label security --body-file body.md
+          fi
+
+      - name: Fail when the audit found high or critical advisories
+        if: steps.audit.outputs.failed == 'true'
+        run: exit 1
