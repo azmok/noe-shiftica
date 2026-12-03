@@ -199,6 +199,12 @@ function publish(dir, files, message) {
   if (branch !== 'main') return `main 以外のブランチ（${branch || '不明'}）にいるので、自動では反映しない: ${files.join(', ')}`
   git(dir, 'add', '-A', '--', ...files)
   git(dir, 'commit', '-m', message, '--', ...files)
+  pushMain(dir)
+  return `main に反映した: ${files.join(', ')}`
+}
+
+// 手元の main を origin の main に送る（同時に push されたら、取り込み直して最大3回）
+function pushMain(dir) {
   for (let attempt = 1; ; attempt++) {
     // 承認待ちの変更（lessons など）が手元に残っていても取り込めるように autostash
     if (fetchMain(dir) && tryGit(dir, 'rebase', '--autostash', 'origin/main') === null) {
@@ -207,18 +213,39 @@ function publish(dir, files, message) {
     }
     try {
       git(dir, 'push', 'origin', 'HEAD:refs/heads/main')
-      return `main に反映した: ${files.join(', ')}`
+      return
     } catch (error) {
-      if (attempt >= 3) throw error // 同時に push されたら、取り込み直して最大3回
+      if (attempt >= 3) throw error
     }
   }
+}
+
+// 前回 commit はできたのに push だけ失敗して、手元に残っている記録の commit。
+// 変更が無いと push() は何もしないので、前はほかの AI から見えないまま残り続けた。
+// 中身が自動で反映してよい場所（handoff/・memory/・mistakes/）だけなら、送り直す対象にする。
+function leftBehind(dir) {
+  if (branchOf(dir) !== 'main' || !fetchMain(dir)) return []
+  const ahead = Number(tryGit(dir, 'rev-list', '--count', 'origin/main..HEAD') || 0)
+  if (!ahead) return []
+  const files = (tryGit(dir, 'diff', '--name-only', 'origin/main...HEAD') || '').split('\n').filter(Boolean)
+  return files.length && files.every(isFree) ? files : []
 }
 
 function push() {
   const dir = findDir()
   if (!dir) return // ai-brains が無ければ何もしない（返答のたびに動くので静かに）
   const files = changedFiles(dir)
-  if (!files.length) return
+  if (!files.length) {
+    const pending = leftBehind(dir)
+    if (!pending.length) return
+    try {
+      pushMain(dir)
+      console.log(`ai-brains: 前に送れなかった記録を main に反映した: ${pending.join(', ')}`)
+    } catch (error) {
+      fail(`前に送れなかった記録を、また main に反映できなかった。\n${reason(error)}`)
+    }
+    return
+  }
   const free = files.filter(isFree)
   const others = files.filter((f) => !isFree(f))
   try {

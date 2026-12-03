@@ -6,7 +6,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +43,21 @@ it('sends the MPM hero image even when the Markdown body does not reference it',
     const result = JSON.parse(stdout)
     expect(result.heroImage).toBe(hero)
     expect(result.images).toEqual([expect.stringContaining(hero)])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it('runs when the script path contains a space (the Windows / %20 entry-point bug)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mpm publish '))
+  try {
+    const copy = join(dir, 'publish article.mjs')
+    writeFileSync(copy, readFileSync(fileURLToPath(new URL('../../scripts/publish-article.mjs', import.meta.url))))
+    const article = join(dir, 'article.md')
+    writeFileSync(article, '---\ntitle: Test\n---\nBody')
+    const stdout = execFileSync(process.execPath, [copy, 'draft', article, '--dry-run'], { encoding: 'utf8' })
+    // The old entry-point check printed nothing and exited 0 here.
+    expect(JSON.parse(stdout)).toMatchObject({ endpoint: expect.stringContaining('/api/ai/posts'), status: 'draft' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

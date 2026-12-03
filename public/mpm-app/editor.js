@@ -358,12 +358,12 @@
   function inlineMd(node) {
     var out = ''
     node.childNodes.forEach(function (n) {
-      if (n.nodeType === 3) { out += n.nodeValue; return }
+      if (n.nodeType === 3) { out += escMdText(n.nodeValue); return }
       if (n.nodeType !== 1) return
       var t = n.tagName
       if (t === 'STRONG' || t === 'B') out += '**' + inlineMd(n) + '**'
       else if (t === 'EM' || t === 'I') out += '*' + inlineMd(n) + '*'
-      else if (t === 'CODE') out += '`' + n.textContent + '`'
+      else if (t === 'CODE') out += mdCode(n.textContent)
       else if (t === 'A' && !n.getAttribute('class')) out += '[' + inlineMd(n) + '](' + (n.getAttribute('href') || '') + ')'
       else if (t === 'BR') out += '<br>'
       else if (t === 'DIV' || t === 'P') out += (out ? '<br>' : '') + inlineMd(n)   // 編集中に勝手に入る改行用の箱
@@ -371,6 +371,22 @@
       else { var c = n.cloneNode(true); c.removeAttribute('contenteditable'); out += c.outerHTML }
     })
     return out
+  }
+  // 地の文の記号（* < & [ ` ~ \\ _）を逃がして、保存後も同じ文字として表示されるようにする
+  // （src/plugins/markdownPostManager/admin/blockEdit.ts の escapeMarkdownText と同じ規則）
+  function escMdText(text) {
+    return String(text || '')
+      .replace(/[\\`*[\]~]/g, function (c) { return '\\' + c })
+      .replace(/(^|[^A-Za-z0-9])_|_(?=[^A-Za-z0-9]|$)/g, function (m) { return m.replace('_', '\\_') })
+      .replace(/&(?=#?[A-Za-z0-9]+;)/g, '&amp;')
+      .replace(/</g, '&lt;')
+  }
+  function mdCode(text) {
+    text = String(text || '')
+    var runs = text.match(/`+/g) || [], longest = 0
+    runs.forEach(function (r) { if (r.length > longest) longest = r.length })
+    var fence = new Array(longest + 2).join('`'), pad = /^`|`$/.test(text) ? ' ' : ''
+    return fence + pad + text + pad + fence
   }
   function normInline(s) { return s.replace(/ /g, ' ').replace(/\s*\n\s*/g, ' ').trim() }
   function commitEdit() {

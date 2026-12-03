@@ -653,3 +653,40 @@ describe('POST /api/ai/posts — SVG images', () => {
     expect((await res.json()).error).toContain('unsafe')
   })
 })
+
+describe('POST /api/ai/posts — overwrite guard for published Markdown posts', () => {
+  const body = ['---', 'title: "T"', 'slug: "t"', '---', '', '古い本文です。'].join('\n')
+  const publishedMarkdownPost = {
+    id: 9,
+    slug: 't',
+    _status: 'published',
+    renderMode: 'markdown',
+    markdownRevision: 'db-current-rev1',
+  }
+
+  beforeEach(() => {
+    existingPosts = [publishedMarkdownPost]
+    mockPayload.findByID.mockResolvedValue(publishedMarkdownPost)
+  })
+
+  it.each([
+    ['renderMode omitted', {}],
+    ['renderMode: "lexical"', { renderMode: 'lexical' }],
+    ['renderMode: "markdown"', { renderMode: 'markdown' }],
+  ])('rejects a stale overwrite with 409 when %s', async (_label, extra) => {
+    const res = await post({ collection: 'tech-posts', markdown: body, ...extra })
+    expect(res.status).toBe(409)
+    expect((await res.json()).code).toBe('db-is-newer')
+    expect(mockPayload.update).not.toHaveBeenCalled()
+    expect(mockPayload.create.mock.calls.some(([a]) => a.collection === 'media')).toBe(false)
+  })
+
+  it('still lets AI clients update a published Lexical post without renderMode', async () => {
+    const lexicalPost = { id: 10, slug: 't', _status: 'published', renderMode: 'lexical' }
+    existingPosts = [lexicalPost]
+    mockPayload.findByID.mockResolvedValue(lexicalPost)
+    const res = await post({ collection: 'tech-posts', markdown: body })
+    expect(res.status).toBe(200)
+    expect(mockPayload.update).toHaveBeenCalled()
+  })
+})

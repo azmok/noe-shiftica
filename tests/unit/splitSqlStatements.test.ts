@@ -36,3 +36,22 @@ describe('splitSqlStatements', () => {
     expect(splitSqlStatements('SELECT 1;\n-- trailing note\n')).toEqual(['SELECT 1'])
   })
 })
+
+describe('splitSqlStatements — tricky quoting', () => {
+  it('keeps a dollar-quoted body whose tag contains digits in one statement', () => {
+    const sql = 'CREATE FUNCTION f() RETURNS void AS $body1$ BEGIN PERFORM 1; END $body1$ LANGUAGE plpgsql; SELECT 2;'
+    expect(splitSqlStatements(sql)).toEqual([
+      'CREATE FUNCTION f() RETURNS void AS $body1$ BEGIN PERFORM 1; END $body1$ LANGUAGE plpgsql',
+      'SELECT 2',
+    ])
+  })
+
+  it("treats a backslash-escaped quote in E'…' as part of the string", () => {
+    const sql = "INSERT INTO t VALUES (E'it\\'s; fine'); SELECT 1;"
+    expect(splitSqlStatements(sql)).toEqual(["INSERT INTO t VALUES (E'it\\'s; fine')", 'SELECT 1'])
+  })
+
+  it('does not treat a column named ...e followed by a string as an E-string', () => {
+    expect(splitSqlStatements("SELECT name'a\\'; SELECT 2;")).toEqual(["SELECT name'a\\'", 'SELECT 2'])
+  })
+})

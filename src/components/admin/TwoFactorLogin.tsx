@@ -1,6 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser'
+import { safeReturnPath } from '@/plugins/draftPreviewGuard/returnPath'
 
 type Step = 'password' | 'passkey'
 
@@ -16,8 +17,9 @@ export const TwoFactorLogin: React.FC = () => {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
 
+  // Back to where the login started (e.g. a draft preview), only for same-site paths.
   const goToAdmin = () => {
-    window.location.href = '/admin'
+    window.location.href = safeReturnPath(new URLSearchParams(window.location.search).get('redirect'))
   }
 
   const runPasskey = async () => {

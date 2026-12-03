@@ -3,12 +3,33 @@
  * noe-posts の Netlify エディタ（_tools/editor.js）と同じ規則。DOM に触るのは inlineMarkdown だけ。
  */
 
+/**
+ * 地の文（テキストノード）を、Markdown に戻しても同じ文字として表示されるように逃がす。
+ * 前はそのまま書き戻していたので、表示上の `*`・`<b>`・`&lt;` などが、保存後に強調や本物の HTML になって崩れた。
+ * 原文が読みにくくならないよう、意味を持ちうる記号だけを逃がす（語の中の `_` や、実体参照でない `&` はそのまま）。
+ */
+export function escapeMarkdownText(text: string): string {
+  return text
+    .replace(/[\\`*[\]~]/g, (c) => '\\' + c)
+    .replace(/(^|[^A-Za-z0-9])_|_(?=[^A-Za-z0-9]|$)/g, (m) => m.replace('_', '\\_'))
+    .replace(/&(?=#?[A-Za-z0-9]+;)/g, '&amp;')
+    .replace(/</g, '&lt;')
+}
+
+/** 行内コードを、中身にバッククォートがあっても閉じない長さの ` で囲む */
+function inlineCode(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length))
+  const fence = '`'.repeat(longest + 1)
+  const pad = /^`|`$/.test(text) ? ' ' : ''
+  return fence + pad + text + pad + fence
+}
+
 /** 編集した要素の中身を Markdown（行内）に戻す。太字・斜体・コード・リンクは Markdown、それ以外の HTML はそのまま残す */
 export function inlineMarkdown(node: Node): string {
   let out = ''
   node.childNodes.forEach((n) => {
     if (n.nodeType === 3) {
-      out += n.nodeValue ?? ''
+      out += escapeMarkdownText(n.nodeValue ?? '')
       return
     }
     if (n.nodeType !== 1) return
@@ -16,7 +37,7 @@ export function inlineMarkdown(node: Node): string {
     const t = el.tagName
     if (t === 'STRONG' || t === 'B') out += '**' + inlineMarkdown(el) + '**'
     else if (t === 'EM' || t === 'I') out += '*' + inlineMarkdown(el) + '*'
-    else if (t === 'CODE') out += '`' + (el.textContent ?? '') + '`'
+    else if (t === 'CODE') out += inlineCode(el.textContent ?? '')
     else if (t === 'A' && !el.getAttribute('class')) out += '[' + inlineMarkdown(el) + '](' + (el.getAttribute('href') ?? '') + ')'
     else if (t === 'BR') out += '<br>'
     else if (t === 'DIV' || t === 'P') out += (out ? '<br>' : '') + inlineMarkdown(el) // 編集中に勝手に入る改行用の箱

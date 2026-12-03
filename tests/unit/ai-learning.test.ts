@@ -186,6 +186,26 @@ describe('ai-learning push', () => {
     expect(onMain('projects/demo/handoff/tasks.md')).toBe(true)
   })
 
+  it('前に push だけ失敗して手元に残った記録の commit を、次の push で送り直す', () => {
+    write('projects/demo/handoff/tasks.md', '- [ ] a\n')
+    git(data, 'add', '-A')
+    git(data, 'commit', '-m', 'left behind')
+    expect(onMain('projects/demo/handoff/tasks.md')).toBe(false)
+    const result = run(['push'])
+    expect(result.status).toBe(0)
+    expect(result.out).toContain('前に送れなかった記録を main に反映した')
+    expect(onMain('projects/demo/handoff/tasks.md')).toBe(true)
+  })
+
+  it('承認が要るファイルを含む手元の commit は、自動では送らない', () => {
+    write('common/lessons.md', '承認待ち\n')
+    git(data, 'add', '-A')
+    git(data, 'commit', '-m', 'needs approval')
+    const result = run(['push'])
+    expect(result.status).toBe(0)
+    expect(onMain('common/lessons.md')).toBe(false)
+  })
+
   it('main 以外のブランチでは自動で反映しない', () => {
     git(data, 'checkout', '-b', 'feature')
     write('projects/demo/handoff/tasks.md', '- [ ] a\n')

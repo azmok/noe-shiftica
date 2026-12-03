@@ -7,7 +7,7 @@ import { type Operation, canAccess, isActiveUser, isApiClient } from '../../api-
 import { openLinksInNewTab, prepareArticleMarkdown, replaceImagePlaceholders } from '../markdown'
 import { prepareMarkdownSource, referencedMarkdownImages } from '../../markdownPostManager/prepare'
 import { RENDER_MODES } from '../../markdownPostManager'
-import { checkGitOverwrite, markdownRevision } from '../../markdownPostManager/revision'
+import { checkGitOverwrite, markdownRevision, needsGitOverwriteGuard } from '../../markdownPostManager/revision'
 import { MARKDOWN_CONTENT_PROVIDED } from '../../markdownPostManager/contentSync'
 
 /**
@@ -542,6 +542,49 @@ export const aiPostsCreateHandler: PayloadHandler = async (req) => {
       return Response.json({ error: message }, { status: 403 })
     }
 
+    // 5b. 上書きガード：公開済みの Markdown 記事は DB が正本。古い .md で上書きしない
+    //（設計書 docs/markdown-post-manager-and-style-editor.md §2.4）。
+    //     送る側が renderMode を付け忘れた / lexical で送った場合も、DB 側が markdown の記事なら守る
+    //     （前は renderMode: "markdown" のときしか確かめず、管理画面の修正が消えたり表示が lexical に変わったりした）。
+    //     画像のアップロードより前に判定して、拒否する更新で media を増やさない。
+    if (existingDoc) {
+      const latest: any = await payload
+        .findByID({ collection: targetCollection, id: existingDoc.id, draft: true, depth: 0 })
+        .catch(() => existingDoc)
+      if (needsGitOverwriteGuard(renderMode, latest?.renderMode ?? existingDoc.renderMode)) {
+        let body = markdown
+        try {
+          body = matter(markdown.trimStart()).content ?? ''
+        } catch {
+          // frontmatter が壊れていても判定はする（上で frontmatterData は {} になっている）
+        }
+        const source = prepareMarkdownSource(body)
+        const baseRevision = typeof frontmatterData.baseRevision === 'string' ? frontmatterData.baseRevision : null
+        const guard = checkGitOverwrite({
+          existing: {
+            published: existingDoc._status === 'published',
+            markdownRevision: latest?.markdownRevision ?? existingDoc.markdownRevision ?? null,
+          },
+          incomingRevision: markdownRevision(source),
+          baseRevision,
+        })
+        if (!guard.ok) {
+          await recordApiLog(payload, user, {
+            action: 'post',
+            status: 'error',
+            responseStatus: 409,
+            postTitle: title,
+            postSlug: slug,
+            postId: String(existingDoc.id),
+            clientIp,
+            requestSummary: summary,
+            errorMessage: guard.reason,
+          })
+          return Response.json({ error: guard.reason, code: 'db-is-newer' }, { status: 409 })
+        }
+      }
+    }
+
     // 6. Strip preview-only markup and swap image lines for placeholders, then
     //    upload / reuse the referenced images before converting.
     const prepared = prepareArticleMarkdown(markdown)
@@ -588,36 +631,6 @@ export const aiPostsCreateHandler: PayloadHandler = async (req) => {
     if (renderMode === 'markdown') {
       const source = prepareMarkdownSource(matter(markdown.trimStart()).content ?? '')
 
-      // 上書きガード：公開済みの記事は DB が正本。古い .md で上書きしない
-      //（設計書 docs/markdown-post-manager-and-style-editor.md §2.4）
-      if (existingDoc) {
-        const latest: any = await payload
-          .findByID({ collection: targetCollection, id: existingDoc.id, draft: true, depth: 0 })
-          .catch(() => existingDoc)
-        const baseRevision = typeof frontmatterData.baseRevision === 'string' ? frontmatterData.baseRevision : null
-        const guard = checkGitOverwrite({
-          existing: {
-            published: existingDoc._status === 'published',
-            markdownRevision: latest?.markdownRevision ?? existingDoc.markdownRevision ?? null,
-          },
-          incomingRevision: markdownRevision(source),
-          baseRevision,
-        })
-        if (!guard.ok) {
-          await recordApiLog(payload, user, {
-            action: 'post',
-            status: 'error',
-            responseStatus: 409,
-            postTitle: title,
-            postSlug: slug,
-            postId: String(existingDoc.id),
-            clientIp,
-            requestSummary: summary,
-            errorMessage: guard.reason,
-          })
-          return Response.json({ error: guard.reason, code: 'db-is-newer' }, { status: 409 })
-        }
-      }
       const files = referencedMarkdownImages(source)
       const mdImages = await resolveImages(
         payload,

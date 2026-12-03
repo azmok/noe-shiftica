@@ -24,7 +24,10 @@ src/lib/db.ts
 components/Footer.tsx
 "
 
-staged="$(git diff --cached --name-only --diff-filter=ACMR || true)"
+# Every kind of staged change, including deletions. --no-renames splits a rename into
+# "delete old + add new", so moving a protected file away is caught by its old path too
+# (the old --diff-filter=ACMR missed deletions and only saw the new name of a rename).
+staged="$(git diff --cached --name-only --no-renames || true)"
 [ -z "$staged" ] && exit 0
 
 violations=""

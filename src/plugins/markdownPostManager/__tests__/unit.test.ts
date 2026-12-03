@@ -269,3 +269,14 @@ describe('checkGitOverwrite', () => {
     if (!r.ok) expect(r.reason).toContain('stale')
   })
 })
+
+describe('needsGitOverwriteGuard', () => {
+  it('guards when either side is a Markdown post', async () => {
+    const { needsGitOverwriteGuard } = await import('../revision')
+    expect(needsGitOverwriteGuard('markdown', undefined)).toBe(true)
+    expect(needsGitOverwriteGuard(undefined, 'markdown')).toBe(true)
+    expect(needsGitOverwriteGuard('lexical', 'markdown')).toBe(true)
+    expect(needsGitOverwriteGuard(undefined, 'lexical')).toBe(false)
+    expect(needsGitOverwriteGuard(undefined, undefined)).toBe(false)
+  })
+})
