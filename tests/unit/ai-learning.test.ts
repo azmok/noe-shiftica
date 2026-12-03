@@ -130,6 +130,22 @@ describe('ai-learning sync', () => {
     expect(result.out).not.toContain('Pythonの教訓Z') // 使っていない技術は出さない
   })
 
+  it('セキュリティ点検の時期を知らせる（30 日たったら）。README の無いプロジェクトでは何も言わない', () => {
+    expect(run(['sync']).out).not.toContain('セキュリティ点検の時期')
+    write('projects/demo/security/README.md', '# 点検の手順\n')
+    expect(run(['sync']).out).toContain('セキュリティ点検の時期：まだ一度も記録が無い')
+    write('projects/demo/security/reviews.md', '- **2020-01-01** main deadbee: 全体点検\n')
+    expect(run(['sync']).out).toMatch(/セキュリティ点検の時期：前回（2020-01-01）から \d+ 日/)
+    const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+    write('projects/demo/security/reviews.md', `- **2020-01-01** main deadbee: 古い\n- **${today}** main deadbee: 今日\n`)
+    expect(run(['sync']).out).not.toContain('セキュリティ点検の時期')
+  })
+
+  it('できることの一覧があれば、あずまに頼む前に確かめるよう知らせる', () => {
+    write('projects/demo/capabilities.md', '# できること\n')
+    expect(run(['sync']).out).toContain('あずまに頼む前に')
+  })
+
   it('tasks.md が無くても失敗せず、無いことを伝える', () => {
     const result = run(['sync'])
     expect(result.status).toBe(0)

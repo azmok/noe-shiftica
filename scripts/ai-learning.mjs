@@ -149,9 +149,43 @@ function sync() {
   if (show('引き継ぎ', tasks)) {
     console.log('続けて decisions.md と log/ の最新月の末尾を読む。終わるときは log/ に追記し、tasks.md を直す（書き方は common/handoff.md）。')
   } else console.log(`\n引き継ぎ（projects/${project}/handoff/tasks.md）はまだない。`)
+  const caps = path.join(dir, 'projects', project, 'capabilities.md')
+  if (existsSync(caps)) {
+    console.log(`あずまに頼む前に：自分でできるか ${caps} と環境で確かめて、できるならやる（common/rules.md「あずまに頼む前に」）。`)
+  }
+  const due = securityDue(dir, project)
+  if (due) console.log(`\n${due}`)
   if (existsSync(path.join(dir, 'tools', 'report', 'build.mjs'))) {
     console.log('報告：作業の区切りは HTML にして渡す。ひな形 tools/report/template.oui をコピーして書き、node scripts/ai-learning.mjs report <報告.oui>（決まりは common/reporting.md）。')
   }
+}
+
+// ---------------------------------------------------------------- security
+// AI によるセキュリティ点検（コード全体の見直し）の時期を知らせる（2026-12-04 あずまの指示）。
+// 依存の既知の穴は GitHub Actions（security.yml）が毎週見るので、ここは「人の目に近い点検」の間隔だけを見る。
+// 記録：ai-brains の projects/<名前>/security/reviews.md に「- **YYYY-MM-DD** main <commit>: 要約」を1行ずつ足す。
+// projects/<名前>/security/README.md があるプロジェクトだけが対象。
+export const SECURITY_REVIEW_DAYS = 30
+export const SECURITY_REVIEW_MERGES = 15
+
+function securityDue(dir, project) {
+  const base = path.join(dir, 'projects', project, 'security')
+  if (!existsSync(path.join(base, 'README.md'))) return null
+  const how = `手順：ai-brains の projects/${project}/security/README.md`
+  const lines = (read(path.join(base, 'reviews.md')) || '').split('\n')
+  const last = lines
+    .map((line) => line.match(/^- \*\*(\d{4}-\d{2}-\d{2})\*\*(?:\s+main\s+([0-9a-f]{7,40}))?/))
+    .filter(Boolean)
+    .sort((a, b) => (a[1] < b[1] ? -1 : 1))
+    .pop()
+  if (!last) return `セキュリティ点検の時期：まだ一度も記録が無い。${how}`
+  const days = Math.floor((Date.now() - Date.parse(`${last[1]}T00:00:00+09:00`)) / 86_400_000)
+  const merges = last[2] ? Number(tryGit(root, 'rev-list', '--count', '--merges', `${last[2]}..HEAD`) ?? NaN) : NaN
+  const reasons = []
+  if (days >= SECURITY_REVIEW_DAYS) reasons.push(`前回（${last[1]}）から ${days} 日`)
+  if (merges >= SECURITY_REVIEW_MERGES) reasons.push(`前回から main へのマージが ${merges} 件`)
+  if (!reasons.length) return null
+  return `セキュリティ点検の時期：${reasons.join('・')}。今の作業の区切りで、あずまに「点検していい？」と聞く。${how}`
 }
 
 // ---------------------------------------------------------------- report
