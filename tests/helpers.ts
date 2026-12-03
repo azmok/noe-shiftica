@@ -12,5 +12,6 @@ export async function getTestPayload() {
   return getPayload({ config });
 }
 
-export const TEST_ADMIN_EMAIL = 'indexlove0815@icloud.com';
-export const TEST_ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || 'password';
+// Real credentials come from .env.test (never hard-code them: this repository is public).
+export const TEST_ADMIN_EMAIL = process.env.TEST_ADMIN_EMAIL || 'admin@example.com';
+export const TEST_ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || '';

@@ -72,7 +72,9 @@ const MarkdownCopyPlugin = () => {
     // Ctrl+C (Windows/Mac) または iOSのポップアップの「コピー」をフックする
     return editor.registerCommand(
       COPY_COMMAND,
-      (event: ClipboardEvent) => {
+      (event) => {
+        // Lexical 0.50 types COPY_COMMAND as ClipboardEvent | KeyboardEvent | null.
+        if (!event || !('clipboardData' in event)) return false
         const clipboardData = event.clipboardData
         if (!clipboardData) return false
 

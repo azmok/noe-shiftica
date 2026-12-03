@@ -1,4 +1,5 @@
 import Script from 'next/script'
+import { serializeJsonLd } from '@/lib/jsonLd'
 
 export function JsonLd() {
   const jsonLd = {
@@ -94,7 +95,7 @@ export function JsonLd() {
     <Script
       id="json-ld"
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
     />
   )
 }

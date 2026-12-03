@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { IncrementalCache } from 'next/dist/server/lib/incremental-cache'
 import FileSystemCache from 'next/dist/server/lib/incremental-cache/file-system-cache'
+import { getRouteCacheKey } from 'next/dist/server/lib/route-cache-key'
 
 type StoredObject = { data: Buffer; generation: number }
 
@@ -100,12 +101,21 @@ const diskFs = {
 }
 
 // Files `next build` writes for a prerendered page (served by Next's FileSystemCache).
-function writeBuildOutput(route: string, html: string) {
+// Since Next 16.4 the .meta file also records which route owns the entry (`routeCache`),
+// and FileSystemCache only serves the build seed when that owner matches the request.
+function writeBuildOutput(route: string, html: string, owner: { kind: string; sourceRoute: string }) {
   const base = path.join(serverDistDir, 'app', route)
   mkdirSync(path.dirname(base), { recursive: true })
   writeFileSync(`${base}.html`, html)
   writeFileSync(`${base}.rsc`, `rsc:${html}`)
-  writeFileSync(`${base}.meta`, JSON.stringify({ headers: { 'x-next-cache-tags': `_N_T_/layout,_N_T_${route}` }, status: 200 }))
+  writeFileSync(
+    `${base}.meta`,
+    JSON.stringify({
+      headers: { 'x-next-cache-tags': `_N_T_/layout,_N_T_${route}` },
+      status: 200,
+      routeCache: { key: getRouteCacheKey(route, owner as never), owner, isFallback: false },
+    }),
+  )
 }
 
 // Each IncrementalCache stands in for one Cloud Run container.
@@ -117,14 +127,14 @@ function container() {
     requestHeaders: {},
     minimalMode: false,
     CurCacheHandler: GcsCacheHandler as never,
-    getPrerenderManifest: () =>
-      ({
-        version: 4,
-        routes: { '/blog': { initialRevalidateSeconds: false, srcRoute: '/blog', dataRoute: '/blog.rsc' } },
-        dynamicRoutes: {},
-        notFoundRoutes: [],
-        preview: { previewModeId: 'test', previewModeSigningKey: 'k', previewModeEncryptionKey: 'k' },
-      }) as never,
+    previewProps: { previewModeId: 'test', previewModeSigningKey: 'k', previewModeEncryptionKey: 'k' },
+    prerenderManifest: {
+      version: 4,
+      routes: { '/blog': { initialRevalidateSeconds: false, srcRoute: '/blog', dataRoute: '/blog.rsc' } },
+      dynamicRoutes: {},
+      notFoundRoutes: [],
+      preview: { previewModeId: 'test', previewModeSigningKey: 'k', previewModeEncryptionKey: 'k' },
+    } as never,
   })
 }
 
@@ -140,11 +150,15 @@ function blogPage(html: string) {
   }
 }
 
+// Next 16.4+: response-cache get/set calls carry the route that owns the entry.
+const pageRoute = (sourceRoute: string) => ({ kind: 'APP_PAGE', sourceRoute }) as never
+const BLOG_ROUTE = pageRoute('/blog/page')
+
 const getBlog = (cache: IncrementalCache) =>
-  cache.get('/blog', { kind: 'APP_PAGE' as never, isRoutePPREnabled: false, isFallback: false })
+  cache.get('/blog', { kind: 'APP_PAGE' as never, route: BLOG_ROUTE, isRoutePPREnabled: false, isFallback: false })
 
 const setBlog = (cache: IncrementalCache, html: string) =>
-  cache.set('/blog', blogPage(html) as never, { cacheControl: { revalidate: false, expire: undefined }, isRoutePPREnabled: false, isFallback: false })
+  cache.set('/blog', blogPage(html) as never, { route: BLOG_ROUTE, cacheControl: { revalidate: false, expire: undefined }, isRoutePPREnabled: false, isFallback: false })
 
 const advance = (ms: number) => vi.setSystemTime(Date.now() + ms)
 
@@ -208,6 +222,7 @@ describe('GCS ISR cache handler', () => {
   })
 
   it('shares route handler output such as /sitemap.xml across containers', async () => {
+    const SITEMAP_ROUTE = { kind: 'APP_ROUTE', sourceRoute: '/sitemap.xml/route' } as never
     const setSitemap = (cache: IncrementalCache, xml: string) =>
       cache.set(
         '/sitemap.xml',
@@ -217,10 +232,10 @@ describe('GCS ISR cache handler', () => {
           status: 200,
           headers: { 'content-type': 'application/xml', 'x-next-cache-tags': '_N_T_/layout,_N_T_/sitemap.xml/layout,_N_T_/sitemap.xml/route,_N_T_/sitemap.xml' },
         } as never,
-        { cacheControl: { revalidate: false, expire: undefined }, isRoutePPREnabled: false, isFallback: false },
+        { route: SITEMAP_ROUTE, cacheControl: { revalidate: false, expire: undefined }, isRoutePPREnabled: false, isFallback: false },
       )
     const getSitemap = (cache: IncrementalCache) =>
-      cache.get('/sitemap.xml', { kind: 'APP_ROUTE' as never, isRoutePPREnabled: false, isFallback: false })
+      cache.get('/sitemap.xml', { kind: 'APP_ROUTE' as never, route: SITEMAP_ROUTE, isRoutePPREnabled: false, isFallback: false })
 
     const containerA = container()
     await setSitemap(containerA, '<loc>/blog/a</loc>')
@@ -236,18 +251,20 @@ describe('GCS ISR cache handler', () => {
 
   describe('build-time prerendered pages', () => {
     const route = '/blog/prerendered'
+    const OWNER = { kind: 'APP_PAGE', sourceRoute: '/blog/[slug]/page' }
+    const ROUTE = OWNER as never
     const getRoute = (cache: IncrementalCache) =>
-      cache.get(route, { kind: 'APP_PAGE' as never, isRoutePPREnabled: false, isFallback: false })
+      cache.get(route, { kind: 'APP_PAGE' as never, route: ROUTE, isRoutePPREnabled: false, isFallback: false })
 
     it('serves the page built by next build when GCS has no entry yet', async () => {
-      writeBuildOutput(route, 'built at deploy')
+      writeBuildOutput(route, 'built at deploy', OWNER)
       const value = (await getRoute(container()))?.value as { html: string; rscData: Buffer }
       expect(value.html).toBe('built at deploy')
       expect(value.rscData.toString()).toBe('rsc:built at deploy')
     })
 
     it('stops serving the built page once its path is revalidated', async () => {
-      writeBuildOutput(route, 'built at deploy')
+      writeBuildOutput(route, 'built at deploy', OWNER)
       advance(1000)
       await container().revalidateTag([`_N_T_${route}`])
 
@@ -255,9 +272,9 @@ describe('GCS ISR cache handler', () => {
     })
 
     it('prefers the shared GCS entry over the built page', async () => {
-      writeBuildOutput(route, 'built at deploy')
+      writeBuildOutput(route, 'built at deploy', OWNER)
       const cache = container()
-      await cache.set(route, blogPage('regenerated') as never, { cacheControl: { revalidate: false, expire: undefined }, isRoutePPREnabled: false, isFallback: false })
+      await cache.set(route, blogPage('regenerated') as never, { route: ROUTE, cacheControl: { revalidate: false, expire: undefined }, isRoutePPREnabled: false, isFallback: false })
 
       expect((await getRoute(container()))?.value).toMatchObject({ html: 'regenerated' })
     })

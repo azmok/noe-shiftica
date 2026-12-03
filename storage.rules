@@ -1,13 +1,15 @@
 rules_version = '2';
 
-// Craft rules based on data in your Firestore database
-// allow write: if firestore.get(
-//    /databases/(default)/documents/users/$(request.auth.uid)).data.isAdmin;
+// Public media (images, videos, html files) is readable by anyone; nothing is writable
+// from clients (uploads go through the server or server-signed URLs, which bypass rules).
+// The shared Next.js ISR cache (cache-handler.mjs) lives under _next-isr-cache/ in the
+// same bucket and must not be readable through the Firebase Storage API.
 service firebase.storage {
   match /b/{bucket}/o {
     match /{allPaths=**} {
-      allow read: if true;
-      allow write: if false; // Keep writes restricted
+      // resource.name is the full object name. Listing (no resource) is denied as well.
+      allow read: if resource != null && !resource.name.matches('_next-isr-cache/.*');
+      allow write: if false;
     }
   }
 }

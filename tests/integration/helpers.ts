@@ -4,7 +4,8 @@
  */
 
 export const BASE_URL = process.env.TEST_BASE_URL ?? 'http://localhost:3000'
-export const TEST_EMAIL = 'indexlove0815@icloud.com'
+// Set TEST_ADMIN_EMAIL in .env.test (never hard-code it: this repository is public).
+export const TEST_EMAIL = process.env.TEST_ADMIN_EMAIL || 'admin@example.com'
 
 /**
  * Log in as the test admin and return the JWT token.
