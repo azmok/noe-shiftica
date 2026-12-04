@@ -52,8 +52,8 @@ const isTyping = (el: Element | null) =>
     !!el && (/^(input|textarea|select)$/i.test(el.tagName) || (el as HTMLElement).isContentEditable)
 
 /** True when the touch started inside something that scrolls sideways (tables, code). */
-function inHorizontalScroller(target: Element, stop: Element): boolean {
-    for (let el: Element | null = target; el && el !== stop; el = el.parentElement) {
+function inHorizontalScroller(target: Element): boolean {
+    for (let el: Element | null = target; el && el !== document.documentElement; el = el.parentElement) {
         if (el.scrollWidth > el.clientWidth + 1) {
             const ox = window.getComputedStyle(el).overflowX
             if (ox === "auto" || ox === "scroll") return true
@@ -61,6 +61,21 @@ function inHorizontalScroller(target: Element, stop: Element): boolean {
     }
     return false
 }
+
+/** True when the touch started in a full-screen layer outside the article (e.g. the site's mobile menu). */
+function inOverlay(target: Element, root: Element): boolean {
+    for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
+        if (el === root) return false
+        if (window.getComputedStyle(el).position === "fixed") {
+            const r = el.getBoundingClientRect()
+            if (r.width >= window.innerWidth * 0.8 && r.height >= window.innerHeight * 0.8) return true
+        }
+    }
+    return false
+}
+
+/** Swipes that start this close to the screen edge belong to the browser (back / forward). */
+const EDGE = 20
 
 const tabText = (p: ReaderPage) => (p.num ? `${p.num}. ${p.label}` : p.label)
 
@@ -364,11 +379,16 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
 
         const onTouchStart = (e: TouchEvent) => {
             const t = e.touches[0]
+            const target = e.target as Element
+            // Anywhere in the window counts, not only the article body.
             swipeOk =
                 stateRef.current.mode === "page" &&
                 e.touches.length === 1 &&
-                !(e.target as Element).closest(NO_SWIPE) &&
-                !inHorizontalScroller(e.target as Element, root)
+                t.clientX > EDGE &&
+                t.clientX < window.innerWidth - EDGE &&
+                !target.closest(NO_SWIPE) &&
+                !inHorizontalScroller(target) &&
+                !inOverlay(target, root)
             sx = t.clientX
             sy = t.clientY
             st = Date.now()
@@ -385,16 +405,16 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
         root.addEventListener("pointerdown", onPointerDown, { capture: true })
         root.addEventListener("click", onClick)
         root.addEventListener("contextmenu", onContextMenu)
-        root.addEventListener("touchstart", onTouchStart, { passive: true })
-        root.addEventListener("touchend", onTouchEnd, { passive: true })
+        window.addEventListener("touchstart", onTouchStart, { passive: true })
+        window.addEventListener("touchend", onTouchEnd, { passive: true })
         document.addEventListener("keydown", onKey)
         return () => {
             window.clearTimeout(clickTimer)
             root.removeEventListener("pointerdown", onPointerDown, { capture: true })
             root.removeEventListener("click", onClick)
             root.removeEventListener("contextmenu", onContextMenu)
-            root.removeEventListener("touchstart", onTouchStart)
-            root.removeEventListener("touchend", onTouchEnd)
+            window.removeEventListener("touchstart", onTouchStart)
+            window.removeEventListener("touchend", onTouchEnd)
             document.removeEventListener("keydown", onKey)
         }
     }, [ready, go, showAll, showPage, groupOf])
