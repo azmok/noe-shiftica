@@ -24,6 +24,10 @@
   --ans-text-title2: 22px;
   --ans-text-title3: 20px;
   --ans-text-body: 17px;
+  /* Body copy = Apple Newsroom (JP) article text, measured 2026-12-04:
+     17px / 23px up to 1068px wide, 19px / 26px above. */
+  --cr-copy-fs: 17px;
+  --cr-copy-lh: 23px;
   --ans-text-callout: 16px;
   --ans-text-subhead: 15px;
   --ans-text-code: 14px;
@@ -175,17 +179,18 @@
 #article-page .cr-pg span { font-weight: 600; font-size: var(--ans-text-subhead); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 /* ---------- Article body (answer-style text) ---------- */
-#article-page .cr-body { color: var(--ans-fg); font-family: var(--ans-font); font-size: var(--ans-text-body); line-height: 1.42; }
+@media (min-width: 1069px) { #article-page .cr { --cr-copy-fs: 19px; --cr-copy-lh: 26px; } }
+#article-page .cr-body { color: var(--ans-fg); font-family: var(--ans-font); font-size: var(--cr-copy-fs); line-height: var(--cr-copy-lh); }
 #article-page .cr-body :is(p, li, td, th, blockquote, dd, dt) { font-family: var(--ans-font); letter-spacing: normal; }
 #article-page .cr-body :is(.payload-richtext, .md-render) > * { margin-top: 0; margin-bottom: 0; }
 #article-page .cr-body :is(.payload-richtext, .md-render) > * + * { margin-top: 16px; }
-#article-page .cr-body p { font-size: var(--ans-text-body); line-height: 1.42; font-weight: 400; color: var(--ans-fg); margin: 0; }
+#article-page .cr-body p { font-size: var(--cr-copy-fs); line-height: var(--cr-copy-lh); font-weight: 400; color: var(--ans-fg); margin: 0; }
 #article-page .cr-body :is(.payload-richtext, .md-render) > p + p { margin-top: 16px; }
 #article-page .cr-body h2 {
   position: sticky; top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px)); z-index: 10;
   font-size: var(--ans-text-title2); line-height: 1.3; font-weight: 700; letter-spacing: -0.005em; color: var(--ans-fg);
-  /* Opaque: in "all" mode earlier h2s stay stuck underneath the current one. */
-  margin: 44px 0 6px !important; padding: 12px 0; background: var(--ans-bg);
+  /* Opaque (same colour as the page): in "all" mode earlier h2s stay stuck underneath the current one. */
+  margin: 44px 0 6px !important; padding: 12px 0; background: var(--color-background-void, var(--ans-bg));
   border-bottom: 1px solid transparent; transition: border-color .15s; scroll-margin-top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px));
 }
 #article-page .cr-body h2.cr-stuck { border-bottom-color: var(--ans-line); }
@@ -200,7 +205,7 @@
 #article-page .cr-body :is(ul, ol) { padding-left: 1.3em; margin-left: 0; margin-right: 0; }
 #article-page .cr-body ul { list-style: disc; }
 #article-page .cr-body ol { list-style: decimal; }
-#article-page .cr-body li { font-size: var(--ans-text-body); line-height: 1.42; color: var(--ans-fg); margin: 0; padding: 0; }
+#article-page .cr-body li { font-size: var(--cr-copy-fs); line-height: var(--cr-copy-lh); color: var(--ans-fg); margin: 0; padding: 0; }
 #article-page .cr-body li + li { margin-top: 8px; }
 #article-page .cr-body li::marker { color: var(--ans-muted); }
 #article-page .cr-body li > :is(p, ul, ol) { margin-top: 0; }
