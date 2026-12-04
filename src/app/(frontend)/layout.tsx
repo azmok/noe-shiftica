@@ -76,13 +76,11 @@ export const metadata = {
   },
 };
 
-import { MobileBottomNav } from "./components/MobileBottomNav";
 import { JsonLd } from "./components/JsonLd";
 import { MobileMenuProvider } from "@/context/MobileMenuContext";
-import { MobileMenuButton } from "@/components/MobileMenuButton";
+import { SiteNav } from "@/plugins/siteNav";
 
 import GoogleAnalytics from "./components/GoogleAnalytics";
-import { MobileMenuOverlay } from "@/components/MobileMenuOverlay";
 import { HearingResumeWidget } from "@/components/HearingResumeWidget";
 
 export default async function RootLayout(props: { children: React.ReactNode }) {
@@ -105,12 +103,10 @@ export default async function RootLayout(props: { children: React.ReactNode }) {
           <ProgressBar />
           <JsonLd />
           <CustomCursor />
-          <MobileMenuOverlay />
           <main style={{ position: "relative", zIndex: 1, minHeight: "100vh" }}>
             {children}
           </main>
-          <MobileBottomNav />
-          <MobileMenuButton />
+          <SiteNav />
           <HearingResumeWidget />
         </MobileMenuProvider>
 

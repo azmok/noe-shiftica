@@ -1,7 +1,6 @@
 import { getPayload } from "payload"
 import configPromise from "@payload-config"
 import type { Metadata } from "next"
-import { Header } from "../components/Header"
 import { Footer } from "../components/Footer"
 import { ChangelogTimeline, type ChangelogDayGroup } from "../components/ChangelogTimeline"
 import type { Changelog } from "@/payload-types"
@@ -67,7 +66,6 @@ export default async function ChangelogPage() {
         <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] rounded-full bg-(--color-neu-primary)/5 blur-[100px]" />
       </div>
 
-      <Header />
 
       <main className="grow px-4 sm:px-6 lg:px-12 pt-24 pb-24 md:pt-32 relative z-10">
         <div className="max-w-3xl mx-auto flex flex-col gap-10">

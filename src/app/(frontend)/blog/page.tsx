@@ -1,6 +1,5 @@
 import React from "react"
 import Script from "next/script"
-import { Header } from "../components/Header"
 import { Footer } from "../components/Footer";
 import { BlogFallbackHero } from "../components/BlogFallbackHero";
 import { BlogRecentStoriesClient } from "../components/BlogRecentStoriesClient";
@@ -46,7 +45,6 @@ export default async function BlogPage() {
 
   return (
     <div className="min-h-screen bg-background-void font-sans antialiased relative selection:bg-(--color-neu-primary)/40 overflow-hidden">
-      <Header />
 
       <main className="grow px-4 sm:px-6 lg:px-12 pt-20 pb-24 md:pt-28 md:pb-32 relative z-10 transition-colors duration-500">
         <div className="max-w-7xl mx-auto flex flex-col gap-8 md:gap-10 mt-2 md:mt-8">

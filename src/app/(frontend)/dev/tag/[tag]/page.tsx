@@ -1,5 +1,4 @@
 import React from "react";
-import { Header } from "../../../components/Header";
 import { Footer } from "../../../components/Footer";
 import { BlogRecentStoriesClient } from "../../../components/BlogRecentStoriesClient";
 import Link from "next/link";
@@ -81,7 +80,6 @@ export default async function DevTagPage({
 
     return (
         <div className="bg-(--color-neu-bg-light) text-slate-900 min-h-screen flex flex-col font-sans antialiased relative">
-            <Header />
 
             <main className="grow px-4 sm:px-6 lg:px-40 pt-14 pb-16 md:pt-28 md:pb-32 relative z-10">
                 <div className="max-w-[960px] mx-auto flex flex-col gap-10 mt-2 md:mt-8">

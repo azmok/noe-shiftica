@@ -5,7 +5,6 @@ import { useLivePreview } from "@payloadcms/live-preview-react"
 import { Post } from "@/payload-types"
 import { PostArticle } from "./PostArticle"
 import { MobileMenuProvider } from "@/context/MobileMenuContext"
-import { Header } from "../../components/Header"
 
 export const LivePreview: React.FC<{
     initialPost: Post
@@ -55,7 +54,6 @@ export const LivePreview: React.FC<{
 
     return (
         <MobileMenuProvider>
-            <Header />
             <PostArticle post={post} isPreview={isPreview} prevPost={prevPost} nextPost={nextPost} />
         </MobileMenuProvider>
     )

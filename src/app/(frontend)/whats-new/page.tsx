@@ -2,7 +2,6 @@ import Link from "next/link"
 import { getPayload } from "payload"
 import configPromise from "@payload-config"
 import type { Metadata } from "next"
-import { Header } from "../components/Header"
 import { Footer } from "../components/Footer"
 import { GcsImage } from "@/lib/GcsImage"
 import type { WhatsNew, Media } from "@/payload-types"
@@ -69,7 +68,6 @@ export default async function WhatsNewPage() {
         <div className="absolute top-[40%] right-[10%] w-[20%] h-[20%] rounded-full bg-blue-500/5 blur-[80px]" />
       </div>
 
-      <Header />
 
       <main className="grow px-4 sm:px-6 lg:px-12 pt-24 pb-24 md:pt-32 md:pb-32 relative z-10">
         <div className="max-w-6xl mx-auto flex flex-col gap-10">

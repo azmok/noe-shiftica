@@ -1,7 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { Monitor, FileText, Bot, ArrowRight, LayoutTemplate, DollarSign, RefreshCw, CheckCircle } from 'lucide-react';
-import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 
 export const metadata: Metadata = {
@@ -17,7 +16,6 @@ export const metadata: Metadata = {
 export default function ServicesPage() {
   return (
     <>
-      <Header />
       <main className="min-h-screen pt-48 pb-24 px-4 sm:px-6 md:px-8 max-w-7xl mx-auto">
         {/* 1. Hero */}
         <section className="mb-32 flex flex-col items-center text-center">
