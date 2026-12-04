@@ -1,0 +1,50 @@
+# Chapter Reader Plugin
+
+記事ページを「表紙 → はじめに → H2 ごとの章」に分けて、電子書籍のようにめくって読ませるフロント側のプラグイン。見た目は ai-brains の answer-style（報告 HTML と同じ文字サイズ・行間・余白）。General / Dev の記事ページ（`PostArticle.tsx`）で使う。Payload の設定には登録しない。
+
+## 構成
+- `pages.ts`：DOM を使わない純粋なロジック。ページ一覧（`buildPages`）、タブの短い名前（`chapterLabel`）、URL の hash → 表示（`parseHash`）、スワイプの判定（`swipeDirection`）
+- `ChapterReader.tsx`：上に貼り付く帯（目次・タブ・進み具合）、ページャ、入力（クリック・キー・スワイプ）、本文の章分け
+- `ReaderCoach.tsx`：初めて開いたときの操作の案内（SVG のアニメ）。一度閉じると `localStorage` の `cr-coach-seen-v1` で出さない。帯の「?」でまた開ける
+- `reader.css`：見た目すべて（`#article-page .cr` の下だけに効く）
+
+## 仕組み
+- 本文の直下の子要素に `data-cr-g`（章の番号。0 = はじめに）を付け、今の章だけ `data-cr-on` を付けて表示する。React が描いたノードは動かさない（属性を付けるだけ）。本文が入れ替わったら MutationObserver で付け直す
+- H2 が無い・H2 の親がばらばらの本文は、全体を1ページ（「本文」）にする
+- Lexical（`.payload-richtext`）と Markdown（`.md-render`）のどちらの本文でも動く
+
+## URL の hash
+| hash | 表示 |
+|---|---|
+| なし | 表紙 |
+| `#all` | すべて（スクロールで通して読む） |
+| `#intro` | はじめに |
+| H2 の id | その章 |
+| それ以外の id（H3 など） | その要素を含む章を開いて、そこへスクロール |
+
+## 操作
+| 端末 | 操作 | 動き |
+|---|---|---|
+| PC | 右クリック | 次のページ |
+| PC | 左クリック | 前のページ（リンク・ボタン・コード・文字の選択中・ダブルクリックは除く） |
+| PC | Ctrl＋右クリック | ブラウザのいつものメニュー |
+| PC | ← → キー | めくる |
+| タッチ | 左へスワイプ | 次のページ |
+| タッチ | 右へスワイプ | 前のページ（表など横にスクロールする所の中は除く） |
+
+## 使い方
+```tsx
+const readerHeadings = headings.filter((h) => h.level === 2 || h.level === 3)
+<div id={scopeId} className="cr" data-cr-mode="all">
+  <header className="cr-cover">…表紙…<a href="#intro" data-cr-go="next">読みはじめる</a></header>
+  <ChapterReader headings={readerHeadings} hasIntro={hasIntroGuess} />
+  <div className="cr-main cr-col">
+    <div data-cr-body>…本文…</div>
+    <div className="cr-after">…タグ・前後の記事…</div>
+    <div data-cr-pager-slot />
+  </div>
+</div>
+```
+
+## テスト
+`pnpm vitest run src/plugins/chapterReader`

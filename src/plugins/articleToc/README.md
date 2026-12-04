@@ -1,6 +1,8 @@
 # Article TOC Plugin
 
-記事の目次と見出しリンク（アンカー）を出すフロント側のプラグイン。General / Dev の記事ページ（`PostArticle.tsx`）で使う。Payload の設定には登録しない。
+記事の目次と見出しリンク（アンカー）を出すフロント側のプラグイン。General / Dev の記事ページ（`PostArticle.tsx`）で使う。
+
+> 2026-12-04 から記事ページの目次・見出しの動きは `src/plugins/chapterReader/` に置き換えた。`PostArticle.tsx` が使うのは `headings.ts` と `headingConverter.tsx` だけ。Payload の設定には登録しない。
 
 ## 構成
 - `headings.ts`：本文（Lexical）から見出しを取り出し、URL に使う ID（日本語のまま読める形）を振る。`extractHeadings()` / `slugifyHeading()`
