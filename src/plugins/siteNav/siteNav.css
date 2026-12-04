@@ -25,11 +25,26 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-root :where(button) { font-family: inherit; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- Phone: the rail ---------- */
+/* Every page opens with the rail hidden. In: a spring from the left (slight overshoot).
+   Out: it speeds up and leaves the frame to the left, tilting a little. The transition used is
+   the one on the state being entered, so each direction gets its own easing. */
 .sn-rail {
-  display: flex; flex-direction: column; gap: 3px; padding: 6px; border-radius: 24px;
-  transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1), opacity 0.35s;
+  display: flex; flex-direction: column; gap: 3px; padding: 6px; border-radius: 24px; transform-origin: 0% 100%;
+  transition: transform 0.62s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.25s ease-out;
 }
-.sn-root[data-hidden] .sn-rail { transform: translateX(calc(-100% - 16px)); opacity: 0; pointer-events: none; }
+.sn-root[data-hidden] .sn-rail {
+  transform: translateX(calc(-100% - 28px)) rotate(-5deg) scale(0.96); opacity: 0; pointer-events: none;
+  transition: transform 0.46s cubic-bezier(0.6, 0, 0.84, 0.3), opacity 0.2s ease-in 0.26s;
+}
+/* The items follow the rail in, one after another. */
+.sn-rail > * { transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.3s ease-out; }
+.sn-rail > :nth-child(2) { transition-delay: 30ms; }
+.sn-rail > :nth-child(3) { transition-delay: 60ms; }
+.sn-rail > :nth-child(4) { transition-delay: 90ms; }
+.sn-rail > :nth-child(5) { transition-delay: 110ms; }
+.sn-rail > :nth-child(6) { transition-delay: 130ms; }
+.sn-rail > :nth-child(7) { transition-delay: 150ms; }
+.sn-root[data-hidden] .sn-rail > * { transform: translateX(-14px); opacity: 0; transition: transform 0.3s ease-in, opacity 0.2s ease-in; }
 .sn-tab {
   width: 54px; height: 52px; padding: 0; border: 0; border-radius: 16px; background: transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -43,14 +58,20 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-tab-cta:hover { background: #e8ff6a; color: #050505; }
 .sn-sep { height: 1px; margin: 2px 10px; background: rgba(255, 255, 255, 0.14); }
 
-/* The small tab left on the edge while the rail is away. */
+/* The handle on the left edge while the rail is away (44px wide to tap; the pill is the look). */
 .sn-handle {
-  position: absolute; left: -10px; bottom: 150px; width: 18px; height: 72px; padding: 0; border-radius: 0 12px 12px 0;
+  position: absolute; left: -10px; bottom: 150px; width: 44px; height: 84px; padding: 0; border: 0; background: none;
   opacity: 0; transform: translateX(-100%); pointer-events: none;
-  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.1) 0.15s, opacity 0.3s 0.15s;
+  transition: transform 0.25s ease-in, opacity 0.15s ease-in;
 }
-.sn-handle::after { content: ""; position: absolute; left: 7px; top: 22px; width: 3px; height: 28px; border-radius: 2px; background: #ccdd00; }
-.sn-root[data-hidden] .sn-handle { opacity: 1; transform: none; pointer-events: auto; }
+.sn-handle-pill { position: absolute; left: 0; top: 6px; width: 20px; height: 72px; border-radius: 0 12px 12px 0; }
+.sn-handle-pill::after { content: ""; position: absolute; left: 8px; top: 22px; width: 3px; height: 28px; border-radius: 2px; background: #ccdd00; }
+.sn-root[data-hidden] .sn-handle {
+  opacity: 1; transform: none; pointer-events: auto;
+  transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1) 0.3s, opacity 0.25s ease-out 0.3s;
+}
+.sn-root[data-hidden] .sn-handle-pill::after { animation: sn-glow 2.4s ease-in-out 0.9s 2; }
+@keyframes sn-glow { 0%, 100% { box-shadow: none; } 50% { box-shadow: 0 0 10px 2px rgba(204, 221, 0, 0.7); } }
 
 /* Blog → General / Dev. Phone: to the right of the Blog tab. */
 .sn-sub {
@@ -137,6 +158,7 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sn-rail, .sn-handle, .sn-tab, .sn-link, .sn-cta, .sn-chev { transition: none; }
+  .sn-rail, .sn-rail > *, .sn-root[data-hidden] .sn-rail, .sn-root[data-hidden] .sn-rail > *, .sn-handle, .sn-root[data-hidden] .sn-handle, .sn-tab, .sn-link, .sn-cta, .sn-chev { transition: none; }
+  .sn-handle-pill::after { animation: none !important; }
   .sn-sub, .sn-subitem, .sn-panel { animation: none; opacity: 1; }
 }
