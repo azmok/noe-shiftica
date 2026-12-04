@@ -68,13 +68,13 @@ export function blogSection(pathname: string): 'general' | 'dev' | null {
 }
 
 /**
- * Hide-on-scroll for the phone rail: hide while scrolling down (past the first 40px),
- * show again on any scroll up. Moves under 6px are ignored (returns null = keep as is).
+ * Hide-on-scroll for the phone rail (it starts hidden): hide while scrolling down,
+ * show on a scroll up. Moves under 6px are ignored (returns null = keep as is).
  */
 export function nextHidden(prevY: number, y: number): boolean | null {
     const d = y - prevY
     if (Math.abs(d) < 6) return null
-    return y > 40 && d > 0
+    return d > 0
 }
 
 /** Draft previews (and anything under them) get no site nav. */

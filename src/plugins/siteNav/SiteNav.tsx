@@ -8,8 +8,9 @@ import { activeTab, blogSection, docHref, hideNavOn, nextHidden, searchDocs, typ
 import "./siteNav.css"
 
 // The site's only navigation (glass).
-// Phone (≤767px): a vertical rail at the bottom-left ("B. Left Rail"). It slides away while
-// scrolling down and leaves a small handle; scrolling up (or the handle) brings it back.
+// Phone (≤767px): a vertical rail at the bottom-left ("B. Left Rail"). Every page opens with it
+// hidden (only a small handle on the left edge). Scrolling up or the handle slides it in from the
+// left; scrolling down slides it out of the frame to the left again.
 // PC (≥768px): one centered pill at the bottom.
 // Both: Blog opens a small panel with General (/blog) and Dev (/dev).
 // Search turns the nav into an input at the bottom; results show above it.
@@ -84,7 +85,7 @@ export function SiteNav() {
     const [docs, setDocs] = useState<SearchDoc[] | null>(null)
     const [cursor, setCursor] = useState(0)
     const [blogOpen, setBlogOpen] = useState(false)
-    const [hidden, setHidden] = useState(false)
+    const [hidden, setHidden] = useState(true) // phone rail starts hidden on every page
     const inputRef = useRef<HTMLInputElement>(null)
     const rootRef = useRef<HTMLDivElement>(null)
 
@@ -117,6 +118,7 @@ export function SiteNav() {
         setQuery("")
         setCursor(0)
         setBlogOpen(false)
+        setHidden(true)
     }
 
     useEffect(() => {
@@ -335,7 +337,16 @@ export function SiteNav() {
                         {blogOpen && <BlogPanel section={section} onPick={closeBlog} />}
                     </>
                 )}
-                <button type="button" className="sn-handle sn-glass" aria-label="メニューを出す" tabIndex={isHidden ? 0 : -1} onClick={() => setHidden(false)} />
+                <button
+                    type="button"
+                    className="sn-handle"
+                    aria-label="メニューを出す"
+                    aria-hidden={!isHidden}
+                    tabIndex={isHidden ? 0 : -1}
+                    onClick={() => setHidden(false)}
+                >
+                    <span className="sn-handle-pill sn-glass" aria-hidden="true" />
+                </button>
             </div>
         </>
     )

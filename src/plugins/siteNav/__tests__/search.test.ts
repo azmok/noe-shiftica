@@ -75,7 +75,8 @@ describe('nextHidden', () => {
         expect(nextHidden(0, 120)).toBe(true)
         expect(nextHidden(120, 60)).toBe(false)
         expect(nextHidden(100, 104)).toBe(null)
-        expect(nextHidden(0, 30)).toBe(false) // near the top: always shown
+        expect(nextHidden(0, 30)).toBe(true) // down is down, even near the top
+        expect(nextHidden(30, 0)).toBe(false)
         expect(nextHidden(0, 0)).toBe(null)
     })
 })
