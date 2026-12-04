@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeTab, docHref, hideNavOn, normalize, searchDocs, tagsOf, type SearchDoc } from '../search'
+import { activeTab, blogSection, docHref, hideNavOn, nextHidden, normalize, searchDocs, tagsOf, type SearchDoc } from '../search'
 
 const doc = (slug: string, title: string, extra: Partial<SearchDoc> = {}): SearchDoc => ({
     kind: 'blog', slug, title, description: '', tags: [], publishedAt: null, ...extra,
@@ -56,5 +56,26 @@ describe('helpers', () => {
     it('hides on previews only', () => {
         expect(hideNavOn('/blog/x/preview')).toBe(true)
         expect(hideNavOn('/blog/preview-tips')).toBe(false)
+    })
+})
+
+describe('blogSection', () => {
+    it('maps /blog to General and /dev to Dev', () => {
+        expect(blogSection('/blog')).toBe('general')
+        expect(blogSection('/blog/tag/ai')).toBe('general')
+        expect(blogSection('/dev/x')).toBe('dev')
+        expect(blogSection('/devtools')).toBe(null)
+        expect(blogSection('/blogs')).toBe(null)
+        expect(blogSection('/')).toBe(null)
+    })
+})
+
+describe('nextHidden', () => {
+    it('hides on scroll down, shows on scroll up, ignores small moves', () => {
+        expect(nextHidden(0, 120)).toBe(true)
+        expect(nextHidden(120, 60)).toBe(false)
+        expect(nextHidden(100, 104)).toBe(null)
+        expect(nextHidden(0, 30)).toBe(false) // near the top: always shown
+        expect(nextHidden(0, 0)).toBe(null)
     })
 })

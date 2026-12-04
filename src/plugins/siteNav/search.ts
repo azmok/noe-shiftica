@@ -60,5 +60,22 @@ export function activeTab(pathname: string): 'home' | 'services' | 'blog' | 'abo
     return null
 }
 
+/** Which Blog sub-section is current: General (/blog) or Dev (/dev). */
+export function blogSection(pathname: string): 'general' | 'dev' | null {
+    if (/^\/blog(\/|$)/.test(pathname)) return 'general'
+    if (/^\/dev(\/|$)/.test(pathname)) return 'dev'
+    return null
+}
+
+/**
+ * Hide-on-scroll for the phone rail: hide while scrolling down (past the first 40px),
+ * show again on any scroll up. Moves under 6px are ignored (returns null = keep as is).
+ */
+export function nextHidden(prevY: number, y: number): boolean | null {
+    const d = y - prevY
+    if (Math.abs(d) < 6) return null
+    return y > 40 && d > 0
+}
+
 /** Draft previews (and anything under them) get no site nav. */
 export const hideNavOn = (pathname: string): boolean => /\/preview(\/|$)/.test(pathname)
