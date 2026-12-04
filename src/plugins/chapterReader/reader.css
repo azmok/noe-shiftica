@@ -160,7 +160,7 @@
 #article-page .cr[data-cr-mode="page"]:not([data-cr-at="cover"]) .cr-cover { display: none; }
 #article-page .cr[data-cr-mode="page"][data-cr-at="cover"] .cr-main { display: none; }
 #article-page .cr[data-cr-mode="page"]:not([data-cr-last]) .cr-after { display: none; }
-#article-page .cr-main { padding-top: 32px; padding-bottom: 32px; }
+#article-page .cr-main { padding-top: 32px; padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); } /* no site footer on article pages */
 #article-page .cr-main.cr-in-l { animation: cr-in-l .22s ease-out; }
 #article-page .cr-main.cr-in-r { animation: cr-in-r .22s ease-out; }
 @keyframes cr-in-l { from { opacity: 0; transform: translateX(-32px); } }
