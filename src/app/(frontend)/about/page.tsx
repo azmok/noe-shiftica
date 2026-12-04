@@ -2,7 +2,6 @@
 
 import React from "react";
 import { motion, Variants } from "framer-motion";
-import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { Button } from "../components/ui/Button";
 import Image from "next/image";
@@ -19,7 +18,6 @@ export default function AboutPage() {
 
   return (
     <div className="min-h-screen text-white bg-background-void relative selection:bg-[#FFFFFF] selection:text-background-void">
-      <Header />
 
       {/* 1. Hero Section */}
       <section className="pt-48 pb-20 px-6">

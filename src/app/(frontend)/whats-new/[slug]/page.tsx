@@ -5,7 +5,6 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import type { Metadata } from "next"
-import { Header } from "../../components/Header"
 import { Footer } from "../../components/Footer"
 import { ArticleJsonLd } from "../../components/ArticleJsonLd"
 import { GcsImage } from "@/lib/GcsImage"
@@ -142,7 +141,6 @@ export default async function WhatsNewArticlePage({
         image={jsonLdImage}
       />
 
-      <Header />
 
       <main className="grow px-4 sm:px-6 lg:px-12 pt-24 pb-24 md:pt-32 relative z-10">
         <article className="max-w-3xl mx-auto flex flex-col gap-8">

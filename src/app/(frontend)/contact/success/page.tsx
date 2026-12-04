@@ -1,6 +1,5 @@
 import React from "react";
 import type { Metadata } from "next";
-import { Header } from "../../components/Header";
 import { Footer } from "../../components/Footer";
 import { Button } from "../../components/ui/Button";
 
@@ -22,7 +21,6 @@ export default function ContactSuccessPage() {
           <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="3" stitchTiles="stitch" />
         </filter>
       </svg>
-      <Header />
       
       <section className="relative h-screen flex flex-col justify-center items-center text-center px-6 z-10">
         <div className="max-w-2xl mx-auto space-y-8 bg-[#111111]/30 border border-[#888888]/30 p-8 md:p-16 rounded-3xl">

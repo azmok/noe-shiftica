@@ -1,5 +1,4 @@
 import React from "react";
-import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import Link from 'next/link';
 
@@ -24,7 +23,6 @@ export default function TermsOfServicePage() {
                 <div className="absolute inset-0 opacity-[0.03] mix-blend-overlay pointer-events-none" style={{ filter: 'url(#noiseFilterDetail)' }}></div>
             </div>
 
-            <Header />
 
             <main className="container mx-auto max-w-4xl pt-32 pb-20 px-6 relative z-10">
                 <div className="bg-white/5 border border-white/10 backdrop-blur-xl rounded-[2.5rem] p-8 md:p-12 mb-12 shadow-2xl">

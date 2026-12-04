@@ -1,7 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle, ArrowDown } from 'lucide-react';
-import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 
 export const metadata: Metadata = {
@@ -17,7 +16,6 @@ export const metadata: Metadata = {
 export default function ScenariosPage() {
   return (
     <>
-      <Header />
       <div className="bg-white text-slate-900 rounded-[2.5rem] mx-4 sm:mx-6 md:mx-8 lg:mx-auto max-w-5xl mt-32 mb-16 shadow-[0_20px_60px_-15px_rgba(204,221,0,0.1)] overflow-hidden relative z-10 transition-shadow hover:shadow-[0_25px_60px_-15px_rgba(204,221,0,0.15)]">
         <main className="min-h-screen pt-24 pb-32 px-6 sm:px-10 md:px-16 max-w-4xl mx-auto">
           

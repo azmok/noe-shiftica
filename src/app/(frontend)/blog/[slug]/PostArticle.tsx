@@ -279,7 +279,7 @@ export const PostArticle: React.FC<{
     const sectionLabel = basePath === '/dev' ? 'Dev' : 'Journal'
 
     return (
-        <main id="article-page" className="article-page grow w-full md:max-w-7xl mx-auto md:px-4 sm:px-6 lg:px-8 pt-0 md:pt-24 pb-20 md:pb-32 relative z-10">
+        <main id="article-page" className="article-page grow w-full md:max-w-7xl mx-auto md:px-4 sm:px-6 lg:px-8 pt-0 md:pt-6 pb-20 md:pb-32 relative z-10">
             {svgDefs.map((html, i) => (
                 <div key={i} dangerouslySetInnerHTML={{ __html: html }} />
             ))}

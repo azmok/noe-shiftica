@@ -1,0 +1,64 @@
+// Pure search helpers for the site nav. No DOM, no Payload: unit-tested in Node.
+
+export type SearchKind = 'blog' | 'dev'
+
+export type SearchDoc = {
+    kind: SearchKind
+    title: string
+    slug: string
+    description: string
+    tags: string[]
+    publishedAt: string | null
+}
+
+/** Full-width → half-width, lower case (so "ＡＩ" finds "ai"). */
+export const normalize = (text: string): string => text.normalize('NFKC').toLowerCase()
+
+export const docHref = (doc: SearchDoc): string => `/${doc.kind}/${doc.slug}`
+
+/** Tags live in the post's customMetaData JSON as { tags: string[] }. */
+export function tagsOf(meta: unknown): string[] {
+    if (!meta || typeof meta !== 'object') return []
+    const tags = (meta as { tags?: unknown }).tags
+    return Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string' && t.trim() !== '') : []
+}
+
+/**
+ * Rank docs for a query. Every word must match somewhere (title, tags or description).
+ * Title hits weigh most, then tags, then description; ties keep the index order (newest first).
+ * An empty query returns the newest docs.
+ */
+export function searchDocs(docs: SearchDoc[], query: string, limit = 8): SearchDoc[] {
+    const terms = normalize(query).split(/\s+/).filter(Boolean)
+    if (terms.length === 0) return docs.slice(0, limit)
+    const scored: { doc: SearchDoc; score: number; order: number }[] = []
+    docs.forEach((doc, order) => {
+        const title = normalize(doc.title)
+        const tags = normalize(doc.tags.join(' '))
+        const desc = normalize(doc.description)
+        let score = 0
+        for (const term of terms) {
+            let s = 0
+            if (title.includes(term)) s += title.startsWith(term) ? 6 : 4
+            if (tags.includes(term)) s += 3
+            if (desc.includes(term)) s += 1
+            if (s === 0) return
+            score += s
+        }
+        scored.push({ doc, score, order })
+    })
+    scored.sort((a, b) => b.score - a.score || a.order - b.order)
+    return scored.slice(0, limit).map((s) => s.doc)
+}
+
+/** Which tab is "current" for a path (null = none). */
+export function activeTab(pathname: string): 'home' | 'services' | 'blog' | 'about' | null {
+    if (pathname === '/') return 'home'
+    if (/^\/services(\/|$)/.test(pathname)) return 'services'
+    if (/^\/(blog|dev|whats-new|changelog)(\/|$)/.test(pathname)) return 'blog'
+    if (/^\/about(\/|$)/.test(pathname)) return 'about'
+    return null
+}
+
+/** Draft previews (and anything under them) get no site nav. */
+export const hideNavOn = (pathname: string): boolean => /\/preview(\/|$)/.test(pathname)

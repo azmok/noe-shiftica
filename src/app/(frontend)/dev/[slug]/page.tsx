@@ -1,4 +1,3 @@
-import { Header } from "../../components/Header"
 import Script from "next/script"
 import { BlogFallbackHero } from "../../components/BlogFallbackHero";
 import { getPayload } from "payload";
@@ -199,7 +198,6 @@ export default async function DevPostPage({
             />
 
             <BlogPostingJsonLd post={post} basePath="/dev" />
-            <Header />
             <PostArticle post={post as any} prevPost={prevPost as any} nextPost={nextPost as any} basePath="/dev" />
 
             {/* GLOBAL FAILSAFE: Force visibility for any images stuck at opacity: 0 */}

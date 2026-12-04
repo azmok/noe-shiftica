@@ -29,7 +29,7 @@ type Mode = "page" | "all"
 const COACH_KEY = "cr-coach-seen-v1"
 const INTERACTIVE =
     'a, button, input, textarea, select, label, summary, video, audio, iframe, object, embed, pre, [role="button"], [role="tab"], [contenteditable=""], [contenteditable="true"], .cr-bar, .cr-toc, .cr-coach, .cr-pager, .term, .term-pop, .ai-box__toggle'
-const NO_SWIPE = ".cr-bar, .cr-toc, .cr-coach"
+const NO_SWIPE = ".cr-bar, .cr-toc, .cr-coach, [data-site-nav]"
 
 const storage = {
     get(key: string): string | null {

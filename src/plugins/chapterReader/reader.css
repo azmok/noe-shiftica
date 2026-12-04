@@ -55,7 +55,7 @@
   text-size-adjust: 100%;
 }
 @media (min-width: 768px) {
-  #article-page .cr { --cr-top: 96px; }
+  #article-page .cr { --cr-top: 24px; }
 }
 @media (max-width: 520px) {
   #article-page .cr { --cr-pad: 16px; }
@@ -65,7 +65,7 @@
 
 /* ---------- Cover (page 1) ---------- */
 #article-page .cr-cover {
-  min-height: calc(100svh - var(--cr-top) - var(--cr-bar-h, 61px));
+  min-height: calc(100svh - var(--cr-top) - var(--cr-bar-h, 61px) - var(--sn-h, 0px));
   display: flex; flex-direction: column; justify-content: center;
   padding: 24px 0 32px;
 }

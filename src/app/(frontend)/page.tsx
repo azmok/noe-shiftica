@@ -2,7 +2,6 @@
 
 import React from "react";
 import { Variants } from "framer-motion";
-import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
 import { HeroSection } from "./components/HeroSection";
 import { IntroSection } from "./components/IntroSection";
@@ -30,7 +29,6 @@ export default function HomePage() {
 
   return (
     <div className={`${oxanium.variable} ${inconsolata.variable} min-h-screen text-white overflow-hidden relative selection:bg-[#FFFFFF] selection:text-[#050505]`}>
-      <Header />
       <SideNav />
 
       <HeroSection fadeIn={fadeIn} />
