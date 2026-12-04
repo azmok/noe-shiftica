@@ -1,0 +1,615 @@
+"use client"
+
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
+import {
+    ALL_KEY,
+    buildPages,
+    clampPage,
+    groupChildren,
+    parseHash,
+    swipeDirection,
+    type ReaderHeading,
+    type ReaderPage,
+} from "./pages"
+import { ReaderCoach, type CoachDevice } from "./ReaderCoach"
+import "./reader.css"
+
+// Chapter reader: turns the article into pages (cover → intro → one page per h2) that
+// flip like an e-book, plus an "all" mode that shows everything. The body is server-rendered;
+// this component only tags the body's top-level children with their chapter
+// (data-cr-g) and toggles attributes on the reader root (.cr) — CSS does the hiding,
+// so React-rendered body nodes are never moved.
+//
+// Controls (page mode): touch = swipe, mouse = left click (previous) / right click (next),
+// Ctrl + right click = the browser's own menu, ← → keys.
+
+type Mode = "page" | "all"
+
+const COACH_KEY = "cr-coach-seen-v1"
+const INTERACTIVE =
+    'a, button, input, textarea, select, label, summary, video, audio, iframe, object, embed, pre, [role="button"], [role="tab"], [contenteditable=""], [contenteditable="true"], .cr-bar, .cr-toc, .cr-coach, .cr-pager, .term, .term-pop, .ai-box__toggle'
+const NO_SWIPE = ".cr-bar, .cr-toc, .cr-coach"
+
+const storage = {
+    get(key: string): string | null {
+        try {
+            return window.localStorage.getItem(key)
+        } catch {
+            return null
+        }
+    },
+    set(key: string, value: string) {
+        try {
+            window.localStorage.setItem(key, value)
+        } catch {
+            /* storage unavailable: the coach just shows again next time */
+        }
+    },
+}
+
+const isTyping = (el: Element | null) =>
+    !!el && (/^(input|textarea|select)$/i.test(el.tagName) || (el as HTMLElement).isContentEditable)
+
+/** True when the touch started inside something that scrolls sideways (tables, code). */
+function inHorizontalScroller(target: Element, stop: Element): boolean {
+    for (let el: Element | null = target; el && el !== stop; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 1) {
+            const ox = window.getComputedStyle(el).overflowX
+            if (ox === "auto" || ox === "scroll") return true
+        }
+    }
+    return false
+}
+
+const tabText = (p: ReaderPage) => (p.num ? `${p.num}. ${p.label}` : p.label)
+
+export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings: ReaderHeading[]; hasIntro: boolean }) {
+    const anchorRef = useRef<HTMLDivElement>(null)
+    const barRef = useRef<HTMLDivElement>(null)
+    const tabsRef = useRef<HTMLDivElement>(null)
+    const progressRef = useRef<HTMLElement>(null)
+    const rootRef = useRef<HTMLElement | null>(null)
+    const kidsRef = useRef<HTMLElement[]>([])
+
+    const [pages, setPages] = useState<ReaderPage[]>(() => buildPages(headings, hasIntroGuess))
+    const [mode, setMode] = useState<Mode>("page")
+    const [page, setPage] = useState(0)
+    const [ready, setReady] = useState(false)
+    const [mapped, setMapped] = useState(false)
+    // Bumped to re-run the layout effect when only the scroll target changes.
+    const [tick, setTick] = useState(0)
+    const [visited, setVisited] = useState<Set<number>>(() => new Set([0]))
+    const [tocOpen, setTocOpen] = useState(false)
+    const [coach, setCoach] = useState<CoachDevice | null>(null)
+    const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null)
+
+    const stateRef = useRef({ mode, page, pages })
+    useLayoutEffect(() => {
+        stateRef.current = { mode, page, pages }
+    })
+    const dirRef = useRef(0)
+    // Where to scroll once the new page is on screen (set by navigation, run after the DOM update).
+    const scrollRef = useRef<{ page: number; anchor: string | null } | null>(null)
+
+    // ---- Map the body's top-level children to chapters (and re-map when the body changes) ----
+    useEffect(() => {
+        const root = anchorRef.current?.closest<HTMLElement>(".cr") ?? null
+        rootRef.current = root
+        if (!root) return
+        setPagerSlot(root.querySelector<HTMLElement>("[data-cr-pager-slot]"))
+        const body = root.querySelector<HTMLElement>("[data-cr-body]")
+        if (!body) return
+
+        const map = () => {
+            kidsRef.current.forEach((k) => {
+                k.removeAttribute("data-cr-g")
+                k.removeAttribute("data-cr-on")
+            })
+            const h2s = Array.from(body.querySelectorAll<HTMLElement>("h2"))
+            const parent = h2s[0]?.parentElement ?? null
+            const flat = !!parent && h2s.every((h) => h.parentElement === parent)
+            if (!parent || !flat) {
+                // No h2 (or h2s nested in different wrappers): the whole body is one page.
+                body.setAttribute("data-cr-g", "0")
+                kidsRef.current = [body]
+                setPages(buildPages(h2s.length ? [] : headings, true))
+                return
+            }
+            body.removeAttribute("data-cr-g")
+            const kids = Array.from(parent.children) as HTMLElement[]
+            const groups = groupChildren(kids.map((k) => k.tagName === "H2"))
+            kids.forEach((k, i) => k.setAttribute("data-cr-g", String(groups[i])))
+            kidsRef.current = kids
+            const hasIntro = kids.some(
+                (k, i) =>
+                    groups[i] === 0 &&
+                    ((k.textContent ?? "").trim() !== "" || !!k.querySelector("img, picture, video, iframe, svg, table")),
+            )
+            const domHeadings: ReaderHeading[] = Array.from(body.querySelectorAll<HTMLElement>("h2, h3")).map((el) => ({
+                id: el.dataset.headingId || el.id || "",
+                text: (el.textContent ?? "").replace(/\s+/g, " ").trim(),
+                level: el.tagName === "H2" ? 2 : 3,
+            }))
+            const serverH2 = headings.filter((h) => h.level === 2).length
+            setPages(buildPages(serverH2 === h2s.length ? headings : domHeadings, hasIntro))
+        }
+
+        let frame = 0
+        const mo = new MutationObserver(() => {
+            cancelAnimationFrame(frame)
+            frame = requestAnimationFrame(remap)
+        })
+        // Re-map when the body's own children (or the h2 container's) change, e.g. live preview.
+        const remap = () => {
+            mo.disconnect()
+            map()
+            mo.observe(body, { childList: true })
+            const parent = body.querySelector("h2")?.parentElement
+            if (parent && parent !== body) mo.observe(parent, { childList: true })
+            setMapped(true)
+        }
+        remap()
+        return () => {
+            cancelAnimationFrame(frame)
+            mo.disconnect()
+        }
+    }, [headings])
+
+    // ---- Apply the current page to the DOM ----
+    useLayoutEffect(() => {
+        const root = rootRef.current
+        if (!root || !ready) return
+        const current = pages[page]
+        root.setAttribute("data-cr-mode", mode)
+        root.setAttribute("data-cr-at", mode === "page" && page === 0 ? "cover" : "body")
+        root.toggleAttribute("data-cr-last", mode === "all" || page === pages.length - 1)
+        kidsRef.current.forEach((k) => k.toggleAttribute("data-cr-on", mode === "all" || (current?.group != null && k.getAttribute("data-cr-g") === String(current.group))))
+        const main = root.querySelector<HTMLElement>(".cr-main")
+        if (main && dirRef.current && mode === "page") {
+            main.classList.remove("cr-in-l", "cr-in-r")
+            void main.offsetWidth
+            main.classList.add(dirRef.current > 0 ? "cr-in-r" : "cr-in-l")
+        }
+        dirRef.current = 0
+        const pending = scrollRef.current
+        scrollRef.current = null
+        if (pending) {
+            const el = pending.anchor
+                ? root.querySelector<HTMLElement>(`[id="${CSS.escape(pending.anchor)}"], [data-heading-id="${CSS.escape(pending.anchor)}"]`)
+                : null
+            if (el) el.scrollIntoView({ block: "start" })
+            else if (pending.page === 0) window.scrollTo({ top: 0 })
+            else if (anchorRef.current) window.scrollTo({ top: anchorRef.current.getBoundingClientRect().top + window.scrollY })
+        }
+    }, [mode, page, pages, ready, tick])
+
+    // ---- Navigation ----
+    const writeHash = useCallback((key: string | null) => {
+        const url = key ? `#${encodeURIComponent(key)}` : window.location.pathname + window.location.search
+        if (window.location.hash !== (key ? `#${encodeURIComponent(key)}` : "")) window.history.replaceState(window.history.state, "", url)
+    }, [])
+
+    const showPage = useCallback(
+        (target: number, anchor: string | null = null) => {
+            const { pages: ps, page: cur, mode: m } = stateRef.current
+            const next = clampPage(target, ps.length)
+            if (m === "page" && next === cur && !anchor) return
+            dirRef.current = m === "page" ? Math.sign(next - cur) : 0
+            setMode("page")
+            setPage(next)
+            setVisited((v) => (v.has(next) ? v : new Set(v).add(next)))
+            setTocOpen(false)
+            writeHash(anchor ?? ps[next]?.key ?? null)
+            scrollRef.current = { page: next, anchor }
+            setTick((t) => t + 1)
+        },
+        [writeHash],
+    )
+
+    const showAll = useCallback(
+        (anchor: string | null = null) => {
+            setMode("all")
+            setTocOpen(false)
+            writeHash(anchor ?? ALL_KEY)
+            scrollRef.current = { page: 1, anchor }
+            setTick((t) => t + 1)
+        },
+        [writeHash],
+    )
+
+    const go = useCallback((delta: number) => {
+        const { mode: m, page: cur } = stateRef.current
+        if (m !== "page") return
+        showPage(cur + delta)
+    }, [showPage])
+
+    const groupOf = useCallback((id: string): number | null => {
+        const root = rootRef.current
+        if (!root) return null
+        const el = root.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"], [data-heading-id="${CSS.escape(id)}"]`)
+        const owner = el?.closest<HTMLElement>("[data-cr-g]")
+        return owner ? Number(owner.getAttribute("data-cr-g")) : null
+    }, [])
+
+    const route = useCallback(() => {
+        const r = parseHash(window.location.hash, stateRef.current.pages, groupOf)
+        if (r.mode === "all") {
+            setMode("all")
+            scrollRef.current = { page: 1, anchor: null }
+            setTick((t) => t + 1)
+            return
+        }
+        setMode("page")
+        setPage(r.page)
+        setVisited((v) => new Set(v).add(r.page))
+        scrollRef.current = { page: r.page, anchor: r.anchor }
+        setTick((t) => t + 1)
+    }, [groupOf])
+
+    // First route once the chapters are mapped; then follow hash changes.
+    useEffect(() => {
+        if (ready || !mapped) return
+        route()
+        // One-time switch from the server layout (everything shown) to the paged reader.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setReady(true)
+        // The browser scrolls to a #heading after load in the full layout; redo it on the paged one.
+        const onLoad = () => route()
+        if (document.readyState !== "complete") window.addEventListener("load", onLoad, { once: true })
+        return () => window.removeEventListener("load", onLoad)
+    }, [mapped, ready, route])
+
+    useEffect(() => {
+        window.addEventListener("hashchange", route)
+        return () => window.removeEventListener("hashchange", route)
+    }, [route])
+
+    // ---- Coach (how to turn pages): first visit only, reopen from the bar ----
+    useEffect(() => {
+        if (!ready || storage.get(COACH_KEY)) return
+        const t = window.setTimeout(() => {
+            setCoach(window.matchMedia("(hover: hover) and (pointer: fine)").matches ? "mouse" : "touch")
+        }, 700)
+        return () => window.clearTimeout(t)
+    }, [ready])
+
+    const closeCoach = useCallback(() => {
+        setCoach(null)
+        storage.set(COACH_KEY, "1")
+    }, [])
+
+    // ---- Input: clicks, right clicks, keys, swipes, in-page links ----
+    useEffect(() => {
+        const root = rootRef.current
+        if (!root || !ready) return
+        let pointer = "mouse"
+        let clickTimer = 0
+        let sx = 0, sy = 0, st = 0, swipeOk = false
+
+        const onPointerDown = (e: PointerEvent) => {
+            pointer = e.pointerType || "mouse"
+        }
+
+        const onClick = (e: MouseEvent) => {
+            const target = e.target as Element
+            // Cover buttons and other data-cr-go controls work in every mode.
+            const goBtn = target.closest<HTMLElement>("[data-cr-go]")
+            if (goBtn && root.contains(goBtn)) {
+                e.preventDefault()
+                const what = goBtn.dataset.crGo
+                if (what === "next") showPage(1)
+                else if (what === "all") showAll()
+                else if (what === "toc") setTocOpen(true)
+                return
+            }
+            // In-page #links (TOC, heading link icons, footnotes): open the right chapter first.
+            const link = target.closest<HTMLAnchorElement>('a[href^="#"]')
+            if (link && root.contains(link) && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+                let id = ""
+                try {
+                    id = decodeURIComponent((link.getAttribute("href") ?? "").slice(1))
+                } catch {
+                    id = ""
+                }
+                if (!id) return
+                const r = parseHash("#" + id, stateRef.current.pages, groupOf)
+                if (stateRef.current.mode === "all") {
+                    e.preventDefault()
+                    showAll(id)
+                } else if (r.mode === "page" && (r.page > 0 || id === "")) {
+                    e.preventDefault()
+                    showPage(r.page, r.anchor)
+                }
+                // Otherwise (target outside the chapters) let the browser follow the link.
+                return
+            }
+            // Left click = previous page (mouse only, page mode, not on controls, not while selecting text).
+            if (stateRef.current.mode !== "page" || pointer !== "mouse" || e.button !== 0) return
+            if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            if (target.closest(INTERACTIVE)) return
+            if (window.getSelection()?.toString()) return
+            window.clearTimeout(clickTimer)
+            if (e.detail > 1) return // double click selects a word: don't flip
+            clickTimer = window.setTimeout(() => {
+                if (!window.getSelection()?.toString()) go(-1)
+            }, 250)
+        }
+
+        const onContextMenu = (e: MouseEvent) => {
+            // Right click = next page. Ctrl + right click keeps the browser's menu.
+            if (stateRef.current.mode !== "page" || pointer !== "mouse" || e.ctrlKey) return
+            const target = e.target as Element
+            if (target.closest(".cr-coach") || isTyping(target)) return
+            e.preventDefault()
+            setTocOpen(false)
+            go(1)
+        }
+
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                setTocOpen(false)
+                return
+            }
+            if (stateRef.current.mode !== "page" || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+            if (isTyping(document.activeElement) || document.querySelector(".cr-coach")) return
+            if (e.key === "ArrowRight") {
+                e.preventDefault()
+                go(1)
+            } else if (e.key === "ArrowLeft") {
+                e.preventDefault()
+                go(-1)
+            }
+        }
+
+        const onTouchStart = (e: TouchEvent) => {
+            const t = e.touches[0]
+            swipeOk =
+                stateRef.current.mode === "page" &&
+                e.touches.length === 1 &&
+                !(e.target as Element).closest(NO_SWIPE) &&
+                !inHorizontalScroller(e.target as Element, root)
+            sx = t.clientX
+            sy = t.clientY
+            st = Date.now()
+        }
+        const onTouchEnd = (e: TouchEvent) => {
+            if (!swipeOk) return
+            swipeOk = false
+            const t = e.changedTouches[0]
+            if (window.getSelection()?.toString()) return
+            const dir = swipeDirection(t.clientX - sx, t.clientY - sy, Date.now() - st)
+            if (dir) go(dir)
+        }
+
+        root.addEventListener("pointerdown", onPointerDown, { capture: true })
+        root.addEventListener("click", onClick)
+        root.addEventListener("contextmenu", onContextMenu)
+        root.addEventListener("touchstart", onTouchStart, { passive: true })
+        root.addEventListener("touchend", onTouchEnd, { passive: true })
+        document.addEventListener("keydown", onKey)
+        return () => {
+            window.clearTimeout(clickTimer)
+            root.removeEventListener("pointerdown", onPointerDown, { capture: true })
+            root.removeEventListener("click", onClick)
+            root.removeEventListener("contextmenu", onContextMenu)
+            root.removeEventListener("touchstart", onTouchStart)
+            root.removeEventListener("touchend", onTouchEnd)
+            document.removeEventListener("keydown", onKey)
+        }
+    }, [ready, go, showAll, showPage, groupOf])
+
+    // ---- Bar height → sticky offsets; progress line; stuck headings; spy in "all" mode ----
+    useEffect(() => {
+        const root = rootRef.current
+        const bar = barRef.current
+        if (!root || !bar) return
+        const ro = new ResizeObserver(() => root.style.setProperty("--cr-bar-h", `${bar.offsetHeight}px`))
+        ro.observe(bar)
+        return () => ro.disconnect()
+    }, [])
+
+    const [spy, setSpy] = useState(-1)
+    useEffect(() => {
+        const root = rootRef.current
+        const bar = barRef.current
+        if (!root || !bar || !ready) return
+        let ticking = false
+        const update = () => {
+            ticking = false
+            const { mode: m, page: cur, pages: ps } = stateRef.current
+            const prog = progressRef.current
+            if (prog) {
+                if (m === "page") prog.style.width = `${ps.length > 1 ? (cur / (ps.length - 1)) * 100 : 100}%`
+                else {
+                    const r = root.getBoundingClientRect()
+                    const span = r.height - window.innerHeight
+                    prog.style.width = `${span > 0 ? Math.min(100, Math.max(0, (-r.top / span) * 100)) : 100}%`
+                }
+            }
+            // The site's fixed header slides in on scroll-up: keep the bar just below it.
+            const header = Array.from(document.querySelectorAll<HTMLElement>("header")).find(
+                (h) => !root.contains(h) && window.getComputedStyle(h).position === "fixed",
+            )
+            const hb = header ? header.getBoundingClientRect() : null
+            const stick = hb && hb.height > 0 && hb.bottom > 0 ? Math.round(hb.bottom) : 0
+            root.style.setProperty("--cr-stick", `${stick}px`)
+            const top = stick + bar.offsetHeight + 1
+            root.querySelectorAll<HTMLElement>("[data-cr-body] h2").forEach((h) => {
+                const rect = h.getBoundingClientRect()
+                h.classList.toggle("cr-stuck", rect.height > 0 && rect.top <= top && rect.top >= top - 2)
+            })
+            if (m === "all") {
+                const line = top + 80
+                let k = 0
+                ps.forEach((p, i) => {
+                    if (p.group == null) return
+                    const first = kidsRef.current.find((el) => el.getAttribute("data-cr-g") === String(p.group))
+                    if (first && first.getBoundingClientRect().top <= line) k = i
+                })
+                setSpy(k)
+                setVisited((v) => (v.has(k) ? v : new Set(v).add(k)))
+            }
+        }
+        const onScroll = () => {
+            if (ticking) return
+            ticking = true
+            requestAnimationFrame(update)
+        }
+        update()
+        window.addEventListener("scroll", onScroll, { passive: true })
+        window.addEventListener("resize", onScroll)
+        document.addEventListener("transitionend", onScroll)
+        document.addEventListener("transitionrun", onScroll)
+        // The header's slide is a CSS transition: follow it frame by frame for its duration.
+        let follow = 0
+        const onRun = () => {
+            const end = performance.now() + 600
+            const step = () => {
+                update()
+                if (performance.now() < end) follow = requestAnimationFrame(step)
+            }
+            cancelAnimationFrame(follow)
+            follow = requestAnimationFrame(step)
+        }
+        document.addEventListener("transitionstart", onRun)
+        return () => {
+            cancelAnimationFrame(follow)
+            document.removeEventListener("transitionstart", onRun)
+            document.removeEventListener("transitionend", onScroll)
+            document.removeEventListener("transitionrun", onScroll)
+            window.removeEventListener("scroll", onScroll)
+            window.removeEventListener("resize", onScroll)
+        }
+    }, [ready, mode, page, pages])
+
+    // Keep the selected tab in view.
+    useEffect(() => {
+        const box = tabsRef.current
+        const sel = box?.querySelector<HTMLElement>('[aria-selected="true"]')
+        if (!box || !sel) return
+        box.scrollTo({ left: sel.offsetLeft - box.offsetLeft - (box.clientWidth - sel.offsetWidth) / 2, behavior: "smooth" })
+    }, [mode, page, pages])
+
+    // Close the TOC when clicking outside the bar.
+    useEffect(() => {
+        if (!tocOpen) return
+        const onDown = (e: PointerEvent) => {
+            if (!barRef.current?.contains(e.target as Node)) setTocOpen(false)
+        }
+        document.addEventListener("pointerdown", onDown)
+        return () => document.removeEventListener("pointerdown", onDown)
+    }, [tocOpen])
+
+    const pager = useMemo(() => {
+        if (mode !== "page" || page === 0) return null
+        const prev = page > 0 ? pages[page - 1] : null
+        const next = page < pages.length - 1 ? pages[page + 1] : null
+        return (
+            <nav className="cr-pager" aria-label="章の移動">
+                {prev && (
+                    <button type="button" className="cr-pg cr-pg-prev" onClick={() => showPage(page - 1)}>
+                        <small>← 前のページ</small>
+                        <span>{tabText(prev)}</span>
+                    </button>
+                )}
+                {next && (
+                    <button type="button" className="cr-pg cr-pg-next" onClick={() => showPage(page + 1)}>
+                        <small>次のページ →</small>
+                        <span>{tabText(next)}</span>
+                    </button>
+                )}
+            </nav>
+        )
+    }, [mode, page, pages, showPage])
+
+    return (
+        <>
+            <div ref={anchorRef} className="cr-anchor" aria-hidden="true" />
+            <div ref={barRef} className="cr-bar" data-slot="toc">
+                <div className="cr-bar-in">
+                    <button
+                        type="button"
+                        className="cr-chip cr-tocbtn"
+                        aria-expanded={tocOpen}
+                        aria-controls="cr-toc"
+                        onClick={() => setTocOpen((o) => !o)}
+                    >
+                        目次
+                    </button>
+                    <div ref={tabsRef} className="cr-tabs" role="tablist" aria-label="ページ">
+                        <button
+                            type="button"
+                            role="tab"
+                            className="cr-tab"
+                            aria-selected={mode === "all"}
+                            onClick={() => showAll()}
+                        >
+                            すべて
+                        </button>
+                        {pages.map((p, i) => (
+                            <button
+                                key={`${p.key}-${i}`}
+                                type="button"
+                                role="tab"
+                                className={`cr-tab${visited.has(i) ? " cr-read" : ""}${mode === "all" && spy === i ? " cr-spy" : ""}`}
+                                aria-selected={mode === "page" && page === i}
+                                title={p.title}
+                                onClick={() => showPage(i)}
+                            >
+                                <span className="cr-dot" aria-hidden="true" />
+                                {tabText(p)}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        className="cr-chip cr-help"
+                        aria-label="めくり方"
+                        title="めくり方"
+                        onClick={() => setCoach(window.matchMedia("(hover: hover) and (pointer: fine)").matches ? "mouse" : "touch")}
+                    >
+                        ?
+                    </button>
+                </div>
+                <div className="cr-progress" aria-hidden="true">
+                    <i ref={progressRef} />
+                </div>
+                {tocOpen && (
+                    <div id="cr-toc" className="cr-toc">
+                        <ol>
+                            {pages.map((p, i) => (
+                                <li key={`${p.key}-${i}`}>
+                                    <button
+                                        type="button"
+                                        className={`cr-toc-item${mode === "page" && page === i ? " cr-now" : ""}`}
+                                        onClick={() => (mode === "all" && p.group != null ? showAll(p.key || null) : showPage(i))}
+                                    >
+                                        <span className="cr-toc-num">{p.num ?? "–"}</span>
+                                        <span className="cr-toc-t">{p.title}</span>
+                                    </button>
+                                    {p.subs.length > 0 && (
+                                        <ul className="cr-toc-sub">
+                                            {p.subs.map((s) => (
+                                                <li key={s.id}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => (mode === "all" ? showAll(s.id) : showPage(i, s.id))}
+                                                    >
+                                                        {s.text}
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                )}
+            </div>
+            {pagerSlot && pager ? createPortal(pager, pagerSlot) : null}
+            {coach && <ReaderCoach device={coach} onSwitch={setCoach} onClose={closeCoach} />}
+        </>
+    )
+}
