@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeTab, blogSection, docHref, hideNavOn, nextHidden, normalize, searchDocs, tagsOf, type SearchDoc } from '../search'
+import { activeTab, blogSection, docHref, hideNavOn, isArticlePath, nextHidden, swipeX, normalize, searchDocs, tagsOf, type SearchDoc } from '../search'
 
 const doc = (slug: string, title: string, extra: Partial<SearchDoc> = {}): SearchDoc => ({
     kind: 'blog', slug, title, description: '', tags: [], publishedAt: null, ...extra,
@@ -80,3 +80,30 @@ describe('nextHidden', () => {
         expect(nextHidden(0, 0)).toBe(null)
     })
 })
+
+describe('isArticlePath', () => {
+    it('is true only on a single Blog / Dev article', () => {
+        expect(isArticlePath('/blog/hello')).toBe(true)
+        expect(isArticlePath('/dev/next-16/')).toBe(true)
+        expect(isArticlePath('/blog')).toBe(false)
+        expect(isArticlePath('/blog/tag')).toBe(false)
+        expect(isArticlePath('/blog/tag/react')).toBe(false)
+        expect(isArticlePath('/dev/x/preview')).toBe(false)
+        expect(isArticlePath('/services/x')).toBe(false)
+        expect(isArticlePath('')).toBe(false)
+    })
+})
+
+describe('swipeX', () => {
+    it('reads a quick sideways swipe', () => {
+        expect(swipeX(60, 10, 200)).toBe(1)
+        expect(swipeX(-60, -10, 200)).toBe(-1)
+    })
+    it('ignores short, slow or mostly vertical moves', () => {
+        expect(swipeX(39, 0, 100)).toBe(0)
+        expect(swipeX(80, 0, 801)).toBe(0)
+        expect(swipeX(60, 50, 200)).toBe(0)
+        expect(swipeX(0, 0, 0)).toBe(0)
+    })
+})
+

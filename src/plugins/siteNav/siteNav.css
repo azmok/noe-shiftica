@@ -58,20 +58,32 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-tab-cta:hover { background: #e8ff6a; color: #050505; }
 .sn-sep { height: 1px; margin: 2px 10px; background: rgba(255, 255, 255, 0.14); }
 
-/* The handle on the left edge while the rail is away (44px wide to tap; the pill is the look). */
+/* The bookmark (しおり) peeking out of the left edge while the rail is away. Tap or swipe it to the
+   right to pull the rail out. The button is the 48px tap area; the lime ribbon is the look. */
 .sn-handle {
-  position: absolute; left: -10px; bottom: 150px; width: 44px; height: 84px; padding: 0; border: 0; background: none;
+  position: absolute; left: -10px; bottom: 150px; width: 48px; height: 88px; padding: 0; border: 0; background: none;
+  touch-action: pan-y; filter: drop-shadow(2px 3px 6px rgba(0, 0, 0, 0.45));
   opacity: 0; transform: translateX(-100%); pointer-events: none;
   transition: transform 0.25s ease-in, opacity 0.15s ease-in;
 }
-.sn-handle-pill { position: absolute; left: 0; top: 6px; width: 20px; height: 72px; border-radius: 0 12px 12px 0; }
-.sn-handle-pill::after { content: ""; position: absolute; left: 8px; top: 22px; width: 3px; height: 28px; border-radius: 2px; background: #ccdd00; }
+.sn-bookmark {
+  position: absolute; left: 0; top: 12px; width: 30px; height: 64px; background: linear-gradient(90deg, #b4c400, #ccdd00 60%, #dcee2a);
+  clip-path: polygon(0 0, 100% 0, 74% 50%, 100% 100%, 0 100%); /* swallowtail end, like a ribbon */
+}
+.sn-bookmark::after {
+  content: ""; position: absolute; left: 6px; top: 27px; width: 7px; height: 7px;
+  border-top: 2px solid #050505; border-right: 2px solid #050505; transform: rotate(45deg);
+}
 .sn-root[data-hidden] .sn-handle {
   opacity: 1; transform: none; pointer-events: auto;
   transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1) 0.3s, opacity 0.25s ease-out 0.3s;
 }
-.sn-root[data-hidden] .sn-handle-pill::after { animation: sn-glow 2.4s ease-in-out 0.9s 2; }
-@keyframes sn-glow { 0%, 100% { box-shadow: none; } 50% { box-shadow: 0 0 10px 2px rgba(204, 221, 0, 0.7); } }
+.sn-root[data-hidden] .sn-bookmark { animation: sn-peek 1.6s ease-in-out 1s 2; }
+@keyframes sn-peek { 0%, 60%, 100% { transform: none; } 30% { transform: translateX(6px); } }
+/* While a finger drags the rail, it follows the finger (inline transform) with no transition. */
+.sn-rail { touch-action: pan-y; }
+.sn-root[data-drag] .sn-rail, .sn-root[data-drag] .sn-rail > * { transition: none; }
+.sn-root[data-drag] .sn-rail > * { transform: none; opacity: 1; }
 
 /* Blog → General / Dev. Phone: to the right of the Blog tab. */
 .sn-sub {
@@ -159,6 +171,6 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .sn-rail, .sn-rail > *, .sn-root[data-hidden] .sn-rail, .sn-root[data-hidden] .sn-rail > *, .sn-handle, .sn-root[data-hidden] .sn-handle, .sn-tab, .sn-link, .sn-cta, .sn-chev { transition: none; }
-  .sn-handle-pill::after { animation: none !important; }
+  .sn-bookmark { animation: none !important; }
   .sn-sub, .sn-subitem, .sn-panel { animation: none; opacity: 1; }
 }
