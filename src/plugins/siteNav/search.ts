@@ -77,5 +77,20 @@ export function nextHidden(prevY: number, y: number): boolean | null {
     return d > 0
 }
 
+/** A single article page (/blog/<slug>, /dev/<slug>), where sideways swipes turn chapters. Tag lists and previews are not. */
+export function isArticlePath(pathname: string): boolean {
+    const m = /^\/(?:blog|dev)\/([^/]+)\/?$/.exec(pathname)
+    return !!m && m[1] !== 'tag'
+}
+
+/**
+ * A sideways swipe: 1 = to the right, -1 = to the left, 0 = not a swipe.
+ * Needs 40px, mostly sideways (1.5x the vertical move) and under 800ms.
+ */
+export function swipeX(dx: number, dy: number, ms: number): -1 | 0 | 1 {
+    if (ms > 800 || Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return 0
+    return dx > 0 ? 1 : -1
+}
+
 /** Draft previews (and anything under them) get no site nav. */
 export const hideNavOn = (pathname: string): boolean => /\/preview(\/|$)/.test(pathname)
