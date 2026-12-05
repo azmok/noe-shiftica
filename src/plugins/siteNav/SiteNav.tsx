@@ -4,14 +4,13 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ChevronUp, Code2, FileText, Home, LayoutGrid, MessageCircle, PenLine, Search, User, X } from "lucide-react"
-import { activeTab, blogSection, docHref, hideNavOn, isArticlePath, nextHidden, searchDocs, swipeX, type SearchDoc } from "./search"
+import { activeTab, blogSection, docHref, hideNavOn, nextHidden, searchDocs, swipeX, type SearchDoc } from "./search"
 import "./siteNav.css"
 
 // The site's only navigation (glass).
 // Phone (≤767px): a vertical rail at the bottom-left ("B. Left Rail"). Every page opens with it
-// hidden: only a bookmark peeks out of the left edge. A tap or a right swipe on the bookmark (or a
-// scroll up) slides the rail in; a left swipe on the rail (or a scroll down) slides it out again.
-// On an article, a sideways swipe (a chapter turn) also hides it.
+// hidden: only a bookmark peeks out of the left edge. Only a tap on the bookmark opens it. Any
+// scroll, a tap / click / swipe outside the nav, or a left swipe on the rail closes it again.
 // PC (≥768px): one centered pill at the bottom.
 // Both: Blog opens a small panel with General (/blog) and Dev (/dev).
 // Search turns the nav into an input at the bottom; results show above it.
@@ -89,9 +88,8 @@ export function SiteNav() {
     const [hidden, setHidden] = useState(true) // phone rail starts hidden on every page
     const inputRef = useRef<HTMLInputElement>(null)
     const rootRef = useRef<HTMLDivElement>(null)
-    // Latest values for the window-level touch listeners, and until when a scroll up must not show the rail.
-    const live = useRef({ isHidden: true, open: false, article: false })
-    const quietUntil = useRef(0)
+    // Latest values for the window-level listeners.
+    const live = useRef({ isHidden: true, open: false })
 
     const results = useMemo(() => (docs ? searchDocs(docs, query, 8) : []), [docs, query])
     const tab = activeTab(pathname)
@@ -156,7 +154,7 @@ export function SiteNav() {
         return () => document.removeEventListener("pointerdown", onDown)
     }, [blogOpen])
 
-    // Phone rail: hide while scrolling down, show on scroll up. (CSS applies it on phones only.)
+    // Phone rail closes on any scroll (up or down, 6px or more). Scrolling never opens it.
     useEffect(() => {
         let lastY = window.scrollY
         let raf = 0
@@ -164,16 +162,10 @@ export function SiteNav() {
             cancelAnimationFrame(raf)
             raf = requestAnimationFrame(() => {
                 const y = Math.max(0, window.scrollY)
-                // A chapter turn scrolls back up to the new chapter: that is not the reader asking for the nav.
-                if (Date.now() < quietUntil.current) {
-                    lastY = y
-                    return
-                }
-                const next = nextHidden(lastY, y)
-                if (next === null) return
+                if (!nextHidden(lastY, y)) return
                 lastY = y
-                setHidden(next)
-                if (next) setBlogOpen(false)
+                setHidden(true)
+                setBlogOpen(false)
             })
         }
         window.addEventListener("scroll", onScroll, { passive: true })
@@ -183,24 +175,29 @@ export function SiteNav() {
         }
     }, [])
 
-
     useEffect(() => {
-        live.current = { isHidden: hidden && !open && !blogOpen, open, article: isArticlePath(pathname) }
+        live.current = { isHidden: hidden && !open && !blogOpen, open }
     })
 
-    // Touch gestures (phone): pull the rail out by the bookmark, push it away on the rail, and
-    // hide it when an article page is swiped sideways. The rail follows the finger while dragging.
+    // A tap, click or swipe anywhere outside the nav closes the rail (the start of the touch is enough).
+    // The tap still reaches what it landed on. Not while searching: the search has its own close.
     useEffect(() => {
-        type Drag = { kind: "rail" | "handle" | "page"; x0: number; y0: number; t0: number; axis: "x" | "y" | null; dx: number; dy: number }
+        const onDown = (e: PointerEvent) => {
+            if (live.current.open || live.current.isHidden) return
+            if (rootRef.current?.contains(e.target as Node)) return
+            setHidden(true)
+        }
+        document.addEventListener("pointerdown", onDown, { capture: true })
+        return () => document.removeEventListener("pointerdown", onDown, { capture: true })
+    }, [])
+
+    // A left swipe on the rail itself also pushes it away; the rail follows the finger while dragging.
+    useEffect(() => {
+        type Drag = { x0: number; y0: number; t0: number; axis: "x" | "y" | null }
         let d: Drag | null = null
         let swallowClickUntil = 0
         const rail = () => rootRef.current?.querySelector<HTMLElement>(".sn-rail") ?? null
         const travel = (el: HTMLElement) => el.offsetWidth + 28 // matches translateX(calc(-100% - 28px))
-        const place = (el: HTMLElement, x: number) => {
-            const w = travel(el)
-            el.style.transform = `translateX(${x}px)`
-            el.style.opacity = String(Math.max(0, Math.min(1, 1 + x / w)))
-        }
         const release = (el: HTMLElement | null) => {
             delete rootRef.current?.dataset.drag
             if (!el) return
@@ -209,58 +206,42 @@ export function SiteNav() {
         }
         const onStart = (e: TouchEvent) => {
             d = null
-            if (e.touches.length !== 1) return
-            const target = e.target as Element
+            if (e.touches.length !== 1 || live.current.isHidden || live.current.open) return
+            if (!(e.target as Element).closest(".sn-rail")) return
             const t = e.touches[0]
-            const { isHidden, open: searching, article } = live.current
-            let kind: Drag["kind"] | null = null
-            if (target.closest(".sn-handle")) kind = isHidden ? "handle" : null
-            else if (target.closest(".sn-rail")) kind = !isHidden && !searching ? "rail" : null
-            else if (!target.closest("[data-site-nav]")) kind = article ? "page" : null
-            if (kind) d = { kind, x0: t.clientX, y0: t.clientY, t0: Date.now(), axis: null, dx: 0, dy: 0 }
+            d = { x0: t.clientX, y0: t.clientY, t0: Date.now(), axis: null }
         }
         const onMove = (e: TouchEvent) => {
-            if (!d || d.kind === "page") return
+            if (!d) return
             const t = e.touches[0]
-            d.dx = t.clientX - d.x0
-            d.dy = t.clientY - d.y0
+            const dx = t.clientX - d.x0
+            const dy = t.clientY - d.y0
             if (!d.axis) {
-                if (Math.abs(d.dx) < 8 && Math.abs(d.dy) < 8) return
-                d.axis = Math.abs(d.dx) > Math.abs(d.dy) ? "x" : "y"
+                if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+                d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"
                 if (d.axis === "x") rootRef.current?.setAttribute("data-drag", "")
             }
             const el = rail()
             if (d.axis !== "x" || !el) return
-            const w = travel(el)
             // Past the resting place the rail only gives a little (rubber band).
-            const rubber = (x: number) => (x > 0 ? Math.min(14, x * 0.2) : x)
-            place(el, d.kind === "rail" ? rubber(d.dx) : rubber(Math.max(-w, -w + d.dx)))
+            const x = dx > 0 ? Math.min(14, dx * 0.2) : dx
+            el.style.transform = `translateX(${x}px)`
+            el.style.opacity = String(Math.max(0, Math.min(1, 1 + x / travel(el))))
         }
         const onEnd = (e: TouchEvent) => {
             if (!d) return
             const g = d
             d = null
-            const t = e.changedTouches[0]
-            const dx = t.clientX - g.x0
-            const dy = t.clientY - g.y0
-            const dir = swipeX(dx, dy, Date.now() - g.t0)
-            if (g.kind === "page") {
-                if (dir === 0) return
-                quietUntil.current = Date.now() + 900
-                setHidden(true)
-                setBlogOpen(false)
-                return
-            }
             const el = rail()
             if (g.axis !== "x" || !el) return release(el)
+            const t = e.changedTouches[0]
+            const dx = t.clientX - g.x0
             swallowClickUntil = Date.now() + 400 // a drag is not a tap on a tab
             const w = travel(el)
             release(el)
-            if (g.kind === "rail" && (dir === -1 || dx < -w * 0.4)) {
+            if (swipeX(dx, t.clientY - g.y0, Date.now() - g.t0) === -1 || dx < -w * 0.4) {
                 setHidden(true)
                 setBlogOpen(false)
-            } else if (g.kind === "handle" && (dir === 1 || dx > w * 0.4)) {
-                setHidden(false)
             }
         }
         const onCancel = () => {
@@ -454,7 +435,7 @@ export function SiteNav() {
                 <button
                     type="button"
                     className="sn-handle"
-                    aria-label="メニューを出す（タップか右へスワイプ）"
+                    aria-label="メニューを出す"
                     aria-hidden={!isHidden}
                     tabIndex={isHidden ? 0 : -1}
                     onClick={() => setHidden(false)}
