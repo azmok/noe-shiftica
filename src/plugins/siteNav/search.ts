@@ -67,20 +67,9 @@ export function blogSection(pathname: string): 'general' | 'dev' | null {
     return null
 }
 
-/**
- * Hide-on-scroll for the phone rail (it starts hidden): hide while scrolling down,
- * show on a scroll up. Moves under 6px are ignored (returns null = keep as is).
- */
-export function nextHidden(prevY: number, y: number): boolean | null {
-    const d = y - prevY
-    if (Math.abs(d) < 6) return null
-    return d > 0
-}
-
-/** A single article page (/blog/<slug>, /dev/<slug>), where sideways swipes turn chapters. Tag lists and previews are not. */
-export function isArticlePath(pathname: string): boolean {
-    const m = /^\/(?:blog|dev)\/([^/]+)\/?$/.exec(pathname)
-    return !!m && m[1] !== 'tag'
+/** The phone rail closes on any scroll of 6px or more (up or down). Smaller moves are ignored. */
+export function nextHidden(prevY: number, y: number): boolean {
+    return Math.abs(y - prevY) >= 6
 }
 
 /**

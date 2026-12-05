@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeTab, blogSection, docHref, hideNavOn, isArticlePath, nextHidden, swipeX, normalize, searchDocs, tagsOf, type SearchDoc } from '../search'
+import { activeTab, blogSection, docHref, hideNavOn, nextHidden, swipeX, normalize, searchDocs, tagsOf, type SearchDoc } from '../search'
 
 const doc = (slug: string, title: string, extra: Partial<SearchDoc> = {}): SearchDoc => ({
     kind: 'blog', slug, title, description: '', tags: [], publishedAt: null, ...extra,
@@ -71,26 +71,13 @@ describe('blogSection', () => {
 })
 
 describe('nextHidden', () => {
-    it('hides on scroll down, shows on scroll up, ignores small moves', () => {
+    it('closes on any scroll of 6px or more, up or down', () => {
         expect(nextHidden(0, 120)).toBe(true)
-        expect(nextHidden(120, 60)).toBe(false)
-        expect(nextHidden(100, 104)).toBe(null)
-        expect(nextHidden(0, 30)).toBe(true) // down is down, even near the top
-        expect(nextHidden(30, 0)).toBe(false)
-        expect(nextHidden(0, 0)).toBe(null)
-    })
-})
-
-describe('isArticlePath', () => {
-    it('is true only on a single Blog / Dev article', () => {
-        expect(isArticlePath('/blog/hello')).toBe(true)
-        expect(isArticlePath('/dev/next-16/')).toBe(true)
-        expect(isArticlePath('/blog')).toBe(false)
-        expect(isArticlePath('/blog/tag')).toBe(false)
-        expect(isArticlePath('/blog/tag/react')).toBe(false)
-        expect(isArticlePath('/dev/x/preview')).toBe(false)
-        expect(isArticlePath('/services/x')).toBe(false)
-        expect(isArticlePath('')).toBe(false)
+        expect(nextHidden(120, 60)).toBe(true)
+        expect(nextHidden(100, 106)).toBe(true)
+        expect(nextHidden(106, 100)).toBe(true)
+        expect(nextHidden(100, 105)).toBe(false)
+        expect(nextHidden(0, 0)).toBe(false)
     })
 })
 

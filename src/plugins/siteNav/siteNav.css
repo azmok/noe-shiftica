@@ -58,20 +58,21 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-tab-cta:hover { background: #e8ff6a; color: #050505; }
 .sn-sep { height: 1px; margin: 2px 10px; background: rgba(255, 255, 255, 0.14); }
 
-/* The bookmark (しおり) peeking out of the left edge while the rail is away. Tap or swipe it to the
-   right to pull the rail out. The button is the 48px tap area; the lime ribbon is the look. */
+/* The bookmark (しおり) peeking out of the left edge while the rail is away: a tall rectangle with
+   softly rounded corners, its left part tucked behind the screen edge. Tap it to open the rail.
+   The button is the 48px tap area; the lime tab is the look. */
 .sn-handle {
   position: absolute; left: -10px; bottom: 150px; width: 48px; height: 88px; padding: 0; border: 0; background: none;
-  touch-action: pan-y; filter: drop-shadow(2px 3px 6px rgba(0, 0, 0, 0.45));
   opacity: 0; transform: translateX(-100%); pointer-events: none;
   transition: transform 0.25s ease-in, opacity 0.15s ease-in;
 }
 .sn-bookmark {
-  position: absolute; left: 0; top: 12px; width: 30px; height: 64px; background: linear-gradient(90deg, #b4c400, #ccdd00 60%, #dcee2a);
-  clip-path: polygon(0 0, 100% 0, 74% 50%, 100% 100%, 0 100%); /* swallowtail end, like a ribbon */
+  position: absolute; left: -8px; top: 10px; width: 34px; height: 68px; border-radius: 9px;
+  background: linear-gradient(90deg, #b4c400, #ccdd00 55%, #dcee2a);
+  box-shadow: 2px 3px 10px rgba(0, 0, 0, 0.45), inset -1px 0 0 rgba(255, 255, 255, 0.35);
 }
 .sn-bookmark::after {
-  content: ""; position: absolute; left: 6px; top: 27px; width: 7px; height: 7px;
+  content: ""; position: absolute; left: 13px; top: 29px; width: 7px; height: 7px;
   border-top: 2px solid #050505; border-right: 2px solid #050505; transform: rotate(45deg);
 }
 .sn-root[data-hidden] .sn-handle {
