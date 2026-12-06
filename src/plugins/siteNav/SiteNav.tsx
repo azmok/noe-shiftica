@@ -3,15 +3,17 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ChevronUp, Code2, FileText, Home, LayoutGrid, MessageCircle, PenLine, Search, User, X } from "lucide-react"
+import { BadgeJapaneseYen, Code2, FileText, Home, LayoutGrid, MessageCircle, PenLine, Search, User, X } from "lucide-react"
 import { activeTab, blogSection, docHref, hideNavOn, nextHidden, searchDocs, swipeX, type SearchDoc } from "./search"
 import "./siteNav.css"
 
 // The site's only navigation (glass).
-// Phone (≤767px): a vertical rail at the bottom-left ("B. Left Rail"). Every page opens with it
-// hidden: only a bookmark peeks out of the left edge. Only a tap on the bookmark opens it. Any
-// scroll, a tap / click / swipe outside the nav, or a left swipe on the rail closes it again.
-// PC (≥768px): one centered pill at the bottom.
+// Phone and portrait screens (iPad upright too): a vertical rail at the bottom-left ("B. Left Rail").
+// Landscape screens of 768px or more (PC, iPad sideways): the same look as one bar at the bottom,
+// a little left of center on the page grid, with the bookmark at the bottom edge.
+// Both open and close the same way. Every page opens with the nav hidden: only a bookmark peeks
+// out of the edge. Only a tap on the bookmark opens it. Any scroll, a tap / click / swipe outside
+// the nav, or a left swipe on the rail closes it again.
 // Both: Blog opens a small panel with General (/blog) and Dev (/dev).
 // Search turns the nav into an input at the bottom; results show above it.
 
@@ -22,9 +24,9 @@ const TABS = [
 ] as const
 
 const DESK_LINKS = [
-    { label: "Services", href: "/services", match: /^\/services(\/|$)/ },
-    { label: "Pricing", href: "/#pricing", match: null },
-    { label: "About", href: "/about", match: /^\/about(\/|$)/ },
+    { label: "Services", href: "/services", match: /^\/services(\/|$)/, Icon: LayoutGrid },
+    { label: "Pricing", href: "/#pricing", match: null, Icon: BadgeJapaneseYen },
+    { label: "About", href: "/about", match: /^\/about(\/|$)/, Icon: User },
 ]
 
 const BLOG_ITEMS = [
@@ -394,40 +396,40 @@ export function SiteNav() {
                             </Link>
                         </nav>
 
-                        {/* PC: one centered pill */}
-                        <div className="sn-bar sn-deskbar">
-                            <nav className="sn-nav sn-glass" aria-label="サイト">
-                                <Link href="/" className="sn-brand" aria-current={pathname === "/" ? "page" : undefined}>
-                                    Noe Shiftica<span aria-hidden="true">.</span>
+                        {/* Wide screens (landscape): the same look laid out as one bar at the bottom */}
+                        <nav className="sn-deskbar sn-glass" aria-label="サイト">
+                            <Link href="/" className="sn-brand" aria-current={pathname === "/" ? "page" : undefined}>
+                                Noe Shiftica<span aria-hidden="true">.</span>
+                            </Link>
+                            <span className="sn-sep" aria-hidden="true" />
+                            {DESK_LINKS.map(({ label, href, match, Icon }) => (
+                                <Link key={label} href={href} className="sn-tab" aria-current={match?.test(pathname) ? "page" : undefined}>
+                                    <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                                    <span>{label}</span>
                                 </Link>
-                                {DESK_LINKS.map((l) => (
-                                    <Link key={l.label} href={l.href} className="sn-link" aria-current={l.match?.test(pathname) ? "page" : undefined}>
-                                        {l.label}
-                                    </Link>
-                                ))}
-                                    <button
-                                        type="button"
-                                        className="sn-link"
-                                        aria-current={tab === "blog" ? "page" : undefined}
-                                        aria-expanded={blogOpen}
-                                        aria-haspopup="menu"
-                                        data-open={blogOpen || undefined}
-                                        onClick={toggleBlog}
-                                    >
-                                        {blogLabel}
-                                        <ChevronUp className="sn-chev" size={14} strokeWidth={2.2} aria-hidden="true" />
-                                    </button>
-                            </nav>
-                            <button type="button" className="sn-round sn-glass" data-sn-search aria-label="記事を検索" onClick={openSearch}>
-                                <Search size={22} strokeWidth={2} aria-hidden="true" />
-                                <span>検索</span>
-                                <kbd className="sn-kbd">/</kbd>
+                            ))}
+                            <button
+                                type="button"
+                                className="sn-tab"
+                                aria-current={tab === "blog" ? "page" : undefined}
+                                aria-expanded={blogOpen}
+                                aria-haspopup="menu"
+                                data-open={blogOpen || undefined}
+                                onClick={toggleBlog}
+                            >
+                                <FileText size={20} strokeWidth={1.8} aria-hidden="true" />
+                                <span>{blogLabel}</span>
                             </button>
-                            <Link href={CONSULT_HREF} className="sn-cta">
-                                <MessageCircle size={20} strokeWidth={2} aria-hidden="true" />
+                            <span className="sn-sep" aria-hidden="true" />
+                            <button type="button" className="sn-tab" data-sn-search aria-label="記事を検索（/）" title="検索（/ キー）" onClick={openSearch}>
+                                <Search size={20} strokeWidth={2} aria-hidden="true" />
+                                <span>Search</span>
+                            </button>
+                            <Link href={CONSULT_HREF} className="sn-tab sn-tab-cta">
+                                <MessageCircle size={19} strokeWidth={2} aria-hidden="true" />
                                 <span>無料相談</span>
                             </Link>
-                        </div>
+                        </nav>
                         {/* Outside the glass on purpose: a blur inside another blur shows nothing behind it. */}
                         {blogOpen && <BlogPanel section={section} onPick={closeBlog} />}
                     </>
