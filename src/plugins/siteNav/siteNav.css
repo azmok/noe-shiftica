@@ -1,6 +1,7 @@
 /* Site nav (glass). All classes start with .sn-
-   Phone (≤767px): vertical rail at the bottom-left that hides while scrolling down.
-   PC (≥768px): one centered pill at the bottom. */
+   Phone and portrait screens: vertical rail at the bottom-left, bookmark on the left edge.
+   Landscape screens of 768px or more (PC, iPad sideways): the same tabs as one bar at the bottom,
+   placed on the page grid a little left of center, bookmark on the bottom edge. */
 
 body:has(.sn-root) { --sn-h: 0px; }
 /* The chapter reader's first-visit guide sits above everything; hide the nav meanwhile. */
@@ -14,6 +15,10 @@ body:has(.cr-coach) .sn-scrim { display: none; }
   -webkit-font-smoothing: antialiased;
 }
 .sn-root[data-open] { right: 12px; }
+/* The root is only a frame: it lets taps through, its items catch them. Without this the hidden
+   rail's empty box blocked taps on the page at the bottom-left. */
+.sn-root { pointer-events: none; }
+.sn-root > * { pointer-events: auto; }
 .sn-glass {
   background: rgba(20, 20, 22, 0.62);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
@@ -105,7 +110,6 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-sublabel { font-size: 15px; font-weight: 600; line-height: 1.2; }
 .sn-subnote { font-size: 11.5px; line-height: 1.3; color: #a8a8a8; }
 @keyframes sn-pop-x { from { opacity: 0; transform: translateX(-10px) scale(0.94); } }
-@keyframes sn-pop-y { from { opacity: 0; transform: translate(-50%, 10px) scale(0.96); } }
 @keyframes sn-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 .sn-root .sn-deskbar { display: none; }
@@ -133,47 +137,77 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-title { font-size: 15px; font-weight: 600; line-height: 1.35; }
 .sn-desc { font-size: 13px; line-height: 1.45; color: #b5b5b5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
 .sn-empty { margin: 0; padding: 12px 14px 16px; font-size: 14px; color: #b5b5b5; }
-.sn-kbd { padding: 2px 7px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; font: inherit; font-size: 11px; color: #a8a8a8; }
 .sn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
 
 .sn-root a:focus-visible, .sn-root button:focus-visible { outline: 2px solid #ccdd00; outline-offset: 2px; }
 
-/* ---------- PC: one centered pill ---------- */
-@media (min-width: 768px) {
-  body:has(.sn-root) { --sn-h: calc(100px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--sn-h); }
-  .sn-root, .sn-root[data-open] { left: 50%; right: auto; bottom: 22px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); }
-  .sn-rail, .sn-handle { display: none; }
+/* ---------- Landscape (PC, iPad sideways): the phone look as one bar at the bottom ---------- */
+/* The root spans the page grid: the site's 7xl container (1280px, 24px padding) cut into 12
+   columns with 24px gaps. The bar sits centered over columns 2-10, which puts it a little left
+   of the page center (about 46%). */
+@media (min-width: 768px) and (orientation: landscape) {
+  .sn-root, .sn-root[data-open] {
+    left: 0; right: 0; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); margin-inline: auto;
+    width: min(1232px, calc(100vw - 48px)); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto auto; column-gap: 24px; row-gap: 0;
+  }
+  .sn-root > * { grid-row: 2; grid-column: 2 / 11; justify-self: center; align-self: end; }
+  .sn-rail { display: none; }
   .sn-root .sn-deskbar { display: flex; }
-  .sn-nav { display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 999px; }
-  .sn-brand { padding: 0 14px 0 12px; color: #f2f2f2; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+
+  .sn-deskbar {
+    align-items: center; gap: 4px; padding: 6px; border-radius: 26px; transform-origin: 50% 100%;
+    transition: transform 0.62s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.25s ease-out;
+  }
+  .sn-root[data-hidden] .sn-deskbar {
+    transform: translateY(calc(100% + 40px)) scale(0.96); opacity: 0; pointer-events: none;
+    transition: transform 0.46s cubic-bezier(0.6, 0, 0.84, 0.3), opacity 0.2s ease-in 0.26s;
+  }
+  .sn-deskbar > * { transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.3s ease-out; }
+  .sn-deskbar > :nth-child(3) { transition-delay: 30ms; }
+  .sn-deskbar > :nth-child(4) { transition-delay: 60ms; }
+  .sn-deskbar > :nth-child(5) { transition-delay: 90ms; }
+  .sn-deskbar > :nth-child(6) { transition-delay: 110ms; }
+  .sn-deskbar > :nth-child(8) { transition-delay: 130ms; }
+  .sn-deskbar > :nth-child(9) { transition-delay: 150ms; }
+  .sn-root[data-hidden] .sn-deskbar > * { transform: translateY(14px); opacity: 0; transition: transform 0.3s ease-in, opacity 0.2s ease-in; }
+  .sn-deskbar .sn-tab { width: 64px; height: 56px; font-size: 10.5px; gap: 4px; }
+  .sn-deskbar .sn-tab:hover { color: #f2f2f2; background: rgba(255, 255, 255, 0.06); }
+  .sn-deskbar .sn-tab[aria-current="page"] { background: rgba(255, 255, 255, 0.12); color: #ccdd00; }
+  .sn-deskbar .sn-tab[data-open] { background: rgba(255, 255, 255, 0.2); color: #fff; }
+  .sn-deskbar .sn-tab-cta, .sn-deskbar .sn-tab-cta:hover { width: 72px; background: #ccdd00; color: #050505; }
+  .sn-deskbar .sn-tab-cta:hover { background: #e8ff6a; }
+  .sn-deskbar .sn-sep { width: 1px; height: 32px; margin: 0 6px; }
+  .sn-brand { padding: 0 10px 0 14px; color: #f2f2f2; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
   .sn-brand span { color: #ccdd00; }
-  .sn-link {
-    min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: transparent;
-    color: #b5b5b5; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color 0.2s, color 0.2s;
+  .sn-brand[aria-current="page"] { color: #fff; }
+
+  /* The bookmark on the bottom edge: a wide rounded rectangle, 15px of it above the screen edge. */
+  .sn-handle {
+    position: relative; left: auto; bottom: auto; width: 88px; height: 22px;
+    margin-bottom: calc(-22px - env(safe-area-inset-bottom, 0px)); transform: translateY(100%);
   }
-  .sn-link:hover { color: #fff; }
-  .sn-link[aria-current="page"] { background: rgba(255, 255, 255, 0.12); color: #fff; }
-  .sn-link[data-open] { background: rgba(255, 255, 255, 0.18); color: #fff; }
-  .sn-chev { transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.2); }
-  .sn-link[data-open] .sn-chev { transform: rotate(180deg); }
-  .sn-round { width: auto; padding: 0 18px; border-radius: 999px; }
-  .sn-cta {
-    height: 58px; padding: 0 22px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; gap: 8px;
-    background: #ccdd00; color: #050505; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap;
-    box-shadow: 0 8px 24px rgba(204, 221, 0, 0.3); transition: background-color 0.2s;
-  }
-  .sn-cta:hover { background: #e8ff6a; color: #050505; }
-  .sn-field { flex: none; width: min(560px, calc(100vw - 120px)); }
-  .sn-panel { width: 0; min-width: 100%; box-sizing: border-box; }
+  .sn-bookmark { left: 10px; top: 7px; width: 68px; height: 23px; background: linear-gradient(180deg, #dcee2a, #ccdd00 45%, #b4c400); box-shadow: -1px -2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+  .sn-bookmark::after { left: 31px; top: 5px; transform: rotate(-45deg); }
+
+  /* Search: results above, the field and close button below, both centered on the bar's column. */
+  .sn-panel { grid-row: 1; margin-bottom: 10px; width: min(640px, calc(100vw - 48px)); box-sizing: border-box; }
+  .sn-round { width: 58px; }
+  .sn-field { flex: none; width: min(560px, calc(100vw - 140px)); }
+
+  /* Blog → General / Dev: a row above the bar. */
   .sn-sub {
-    left: 50%; bottom: calc(100% + 12px); flex-direction: row; gap: 6px; padding: 8px; border-radius: 22px;
-    transform: translateX(-50%); transform-origin: center bottom; animation-name: sn-pop-y;
+    position: static; grid-row: 1; margin-bottom: 12px; flex-direction: row; gap: 6px; padding: 8px; border-radius: 22px;
+    transform-origin: center bottom; animation-name: sn-pop-up;
   }
   .sn-subitem { width: 220px; align-items: flex-start; padding: 12px; }
 }
+@keyframes sn-pop-up { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sn-rail, .sn-rail > *, .sn-root[data-hidden] .sn-rail, .sn-root[data-hidden] .sn-rail > *, .sn-handle, .sn-root[data-hidden] .sn-handle, .sn-tab, .sn-link, .sn-cta, .sn-chev { transition: none; }
+  .sn-rail, .sn-rail > *, .sn-root[data-hidden] .sn-rail, .sn-root[data-hidden] .sn-rail > *,
+  .sn-deskbar, .sn-deskbar > *, .sn-root[data-hidden] .sn-deskbar, .sn-root[data-hidden] .sn-deskbar > *,
+  .sn-handle, .sn-root[data-hidden] .sn-handle, .sn-tab { transition: none; }
   .sn-bookmark { animation: none !important; }
   .sn-sub, .sn-subitem, .sn-panel { animation: none; opacity: 1; }
 }
