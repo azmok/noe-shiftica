@@ -12,7 +12,7 @@ import {
     type ReaderHeading,
     type ReaderPage,
 } from "./pages"
-import { ReaderCoach, type CoachDevice } from "./ReaderCoach"
+import { ReaderCoach, detectDevice, type CoachDevice } from "./ReaderCoach"
 import "./reader.css"
 
 // Chapter reader: turns the article into pages (cover → intro → one page per h2) that
@@ -284,7 +284,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
     useEffect(() => {
         if (!ready || storage.get(COACH_KEY)) return
         const t = window.setTimeout(() => {
-            setCoach(window.matchMedia("(hover: hover) and (pointer: fine)").matches ? "mouse" : "touch")
+            setCoach(detectDevice())
         }, 700)
         return () => window.clearTimeout(t)
     }, [ready])
@@ -587,7 +587,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                         className="cr-chip cr-help"
                         aria-label="めくり方"
                         title="めくり方"
-                        onClick={() => setCoach(window.matchMedia("(hover: hover) and (pointer: fine)").matches ? "mouse" : "touch")}
+                        onClick={() => setCoach(detectDevice())}
                     >
                         ?
                     </button>
@@ -629,7 +629,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                 )}
             </div>
             {pagerSlot && pager ? createPortal(pager, pagerSlot) : null}
-            {coach && <ReaderCoach device={coach} onSwitch={setCoach} onClose={closeCoach} />}
+            {coach && <ReaderCoach device={coach} onClose={closeCoach} />}
         </>
     )
 }
