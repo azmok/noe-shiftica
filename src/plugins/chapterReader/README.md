@@ -5,7 +5,7 @@
 ## 構成
 - `pages.ts`：DOM を使わない純粋なロジック。ページ一覧（`buildPages`）、タブの短い名前（`chapterLabel`）、URL の hash → 表示（`parseHash`）、スワイプの判定（`swipeDirection`）
 - `ChapterReader.tsx`：上に貼り付く帯（目次・タブ・進み具合）、ページャ、入力（クリック・キー・スワイプ）、本文の章分け
-- `ReaderCoach.tsx`：初めて開いたときの操作の案内（SVG のアニメ）。一度閉じると `localStorage` の `cr-coach-seen-v1` で出さない。帯の「?」でまた開ける
+- `ReaderCoach.tsx`：初めて開いたときの操作の案内（SVG のアニメ）。端末（スマホ・タブレット・PC）を自動で見分けて（`detectDevice()`）、その端末のアニメを1つだけ出す。手動の切り替えや文字の一覧は無い。「動きを減らす」設定でも案内のアニメは動かす（あずま 2026-12-06）。一度閉じると `localStorage` の `cr-coach-seen-v1` で出さない。帯の「?」でまた開ける
 - `reader.css`：見た目すべて（`#article-page .cr` の下だけに効く）
 
 ## 仕組み

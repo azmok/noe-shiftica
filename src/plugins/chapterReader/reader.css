@@ -274,40 +274,39 @@
   box-shadow: 0 24px 64px rgb(0 0 0 / .5); animation: cr-rise .3s cubic-bezier(.22, 1, .36, 1) both;
 }
 #article-page .cr-coach-title { font-size: var(--ans-text-title3); line-height: 1.3; font-weight: 700; margin: 0; text-wrap: balance; }
-#article-page .cr-coach-switch { display: flex; gap: 8px; margin-top: 18px; }
-#article-page .cr-coach-switch button {
-  appearance: none; font: inherit; font-size: var(--ans-text-footnote); cursor: pointer; height: 32px; padding: 0 12px;
-  border-radius: var(--ans-radius-pill); border: 1px solid var(--ans-border); background: transparent; color: var(--ans-muted);
-}
-#article-page .cr-coach-switch button[aria-selected="true"] { background: var(--ans-btn-bg); color: var(--ans-btn-fg); border-color: var(--ans-btn-bg); }
-#article-page .cr-coach-art { display: block; width: 100%; height: auto; margin: 18px 0 0; background: var(--ans-inner); border-radius: var(--ans-radius-md); padding: 12px 8px 4px; }
-#article-page .cr-coach-art text { fill: var(--ans-muted); font-size: 13px; font-family: var(--ans-font); }
+/* The animation: the same for every device. A page with chapter tabs; the lit tab moves right and the
+   text slides left (next chapter), then both come back (previous). A finger, or the mouse buttons
+   and arrow keys on PC, light up in step. One 5s loop. */
+#article-page .cr-coach-art { display: block; width: 100%; height: auto; margin: 16px 0 0; padding: 8px; box-sizing: border-box; background: var(--ans-inner); border-radius: var(--ans-radius-md); }
 #article-page .cr-art-line { fill: none; stroke: var(--ans-muted); stroke-width: 2; }
-#article-page .cr-art-arrow { fill: none; stroke: var(--ans-fg); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-#article-page .cr-art-cap { font-size: 12px !important; }
-#article-page .cr-btn-l, #article-page .cr-btn-r { fill: var(--ans-fg); opacity: .08; }
-#article-page .cr-btn-r { animation: cr-press 3.2s infinite; }
-#article-page .cr-btn-l { animation: cr-press 3.2s 1.6s infinite; }
-#article-page .cr-lab-r { animation: cr-label 3.2s infinite; }
-#article-page .cr-lab-l { animation: cr-label 3.2s 1.6s infinite; }
-@keyframes cr-press { 0%, 8% { opacity: .08; } 14%, 36% { opacity: .9; } 44%, 100% { opacity: .08; } }
-@keyframes cr-label { 0%, 8% { opacity: .25; } 14%, 40% { opacity: 1; } 50%, 100% { opacity: .25; } }
+#article-page .cr-art-fill { fill: var(--ans-muted); }
 #article-page .cr-art-page { fill: var(--ans-card); }
-#article-page .cr-art-next { fill: #262626; }
-#article-page .cr-art-text { stroke: var(--ans-chip); stroke-width: 4; stroke-linecap: round; fill: none; }
-#article-page .cr-art-finger { fill: var(--ans-fg); opacity: .85; }
-#article-page .cr-art-ripple { fill: none; stroke: var(--ans-fg); stroke-width: 1.5; opacity: .35; }
-#article-page .cr-finger { animation: cr-swipe 2.6s cubic-bezier(.45, 0, .2, 1) infinite; }
-#article-page .cr-sheet { animation: cr-sheet 2.6s cubic-bezier(.45, 0, .2, 1) infinite; }
-#article-page .cr-art-hint { opacity: .5; }
-@keyframes cr-swipe { 0%, 10% { transform: translateX(0); opacity: 0; } 18% { opacity: 1; } 55% { transform: translateX(-56px); opacity: 1; } 65%, 100% { transform: translateX(-56px); opacity: 0; } }
-@keyframes cr-sheet { 0%, 22% { transform: translateX(0); } 58%, 86% { transform: translateX(-76px); } 100% { transform: translateX(-76px); } }
-#article-page .cr-coach-rows { margin: 18px 0 0; }
-#article-page .cr-coach-rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--ans-line); font-size: var(--ans-text-subhead); line-height: 1.45; }
-#article-page .cr-coach-rows > div:last-child { border-bottom: 0; }
-#article-page .cr-coach-rows dt { font-weight: 600; }
-#article-page .cr-coach-rows dd { margin: 0; color: var(--ans-muted); text-align: right; }
-#article-page .cr-coach-note { margin: 12px 0 0; font-size: var(--ans-text-footnote); line-height: 1.45; color: var(--ans-muted); }
+#article-page .cr-art-text { fill: var(--ans-border); }
+#article-page .cr-art-head { fill: var(--ans-muted); }
+#article-page .cr-art-chip { fill: none; stroke: var(--ans-border); stroke-width: 1.2; }
+#article-page .cr-art-on { fill: var(--ans-fg); animation: cr-step 5s ease-in-out infinite; }
+#article-page .cr-art-sheet { animation: cr-slide 5s ease-in-out infinite; }
+#article-page .cr-art-tip { fill: var(--ans-accent); fill-opacity: .9; }
+#article-page .cr-art-ring { fill: none; stroke: var(--ans-accent); stroke-width: 2; opacity: .45; }
+#article-page .cr-art-finger { opacity: 0; }
+#article-page .cr-art-f1 { animation: cr-f1 5s ease-in-out infinite; }
+#article-page .cr-art-f2 { animation: cr-f2 5s ease-in-out infinite; }
+#article-page .cr-art-arrow { fill: none; stroke: var(--ans-fg); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .15; }
+#article-page .cr-art-a1 { animation: cr-lit1 5s ease-in-out infinite; }
+#article-page .cr-art-a2 { animation: cr-lit2 5s ease-in-out infinite; }
+#article-page .cr-art-btn { fill: transparent; }
+#article-page .cr-art-key { fill: none; stroke: var(--ans-muted); stroke-width: 1.6; }
+#article-page .cr-art-keyg { fill: none; stroke: var(--ans-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#article-page .cr-art-btn.cr-art-b1, #article-page .cr-art-key.cr-art-b1 { animation: cr-press1 5s ease-in-out infinite; }
+#article-page .cr-art-btn.cr-art-b2, #article-page .cr-art-key.cr-art-b2 { animation: cr-press2 5s ease-in-out infinite; }
+@keyframes cr-step { 0%, 18% { transform: none; } 30%, 66% { transform: translateX(var(--step)); } 78%, 100% { transform: none; } }
+@keyframes cr-slide { 0%, 16% { transform: none; } 30%, 64% { transform: translateX(var(--w)); } 78%, 100% { transform: none; } }
+@keyframes cr-f1 { 0% { opacity: 0; transform: none; } 8%, 12% { opacity: 1; transform: none; } 30% { opacity: 1; transform: translateX(var(--dx)); } 38%, 100% { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes cr-f2 { 0%, 48% { opacity: 0; transform: none; } 56%, 60% { opacity: 1; transform: none; } 78% { opacity: 1; transform: translateX(var(--dx)); } 86%, 100% { opacity: 0; transform: translateX(var(--dx)); } }
+@keyframes cr-lit1 { 0%, 10% { opacity: .15; } 16%, 34% { opacity: 1; } 42%, 100% { opacity: .15; } }
+@keyframes cr-lit2 { 0%, 58% { opacity: .15; } 64%, 82% { opacity: 1; } 90%, 100% { opacity: .15; } }
+@keyframes cr-press1 { 0%, 10% { fill: transparent; } 14%, 26% { fill: var(--ans-accent); } 32%, 100% { fill: transparent; } }
+@keyframes cr-press2 { 0%, 58% { fill: transparent; } 62%, 74% { fill: var(--ans-accent); } 80%, 100% { fill: transparent; } }
 #article-page .cr-coach-ok {
   appearance: none; font: inherit; font-size: var(--ans-text-subhead); font-weight: 600; cursor: pointer; margin-top: 18px;
   width: 100%; height: 44px; border-radius: var(--ans-radius-pill); background: var(--ans-btn-bg); color: var(--ans-btn-fg); border: 0;
@@ -316,7 +315,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   #article-page .cr :is(.cr-hero, .cr-title, .cr-main, .cr-coach, .cr-coach-card) { animation: none !important; }
-  #article-page .cr :is(.cr-btn-l, .cr-btn-r, .cr-lab-l, .cr-lab-r, .cr-finger, .cr-sheet) { animation: none !important; }
-  #article-page .cr-btn-r, #article-page .cr-lab-r { opacity: .9; }
+  /* The guide's own animation keeps running here (Azuma 2026-12-06): the motion is the explanation. */
   #article-page .cr-progress i { transition: none; }
 }
