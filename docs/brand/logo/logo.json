@@ -1,0 +1,204 @@
+{
+  "brand": "Noe Shiftica",
+  "status": "exploration",
+  "author": "クラやん（Claude・claude.ai チャット）",
+  "created": "2026-12-07",
+  "canvas": "https://claude.ai/artifact/3iEXbubJX8VnGCD4uj3rDq",
+  "favorite": "09-halftone-n",
+  "azuma_feedback": [
+    "09 が気に入った（2026-12-07）",
+    "タイポだけの案より、図形のシンボルがある案が良い"
+  ],
+  "concepts_source": [
+    "Swiss Design が土台",
+    "キャッチ「ノイズの中に、答えはもうある。」",
+    "Noesis × Shift",
+    "Latent Space Scroll（金×ティール）"
+  ],
+  "fonts": {
+    "swiss": "Inter",
+    "serif": "Cormorant Garamond",
+    "ja": "Shippori Mincho B1",
+    "note": "SVG の文字はすべてアウトライン化済み（フォント不要）"
+  },
+  "geometry_09": {
+    "grid": "13×13 の網点（100×100）",
+    "n_dot_radius": 3.25,
+    "bg_dot_radius": "0.45→1.70（左→右）",
+    "n_shape": "N_PTS ポリゴン（source/gen.py）"
+  },
+  "explorations": [
+    {
+      "id": "01",
+      "name": "latent-n",
+      "title": "Latent N",
+      "concept": "ノイズの点群の中で整列した点だけが N を結ぶ",
+      "lockup": "explorations/01-latent-n-lockup.svg",
+      "symbol": "explorations/01-latent-n-symbol.svg"
+    },
+    {
+      "id": "02",
+      "name": "shift-slice",
+      "title": "Shift Slice",
+      "concept": "N を水平に切り、下半分（赤）を右へずらす",
+      "lockup": "explorations/02-shift-slice-lockup.svg",
+      "symbol": "explorations/02-shift-slice-symbol.svg"
+    },
+    {
+      "id": "03",
+      "name": "noesis-aperture",
+      "title": "Noesis Aperture",
+      "concept": "割った円の下半分をずらす。金の点＝Noesis",
+      "lockup": "explorations/03-noesis-aperture-lockup.svg",
+      "symbol": "explorations/03-noesis-aperture-symbol.svg"
+    },
+    {
+      "id": "04",
+      "name": "converge",
+      "title": "Converge",
+      "concept": "粒子が中心へ収束。金×ティール（1粒）＋和文コピー",
+      "lockup": "explorations/04-converge-lockup.svg",
+      "symbol": "explorations/04-converge-symbol.svg"
+    },
+    {
+      "id": "05",
+      "name": "reeded-n",
+      "title": "Reeded N",
+      "concept": "縦リブのガラス越しの N。紫→ティール",
+      "lockup": "explorations/05-reeded-n-lockup.svg",
+      "symbol": "explorations/05-reeded-n-symbol.svg"
+    },
+    {
+      "id": "06",
+      "name": "shift-tile",
+      "title": "Shift Tile",
+      "concept": "黒いブロックの上で赤いスラブが一段ずれる 3D タイル",
+      "lockup": "explorations/06-shift-tile-lockup.svg",
+      "symbol": "explorations/06-shift-tile-symbol.svg"
+    },
+    {
+      "id": "07",
+      "name": "shift-key",
+      "title": "Shift Key",
+      "concept": "Shift キー（⇧）のアイコン",
+      "lockup": "explorations/07-shift-key-lockup.svg",
+      "symbol": "explorations/07-shift-key-symbol.svg"
+    },
+    {
+      "id": "08",
+      "name": "swiss-stack",
+      "title": "Swiss Stack",
+      "concept": "小文字の積み組み＋赤いスクエア。アイコンは赤地に n",
+      "lockup": "explorations/08-swiss-stack-lockup.svg",
+      "symbol": "explorations/08-swiss-stack-symbol.svg"
+    },
+    {
+      "id": "09",
+      "name": "halftone-n",
+      "title": "Halftone N",
+      "concept": "網点の大小だけで N を描くデュオトーン",
+      "lockup": "explorations/09-halftone-n-lockup.svg",
+      "symbol": "explorations/09-halftone-n-symbol.svg"
+    },
+    {
+      "id": "10",
+      "name": "serif-shift",
+      "title": "Serif Shift",
+      "concept": "Cormorant の「Shift」だけ下半分をずらすワードマーク",
+      "lockup": "explorations/10-serif-shift-lockup.svg",
+      "symbol": "explorations/10-serif-shift-symbol.svg"
+    }
+  ],
+  "halftone_n_colors": [
+    {
+      "id": "09a",
+      "name": "original-violet",
+      "title": "Original Violet",
+      "gradient": "solid",
+      "colors": "#5B3DF5 / #F2F0EB",
+      "lockup": "09-halftone-n-colors/09a-original-violet-lockup.svg",
+      "symbol": "09-halftone-n-colors/09a-original-violet-symbol.svg"
+    },
+    {
+      "id": "09b",
+      "name": "violet-teal",
+      "title": "Violet → Teal",
+      "gradient": "linear",
+      "colors": "#6B4BFF → #2BB3A3",
+      "lockup": "09-halftone-n-colors/09b-violet-teal-lockup.svg",
+      "symbol": "09-halftone-n-colors/09b-violet-teal-symbol.svg"
+    },
+    {
+      "id": "09c",
+      "name": "dusk",
+      "title": "Dusk",
+      "gradient": "linear",
+      "colors": "#5B3DF5 → #B0309A → #E3241B",
+      "lockup": "09-halftone-n-colors/09c-dusk-lockup.svg",
+      "symbol": "09-halftone-n-colors/09c-dusk-symbol.svg"
+    },
+    {
+      "id": "09d",
+      "name": "night-gold",
+      "title": "Night Gold",
+      "gradient": "linear-dots",
+      "colors": "#0E0E12 / #EBD39A → #A57F3A",
+      "lockup": "09-halftone-n-colors/09d-night-gold-lockup.svg",
+      "symbol": "09-halftone-n-colors/09d-night-gold-symbol.svg"
+    },
+    {
+      "id": "09e",
+      "name": "paper-gradient",
+      "title": "Paper Gradient",
+      "gradient": "linear-dots",
+      "colors": "#F2F0EB / #6B4BFF → #2BB3A3",
+      "lockup": "09-halftone-n-colors/09e-paper-gradient-lockup.svg",
+      "symbol": "09-halftone-n-colors/09e-paper-gradient-symbol.svg"
+    },
+    {
+      "id": "09f",
+      "name": "aurora",
+      "title": "Aurora",
+      "gradient": "linear-dots",
+      "colors": "#0E0E12 / #B9A7FF → #2BB3A3 → #C9A45C",
+      "lockup": "09-halftone-n-colors/09f-aurora-lockup.svg",
+      "symbol": "09-halftone-n-colors/09f-aurora-symbol.svg"
+    },
+    {
+      "id": "09g",
+      "name": "swiss-red",
+      "title": "Swiss Red",
+      "gradient": "solid",
+      "colors": "#E3241B / #F2F0EB",
+      "lockup": "09-halftone-n-colors/09g-swiss-red-lockup.svg",
+      "symbol": "09-halftone-n-colors/09g-swiss-red-symbol.svg"
+    },
+    {
+      "id": "09h",
+      "name": "ink-mono",
+      "title": "Ink Mono",
+      "gradient": "solid",
+      "colors": "#111111 / #F2F0EB",
+      "lockup": "09-halftone-n-colors/09h-ink-mono-lockup.svg",
+      "symbol": "09-halftone-n-colors/09h-ink-mono-symbol.svg"
+    },
+    {
+      "id": "09i",
+      "name": "frost",
+      "title": "Frost",
+      "gradient": "linear",
+      "colors": "#DCD3FF → #C8EEE8 / #3A23B8",
+      "lockup": "09-halftone-n-colors/09i-frost-lockup.svg",
+      "symbol": "09-halftone-n-colors/09i-frost-symbol.svg"
+    },
+    {
+      "id": "09j",
+      "name": "radial-core",
+      "title": "Radial Core",
+      "gradient": "radial",
+      "colors": "#8A6BFF → #3A23B8 → #140C33",
+      "lockup": "09-halftone-n-colors/09j-radial-core-lockup.svg",
+      "symbol": "09-halftone-n-colors/09j-radial-core-symbol.svg"
+    }
+  ]
+}
