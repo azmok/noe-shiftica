@@ -216,5 +216,90 @@
       "public/assets/NS_logo_09A.png",
       "public/og/noe-shiftica-default.png"
     ]
+  },
+  "swiss_stack_variations": {
+    "note": "08 Swiss Stack の派生。shiftica の2つめの i の点を赤い四角にした（四角は縦棒の幅の 1.25 倍）。シンボルは点の無い ı と四角だけ。あずまの依頼 2026-12-07",
+    "items": [
+      {
+        "id": "08a",
+        "name": "stack-ink",
+        "title": "Stack Ink",
+        "concept": "オフホワイト地・黒文字・赤い点（基本形）",
+        "lockup": "08-swiss-stack-variations/08a-stack-ink-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08a-stack-ink-symbol.svg"
+      },
+      {
+        "id": "08b",
+        "name": "stack-night",
+        "title": "Stack Night",
+        "concept": "黒地・白文字・赤い点",
+        "lockup": "08-swiss-stack-variations/08b-stack-night-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08b-stack-night-symbol.svg"
+      },
+      {
+        "id": "08c",
+        "name": "stack-red",
+        "title": "Stack Red",
+        "concept": "赤地・白文字・黒い点",
+        "lockup": "08-swiss-stack-variations/08c-stack-red-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08c-stack-red-symbol.svg"
+      },
+      {
+        "id": "08d",
+        "name": "oneline-ink",
+        "title": "One Line Ink",
+        "concept": "1行・黒文字・赤い点",
+        "lockup": "08-swiss-stack-variations/08d-oneline-ink-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08d-oneline-ink-symbol.svg"
+      },
+      {
+        "id": "08e",
+        "name": "oneline-violet-dot",
+        "title": "One Line Violet Dot",
+        "concept": "1行・点だけ 09A の紫",
+        "lockup": "08-swiss-stack-variations/08e-oneline-violet-dot-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08e-oneline-violet-dot-symbol.svg"
+      },
+      {
+        "id": "08f",
+        "name": "swiss-grid",
+        "title": "Swiss Grid",
+        "concept": "左にタグライン、縦の罫線で区切るグリッド組み",
+        "lockup": "08-swiss-stack-variations/08f-swiss-grid-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08f-swiss-grid-symbol.svg"
+      },
+      {
+        "id": "08g",
+        "name": "mono",
+        "title": "Mono",
+        "concept": "黒1色（単色印刷・刻印用）",
+        "lockup": "08-swiss-stack-variations/08g-mono-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08g-mono-symbol.svg"
+      },
+      {
+        "id": "08h",
+        "name": "gradient-dot",
+        "title": "Gradient Dot",
+        "concept": "点だけ紫→ティールのグラデ",
+        "lockup": "08-swiss-stack-variations/08h-gradient-dot-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08h-gradient-dot-symbol.svg"
+      },
+      {
+        "id": "08i",
+        "name": "night-lime",
+        "title": "Night Lime",
+        "concept": "夜色地・白文字・サイトのライム #CCDD00 の点",
+        "lockup": "08-swiss-stack-variations/08i-night-lime-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08i-night-lime-symbol.svg"
+      },
+      {
+        "id": "08j",
+        "name": "violet-lime",
+        "title": "Violet Lime",
+        "concept": "09A の紫地・白文字・ライムの点",
+        "lockup": "08-swiss-stack-variations/08j-violet-lime-lockup.svg",
+        "symbol": "08-swiss-stack-variations/08j-violet-lime-symbol.svg"
+      }
+    ]
   }
 }

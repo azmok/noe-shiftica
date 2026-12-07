@@ -11,7 +11,8 @@
 
 - `explorations/`：最初の10案（`NN-名前-lockup.svg`＝ロゴ全体、`-symbol.svg`＝シンボルだけ）
 - `09-halftone-n-colors/`：09 の色違い10パターン（a〜j）
-- `source/`：作り直す用の Python（`gen.py`＝10案、`gen2.py`＝09 の色違い）。フォントは `npm i @fontsource/inter @fontsource/cormorant-garamond @fontsource/shippori-mincho-b1` を入れて `FONTSOURCE_DIR` で場所を渡す
+- `08-swiss-stack-variations/`：08 Swiss Stack の派生10パターン（a〜j）。shiftica の2つめの i の点を赤い四角に
+- `source/`：作り直す用の Python（`gen.py`＝10案、`gen2.py`＝09 の色違い、`gen3.py`＝08 の派生）。フォントは `npm i @fontsource/inter @fontsource/cormorant-garamond @fontsource/shippori-mincho-b1` を入れて `FONTSOURCE_DIR` で場所を渡す
 
 ## 10案
 
@@ -42,3 +43,20 @@
 | 09H | Ink Mono | solid | `#111111 / #F2F0EB` |
 | 09I | Frost | linear | `#DCD3FF → #C8EEE8 / #3A23B8` |
 | 09J | Radial Core | radial | `#8A6BFF → #3A23B8 → #140C33` |
+
+## 08 Swiss Stack の派生
+
+shiftica の2つめの i の点を、赤い四角にした（四角は縦棒の幅の 1.25 倍。あずまの依頼 2026-12-07）。シンボルは点の無い ı と四角だけ。
+
+| # | 名前 | 中身 |
+| --- | --- | --- |
+| 08A | Stack Ink | オフホワイト地・黒文字・赤い点（基本形） |
+| 08B | Stack Night | 黒地・白文字・赤い点 |
+| 08C | Stack Red | 赤地・白文字・黒い点 |
+| 08D | One Line Ink | 1行・黒文字・赤い点 |
+| 08E | One Line Violet Dot | 1行・点だけ 09A の紫 |
+| 08F | Swiss Grid | 左にタグライン、縦の罫線で区切るグリッド組み |
+| 08G | Mono | 黒1色（単色印刷・刻印用） |
+| 08H | Gradient Dot | 点だけ紫→ティールのグラデ |
+| 08I | Night Lime | 夜色地・白文字・サイトのライム #CCDD00 の点 |
+| 08J | Violet Lime | 09A の紫地・白文字・ライムの点 |
