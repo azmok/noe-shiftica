@@ -178,7 +178,7 @@ body:has(.cr-coach) .sn-scrim { display: none; }
   .sn-deskbar .sn-tab-cta, .sn-deskbar .sn-tab-cta:hover { width: 72px; background: #ccdd00; color: #050505; }
   .sn-deskbar .sn-tab-cta:hover { background: #e8ff6a; }
   .sn-deskbar .sn-sep { width: 1px; height: 32px; margin: 0 6px; }
-  .sn-brand { padding: 0 10px 0 14px; color: #f2f2f2; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .sn-brand { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; color: #f2f2f2; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
   .sn-brand span { color: #ccdd00; }
   .sn-brand[aria-current="page"] { color: #fff; }
 

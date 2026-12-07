@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BadgeJapaneseYen, Code2, FileText, Home, LayoutGrid, MessageCircle, PenLine, Search, User, X } from "lucide-react"
 import { activeTab, blogSection, docHref, hideNavOn, nextHidden, searchDocs, swipeX, type SearchDoc } from "./search"
 import "./siteNav.css"
+import { BrandMark } from "@/plugins/brandGraphics/BrandMark"
 
 // The site's only navigation (glass).
 // Phone and portrait screens (iPad upright too): a vertical rail at the bottom-left ("B. Left Rail").
@@ -399,6 +400,7 @@ export function SiteNav() {
                         {/* Wide screens (landscape): the same look laid out as one bar at the bottom */}
                         <nav className="sn-deskbar sn-glass" aria-label="サイト">
                             <Link href="/" className="sn-brand" aria-current={pathname === "/" ? "page" : undefined}>
+                                <BrandMark size={22} variant="small" radius={5} />
                                 Noe Shiftica<span aria-hidden="true">.</span>
                             </Link>
                             <span className="sn-sep" aria-hidden="true" />

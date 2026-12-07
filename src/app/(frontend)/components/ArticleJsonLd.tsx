@@ -2,7 +2,7 @@ import Script from 'next/script'
 import { serializeJsonLd } from '@/lib/jsonLd'
 
 const SITE_URL = 'https://noe-shiftica.com'
-const LOGO_URL = 'https://noe-shiftica.com/assets/NS_logo_White.jpg'
+const LOGO_URL = 'https://noe-shiftica.com/assets/NS_logo_09A.png'
 const AUTHOR_NAME = '奥村 東'
 
 interface ArticleJsonLdProps {

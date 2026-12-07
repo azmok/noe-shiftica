@@ -47,6 +47,8 @@ import { HostingUrlField as HostingUrlField_4a2099868d4869c9b5da93d211c320a6 } f
 import { HostingEditor as HostingEditor_15976d9876b7ed1dab5acb3473d683df } from '@/plugins/html-hosting/components/HostingEditor'
 import { ApiEndpointGuide as ApiEndpointGuide_125f1c5d5dc04998c19f20c7335a6325 } from '@/plugins/ai-api/components/ApiEndpointGuide'
 import { TokenField as TokenField_471d4e9d7b8fc5678129ceb32bae45bd } from '@/plugins/markdownPostManager/manager/TokenField'
+import { BrandIcon as BrandIcon_5f881111781e2684e1ad234a553ffa75 } from '@/plugins/brandGraphics/admin/Icon'
+import { BrandLogo as BrandLogo_6fd55ed445c20af5c5345b2d8dce9a88 } from '@/plugins/brandGraphics/admin/Logo'
 import { PasskeyLoginButton as PasskeyLoginButton_d7a1b4b0077cb667ecf280d863b00ba5 } from '@/components/admin/PasskeyLoginButton'
 import { NavLink as NavLink_d83026ee864eb0ea147e17bd51c1c061 } from '@/plugins/markdownPostManager/manager/NavLink'
 import { DashboardCard as DashboardCard_efd9a6222b51a23ae390e16de1d261da } from '@/plugins/markdownPostManager/manager/DashboardCard'
@@ -108,6 +110,8 @@ export const importMap = {
   "@/plugins/html-hosting/components/HostingEditor#HostingEditor": HostingEditor_15976d9876b7ed1dab5acb3473d683df,
   "@/plugins/ai-api/components/ApiEndpointGuide#ApiEndpointGuide": ApiEndpointGuide_125f1c5d5dc04998c19f20c7335a6325,
   "@/plugins/markdownPostManager/manager/TokenField#TokenField": TokenField_471d4e9d7b8fc5678129ceb32bae45bd,
+  "@/plugins/brandGraphics/admin/Icon#BrandIcon": BrandIcon_5f881111781e2684e1ad234a553ffa75,
+  "@/plugins/brandGraphics/admin/Logo#BrandLogo": BrandLogo_6fd55ed445c20af5c5345b2d8dce9a88,
   "@/components/admin/PasskeyLoginButton#PasskeyLoginButton": PasskeyLoginButton_d7a1b4b0077cb667ecf280d863b00ba5,
   "@/plugins/markdownPostManager/manager/NavLink#NavLink": NavLink_d83026ee864eb0ea147e17bd51c1c061,
   "@/plugins/markdownPostManager/manager/DashboardCard#DashboardCard": DashboardCard_efd9a6222b51a23ae390e16de1d261da,

@@ -1,6 +1,6 @@
 {
   "brand": "Noe Shiftica",
-  "status": "exploration",
+  "status": "adopted",
   "author": "クラやん（Claude・claude.ai チャット）",
   "created": "2026-12-07",
   "canvas": "https://claude.ai/artifact/3iEXbubJX8VnGCD4uj3rDq",
@@ -200,5 +200,21 @@
       "lockup": "09-halftone-n-colors/09j-radial-core-lockup.svg",
       "symbol": "09-halftone-n-colors/09j-radial-core-symbol.svg"
     }
-  ]
+  ],
+  "adopted": {
+    "id": "09a",
+    "date": "2026-12-07",
+    "symbol": "09-halftone-n-colors/09a-original-violet-symbol.svg",
+    "lockup": "09-halftone-n-colors/09a-original-violet-lockup.svg",
+    "small": "09a-small.svg",
+    "code": "src/plugins/brandGraphics/",
+    "site_files": [
+      "public/icon.svg",
+      "public/favicon.ico",
+      "public/apple-touch-icon.png",
+      "public/apple-touch-icon-precomposed.png",
+      "public/assets/NS_logo_09A.png",
+      "public/og/noe-shiftica-default.png"
+    ]
+  }
 }

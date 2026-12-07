@@ -10,7 +10,7 @@ export function JsonLd() {
         '@id': 'https://noe-shiftica.com/#organization',
         'name': 'Noe Shiftica',
         'url': 'https://noe-shiftica.com',
-        'logo': 'https://noe-shiftica.com/assets/NS_logo_White.jpg',
+        'logo': 'https://noe-shiftica.com/assets/NS_logo_09A.png',
         'founder': {
           '@type': 'Person',
           'name': '奥村 東',
@@ -22,7 +22,7 @@ export function JsonLd() {
         '@id': 'https://noe-shiftica.com/#localbusiness',
         'name': 'Noe Shiftica',
         'url': 'https://noe-shiftica.com',
-        'image': 'https://noe-shiftica.com/assets/NS_logo_White.jpg',
+        'image': 'https://noe-shiftica.com/og/noe-shiftica-default.png',
         'address': {
           '@type': 'PostalAddress',
           'addressLocality': '渋谷区',
