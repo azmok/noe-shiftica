@@ -44,6 +44,7 @@ import { sitemapRevalidatePlugin } from './plugins/sitemapRevalidate'
 
 import { neonBackupPlugin } from './plugins/neon-backup'
 import { panelResizerPlugin } from './plugins/panelResizer'
+import { brandGraphicsPlugin } from './plugins/brandGraphics'
 
 import { MarkdownPasteFeature } from './features/markdownPaste/server'
 import { HtmlSourceViewerFeature } from './plugins/htmlSourceViewer/feature.server'
@@ -176,6 +177,7 @@ const configPromise = buildConfig({
       collections: ['posts', 'tech-posts'],
     }),
     panelResizerPlugin(),
+    brandGraphicsPlugin(),
     htmlFileManagerPlugin(),
     // 動画専用コレクション + ブラウザ → GCS の直接アップロード（画像の media は従来どおりサーバー経由）
     videoUploadPlugin(),

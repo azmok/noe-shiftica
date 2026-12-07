@@ -1,8 +1,9 @@
-# Noe Shiftica ロゴ（検討中）
+# Noe Shiftica ロゴ
 
 > クラやん（Claude・claude.ai チャット）2026-12-07。ロゴの正本はこのフォルダ（`docs/brand/logo/`）。サイトで使うロゴを決めたら、使う分だけ `public/` に置く。人間が見る用は `index.html`、AI が読む用は `logo.json`。
 
-- 状態：検討中（決定前）。あずまのお気に入りは **09 Halftone N**。タイポだけの案より、図形のシンボルがある案がいい（あずま 2026-12-07）。
+- 状態：**09A Original Violet に決定**（あずま 2026-12-07）。サイトでの使い方は `src/plugins/brandGraphics/`。小さいサイズ（32px 前後まで）は 7×7 の簡略版 `09a-small.svg` を使う。
+- 経緯：あずまのお気に入りは **09 Halftone N**。タイポだけの案より、図形のシンボルがある案がいい（あずま 2026-12-07）。
 - キャンバス（比較用）：https://claude.ai/artifact/3iEXbubJX8VnGCD4uj3rDq
 - SVG の文字はアウトライン化済み。フォントを入れなくても同じ見た目になる。
 

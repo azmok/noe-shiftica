@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Twitter, Github, Linkedin, Mail } from "lucide-react";
+import { BrandMark } from "@/plugins/brandGraphics/BrandMark";
 
 interface FooterProps {
   variant?: "landing" | "blog";
@@ -21,7 +22,10 @@ export function Footer({ variant = "landing" }: FooterProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-24 gap-12 mb-16 px-4">
           <div className="lg:col-span-7 space-y-0">
             <Link href="/" className="inline-block mt-[-10px] ml-[-23px] text-xs rounded-full px-5 pt-[10px] pb-[15px] leading-none text-[2rem] font-bold tracking-tighter align-middle opacity-90">
-              Noe Shiftica
+              <span className="inline-flex items-center gap-3">
+                <BrandMark size={32} variant="small" radius={6} />
+                Noe Shiftica
+              </span>
             </Link>
             <div
               className={`text-[8px] max-w-xs font-light ${isBlog ? "text-slate-500" : "text-white/40"

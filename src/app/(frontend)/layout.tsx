@@ -19,10 +19,9 @@ export const viewport: Viewport = {
 
 // Brand share card used as the default OG/Twitter image for pages that don't
 // supply their own (homepage, /about, /services, …). Article pages override
-// this with their own cover/hero image. This is the same asset used as the
-// published-post ogImage fallback, so it is guaranteed to exist.
-const DEFAULT_OG_IMAGE =
-  "https://firebasestorage.googleapis.com/v0/b/noe-shiftica.firebasestorage.app/o/fallback-image.png?alt=media&token=731d39a7-d242-4ba5-b5c3-5fdf6695eb90";
+// this with their own cover/hero image. 09A Halftone N logo (docs/brand/logo/),
+// served from public/ and resolved against metadataBase.
+const DEFAULT_OG_IMAGE = "/og/noe-shiftica-default.png";
 
 export const metadata = {
   metadataBase: new URL("https://noe-shiftica.com"),
@@ -68,7 +67,10 @@ export const metadata = {
     canonical: "/",
   },
   icons: {
-    icon: "/favicon.ico",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+    ],
     apple: [
       { url: "/apple-touch-icon.png" },
       { url: "/apple-touch-icon-precomposed.png", rel: "apple-touch-icon-precomposed" },
