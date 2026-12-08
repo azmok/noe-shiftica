@@ -1,0 +1,35 @@
+# 忘れ止め v1 の L5（projects/ai-brains/requirements/forget-guard-v1.md）。
+# フックの無い環境でも、PR 本文に「報告:」「引き継ぎ:」が無ければ落ちる。正本は ai-brains の .github/workflows/pr-receipt.yml。
+name: pr-receipt
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 報告と引き継ぎの行を確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          LC_ALL: C.UTF-8
+        run: |
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files?per_page=100" --paginate --jq '.[].filename')
+          rest=$(printf '%s\n' "$files" | grep -Ev '^(projects/[^/]+/handoff/|projects/[^/]+/memory/|common/memory/|mistakes/)' | grep -v '^$' || true)
+          if [ -n "$files" ] && [ -z "$rest" ]; then
+            echo "引き継ぎ・記憶・ミスの記録だけの PR なので対象外"; exit 0
+          fi
+          miss=""
+          printf '%s\n' "$BODY" | grep -Eq '^[[:space:]>*-]*報告(:|：)[[:space:]]*[^[:space:]<]' || miss="$miss 報告:"
+          printf '%s\n' "$BODY" | grep -Eq '^[[:space:]>*-]*引き継ぎ(:|：)[[:space:]]*[^[:space:]<]' || miss="$miss 引き継ぎ:"
+          if [ -n "$miss" ]; then
+            echo "::error::PR 本文に次の行がない:$miss"
+            echo "書き方：『報告: <Artifact の URL か、作らない理由>』『引き継ぎ: ai-brains <コミットか PR>』（.github/pull_request_template.md）"
+            exit 1
+          fi
+          echo "報告と引き継ぎの行あり"

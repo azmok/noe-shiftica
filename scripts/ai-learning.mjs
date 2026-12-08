@@ -88,11 +88,12 @@ function warnLegacy(dir) {
   if (left) console.log(`警告: そこに push していない変更がある。消す前に中身を ai-brains へ移す:\n${left}`)
 }
 
-// 各 AI の全体の設定（~/.claude/CLAUDE.md など）に「ai-brains を先に読む」案内を入れる。手元の PC だけ（クラウドは使い捨て）
+// 各 AI の全体の設定（~/.claude/CLAUDE.md など）に「ai-brains を先に読む」案内と、ai-brains のフック（忘れ止め v1：時刻・開始・宣言・終わり）を入れる。
+// 手元の PC だけ（クラウドは環境の setup script → ai-brains の tools/setup/cloud-setup.sh が入れる）
 function linkGlobal(dir) {
   const script = path.join(dir, 'tools', 'setup', 'link-global.mjs')
   if (isCloud || !existsSync(script)) return
-  const r = spawnSync(process.execPath, [script], { encoding: 'utf8', timeout: 30_000 })
+  const r = spawnSync(process.execPath, [script, '--all-hooks'], { encoding: 'utf8', timeout: 30_000 })
   if (r.stdout?.trim()) console.log(r.stdout.trim())
   if (r.status !== 0) console.log(`警告: 全体の設定に案内を入れられなかった。${(r.stderr || '').trim()}`)
 }
