@@ -4,7 +4,7 @@
 //   node scripts/ai-learning.mjs sync      … 無ければクローン、あれば最新にして、教訓と引き継ぎを表示（SessionStart フック）
 //   node scripts/ai-learning.mjs push      … handoff/・memory/・mistakes/ の変更を main に反映（Stop フック）
 //   node scripts/ai-learning.mjs classes   … ミスの分類ごとの件数
-//   node scripts/ai-learning.mjs record --class <slug> [--scope <範囲>] --what "..." --cause "..." --fix "..."
+//   node scripts/ai-learning.mjs record --class <slug> [--scope <範囲>] [--env chat|cloud|local] --what "..." --cause "..." --fix "..."
 //   node scripts/ai-learning.mjs now [--date | --long]  … 今の日本時間（log の見出しなど。推測で書かない。ai-brains の tools/now.mjs と同じ）
 //   node scripts/ai-learning.mjs report <報告.oui> [--open など]  … あずまへの報告を HTML にする（ai-brains の tools/report）
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -310,7 +310,10 @@ function records(dir) {
   return [...files]
 }
 
-const KEYS = ['class', 'scope', 'what', 'cause', 'fix']
+const KEYS = ['class', 'scope', 'what', 'cause', 'fix', 'env']
+const PLACES = ['chat', 'cloud', 'local']
+// 記録した場所。--env か AI_BRAINS_ENV があればそれ、無ければクラウドかどうか（チャットを cloud と書かない。2026-12-10）
+const placeOf = (given) => given || (PLACES.includes(process.env.AI_BRAINS_ENV) ? process.env.AI_BRAINS_ENV : isCloud ? 'cloud' : 'local')
 function options(args) {
   const out = {}
   for (let i = 0; i < args.length; i += 2) {
@@ -322,6 +325,7 @@ function options(args) {
   }
   for (const key of ['class', 'what', 'cause', 'fix']) if (!out[key]) fail(`--${key} が必要`)
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(out.class)) fail('--class は英小文字・数字・ハイフンだけ')
+  if (out.env && !PLACES.includes(out.env)) fail('--env は chat / cloud / local')
   if (out.scope && !/^(common|(stack|project)\/[a-z0-9]+(-[a-z0-9]+)*)$/.test(out.scope)) {
     fail('--scope は common / stack/<技術> / project/<名前>（英小文字・数字・ハイフン）')
   }
@@ -349,7 +353,7 @@ function record(args) {
   mkdirSync(path.join(dir, 'mistakes'), { recursive: true })
   writeFileSync(
     path.join(dir, file),
-    `# ${o.what}\n\n- 日付: ${date}\n- 環境: ${isCloud ? 'cloud' : 'local'}\n- 分類: ${o.class}\n- 範囲: ${scope}\n- プロジェクト: ${project}\n- 原因: ${o.cause}\n- 対策: ${o.fix}\n`,
+    `# ${o.what}\n\n- 日付: ${date}\n- 環境: ${placeOf(o.env)}\n- 分類: ${o.class}\n- 範囲: ${scope}\n- プロジェクト: ${project}\n- 原因: ${o.cause}\n- 対策: ${o.fix}\n`,
     'utf8',
   )
   const count = records(dir).filter((f) => parse(f) === o.class).length
@@ -386,4 +390,4 @@ else if (command === 'classes' && !rest.length) classes()
 else if (command === 'record') record(rest)
 else if (command === 'now') now(rest)
 else if (command === 'report' && rest.length) report(rest)
-else fail('使い方: sync | push | classes | now [--date | --long] | record --class <slug> [--scope <範囲>] --what "..." --cause "..." --fix "..." | report <報告.oui> [--open]')
+else fail('使い方: sync | push | classes | now [--date | --long] | record --class <slug> [--scope <範囲>] [--env chat|cloud|local] --what "..." --cause "..." --fix "..." | report <報告.oui> [--open]')
