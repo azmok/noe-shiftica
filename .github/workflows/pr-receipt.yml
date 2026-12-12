@@ -1,8 +1,8 @@
-# 写し：正本は ai-brains の .github/workflows/pr-receipt.yml の 2026-12-11 版（作らない理由は、あずまの言葉を引いたものだけ通す）。直すときは正本を先に直し、ここに写して版を書き換える。
+# 写し：正本は ai-brains の .github/workflows/pr-receipt.yml の 2026-12-12 版（「報告:」は見ない。見るのは「引き継ぎ:」だけ）。直すときは正本を先に直し、ここに写して版を書き換える。
 # 忘れ止め v1 の L5（projects/ai-brains/requirements/forget-guard-v1.md）。
-# フックの無い環境でも、PR 本文の「報告:」「引き継ぎ:」が無いか中身が足りなければ落ちる。正本は ai-brains の .github/workflows/pr-receipt.yml。
-# - 報告: https://claude.ai/artifact/… の URL か、あずまの言葉を引いた『作らない理由：あずま「…」』（AI が自分で決めた理由では省かない。あずま 2026-12-11）
+# フックの無い環境でも、PR 本文の「引き継ぎ:」が無いか中身が足りなければ落ちる。正本は ai-brains の .github/workflows/pr-receipt.yml。
 # - 引き継ぎ: ai-brains と、コミット（16進7字以上）か PR 番号（#数字）
+# - 「報告:」（報告 HTML）は見ない（2026-12-12 あずま「報告 html はフックから外して」）。claude.ai の URL が無いと、Gやん・おジェの PR がこのチェックを通れずマージできなかったため。報告を作る決まり自体は common/reporting.md に残る
 # 試験：node --test tools/hooks/test/pr-receipt.test.mjs（この run の中身をそのまま流す）
 name: pr-receipt
 on:
@@ -15,7 +15,7 @@ jobs:
   receipt:
     runs-on: ubuntu-latest
     steps:
-      - name: 報告と引き継ぎの行を確かめる
+      - name: 引き継ぎの行を確かめる
         env:
           GH_TOKEN: ${{ github.token }}
           BODY: ${{ github.event.pull_request.body }}
@@ -30,14 +30,8 @@ jobs:
           fi
           body=$(printf '%s\n' "$BODY" | tr -d '\r')
           lead='^[[:space:]>*-]*'
-          rep=$(printf '%s\n' "$body" | grep -E "${lead}報告(:|：)[[:space:]]*[^[:space:]<]" || true)
           hand=$(printf '%s\n' "$body" | grep -E "${lead}引き継ぎ(:|：)[[:space:]]*[^[:space:]<]" || true)
           miss=""
-          if [ -z "$rep" ]; then
-            miss="$miss 報告:"
-          elif ! printf '%s\n' "$rep" | grep -Eq 'https://claude\.ai/artifact/[A-Za-z0-9_-]+|作らない理由[:：][[:space:]]*あずま[[:space:]]*「[^」]+」'; then
-            miss="$miss 報告:の中身（Artifact の URL か、作らない理由：あずま「…」）"
-          fi
           if [ -z "$hand" ]; then
             miss="$miss 引き継ぎ:"
           elif ! printf '%s\n' "$hand" | grep -F 'ai-brains' | grep -Eq '(^|[^0-9A-Za-z])[0-9a-f]{7,40}([^0-9A-Za-z]|$)|#[0-9]+'; then
@@ -45,7 +39,7 @@ jobs:
           fi
           if [ -n "$miss" ]; then
             echo "::error::PR 本文に次が足りない:$miss"
-            echo "書き方：『報告: https://claude.ai/artifact/… か、作らない理由：あずま「報告いらん」』（省けるのは、あずまが言ったときだけ）『引き継ぎ: ai-brains <コミット 7字以上か #PR 番号>』（.github/pull_request_template.md）"
+            echo "書き方：『引き継ぎ: ai-brains <コミット 7字以上か #PR 番号>』（.github/pull_request_template.md）"
             exit 1
           fi
-          echo "報告と引き継ぎの行あり（中身も足りている）"
+          echo "引き継ぎの行あり（中身も足りている）"
