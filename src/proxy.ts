@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeReturnPath } from '@/plugins/draftPreviewGuard/returnPath'
+import { isBlockedBot, isGuardedPath } from '@/plugins/botGuard/policy'
 
 /**
- * Sends the native Payload admin login (`/admin/login`) to our custom 2-step
+ * 1. Bots that are not search engines (src/plugins/botGuard) get 403 before any page is rendered.
+ * 2. Sends the native Payload admin login (`/admin/login`) to our custom 2-step
  * login (`/2fa-login`, password + passkey).
  *
  * Break-glass: setting the `DISABLE_2FA` env var leaves the native login intact
@@ -11,6 +13,17 @@ import { safeReturnPath } from '@/plugins/draftPreviewGuard/returnPath'
  * (Next.js 16 renamed the `middleware` convention to `proxy`.)
  */
 export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl
+  if (pathname !== '/admin/login') {
+    if (isGuardedPath(pathname) && isBlockedBot(request.headers.get('user-agent'))) {
+      return new NextResponse('Forbidden', {
+        status: 403,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+      })
+    }
+    return NextResponse.next()
+  }
+
   if (process.env.DISABLE_2FA === 'true') return NextResponse.next()
 
   const url = request.nextUrl.clone()
@@ -24,5 +37,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/login'],
+  // '/admin/login' for the 2FA redirect; every page for the bot guard
+  // (not APIs, the admin, Next.js files or robots.txt — isGuardedPath says the same).
+  matcher: ['/admin/login', '/((?!api|admin|_payload|next-api|_next|robots\\.txt).*)'],
 }
