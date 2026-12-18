@@ -11,8 +11,18 @@ export type SearchDoc = {
     publishedAt: string | null
 }
 
-/** Full-width → half-width, lower case (so "ＡＩ" finds "ai"). */
-export const normalize = (text: string): string => text.normalize('NFKC').toLowerCase()
+/**
+ * Full-width → half-width, lower case, hiragana → katakana
+ * (so "ＡＩ" finds "ai" and "たいぷれす" finds "タイプレス").
+ */
+export const normalize = (text: string): string =>
+    text
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
+
+/** The same text without spaces (so "claudecode" finds "Claude Code"). */
+const compact = (text: string): string => text.replace(/\s+/g, '')
 
 export const docHref = (doc: SearchDoc): string => `/${doc.kind}/${doc.slug}`
 
@@ -33,9 +43,10 @@ export function searchDocs(docs: SearchDoc[], query: string, limit = 8): SearchD
     if (terms.length === 0) return docs.slice(0, limit)
     const scored: { doc: SearchDoc; score: number; order: number }[] = []
     docs.forEach((doc, order) => {
-        const title = normalize(doc.title)
-        const tags = normalize(doc.tags.join(' '))
-        const desc = normalize(doc.description)
+        // Terms never hold spaces, so matching against the spaceless text also covers the spaced one.
+        const title = compact(normalize(doc.title))
+        const tags = compact(normalize(doc.tags.join('|'))) // '|' keeps tags apart
+        const desc = compact(normalize(doc.description))
         let score = 0
         for (const term of terms) {
             let s = 0
