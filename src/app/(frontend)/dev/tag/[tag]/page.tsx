@@ -6,6 +6,15 @@ import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import type { Metadata } from "next";
 
+// Cached like /blog (ISR, 60s). Without generateStaticParams a [tag] route is rendered on every
+// request, and each render read every published post with its body (the bulk of the DB egress).
+export const revalidate = 60;
+
+// No tag is built ahead; each one is built on its first visit and then served from the cache.
+export async function generateStaticParams() {
+    return [];
+}
+
 export async function generateMetadata({
     params,
 }: {
@@ -46,6 +55,16 @@ export default async function DevTagPage({
         sort: '-publishedAt',
         limit: 1000,
         depth: 1,
+        // Only what the list shows (and the tags to filter on). The article bodies are not read.
+        select: {
+            title: true,
+            slug: true,
+            description: true,
+            publishedAt: true,
+            heroImage: true,
+            coverImage: true,
+            customMetaData: true,
+        },
     });
 
     const posts = postsRes.docs.filter((post) => {
