@@ -38,14 +38,18 @@ const BLOG_ITEMS = [
 const CONSULT_HREF = "/#contact"
 const KIND_LABEL = { blog: "General", dev: "Dev" } as const
 
-let indexPromise: Promise<SearchDoc[]> | null = null
-function loadIndex(): Promise<SearchDoc[]> {
+let indexPromise: Promise<SearchDoc[] | null> | null = null
+/** null = the index could not be loaded. A failure is not kept: the next open tries again. */
+function loadIndex(): Promise<SearchDoc[] | null> {
     indexPromise ??= fetch("/api/search-index")
-        .then((r) => (r.ok ? r.json() : { docs: [] }))
+        .then((r) => {
+            if (!r.ok) throw new Error(`search-index ${r.status}`)
+            return r.json()
+        })
         .then((j: { docs?: unknown }) => (Array.isArray(j.docs) ? (j.docs as SearchDoc[]) : []))
         .catch(() => {
             indexPromise = null
-            return []
+            return null
         })
     return indexPromise
 }
@@ -86,6 +90,7 @@ export function SiteNav() {
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState("")
     const [docs, setDocs] = useState<SearchDoc[] | null>(null)
+    const [loadFailed, setLoadFailed] = useState(false)
     const [cursor, setCursor] = useState(0)
     const [blogOpen, setBlogOpen] = useState(false)
     const [hidden, setHidden] = useState(true) // phone rail starts hidden on every page
@@ -101,7 +106,8 @@ export function SiteNav() {
     const openSearch = useCallback(() => {
         setOpen(true)
         setBlogOpen(false)
-        loadIndex().then(setDocs)
+        setLoadFailed(false)
+        loadIndex().then((d) => (d ? setDocs(d) : setLoadFailed(true)))
     }, [])
     const closeSearch = useCallback((refocus = true) => {
         setOpen(false)
@@ -296,7 +302,7 @@ export function SiteNav() {
         }
     }
 
-    const status = docs === null ? "読み込み中…" : results.length === 0 ? "見つかりませんでした" : `${results.length}件`
+    const status = docs === null ? (loadFailed ? "読み込めませんでした" : "読み込み中…") : results.length === 0 ? "見つかりませんでした" : `${results.length}件`
     const isHidden = hidden && !open && !blogOpen
     const toggleBlog = () => setBlogOpen((o) => !o)
     const closeBlog = () => setBlogOpen(false)
@@ -310,7 +316,9 @@ export function SiteNav() {
                     <>
                         <div className="sn-panel sn-glass" id="sn-results">
                             <p className="sn-head">{query.trim() ? "検索結果" : "新しい記事"}</p>
-                            {docs !== null && results.length === 0 ? (
+                            {docs === null && loadFailed ? (
+                                <p className="sn-empty">記事の一覧を読み込めませんでした。少し時間をおいて、もう一度開いてください。</p>
+                            ) : docs !== null && results.length === 0 ? (
                                 <p className="sn-empty">「{query.trim()}」に合う記事は見つかりませんでした。</p>
                             ) : (
                                 <ul className="sn-list">

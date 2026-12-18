@@ -14,6 +14,10 @@ describe('normalize', () => {
     it('folds full-width and case', () => {
         expect(normalize('ＡＩ Model')).toBe('ai model')
     })
+    it('folds hiragana into katakana', () => {
+        expect(normalize('たいぷれす')).toBe('タイプレス')
+        expect(normalize('やる気')).toBe(normalize('ヤル気'))
+    })
 })
 
 describe('searchDocs', () => {
@@ -29,6 +33,20 @@ describe('searchDocs', () => {
     })
     it('matches tags and full-width input', () => {
         expect(searchDocs(docs, 'ＭＡＲＫＤＯＷＮ').map((d) => d.slug)).toEqual(['md'])
+    })
+    it('finds a katakana tag from katakana, hiragana and half-width input', () => {
+        const typeless = [doc('typeless', '話せる場所なのに', { tags: ['Typeless', 'タイプレス'] }), ...docs]
+        for (const q of ['タイプレス', 'たいぷれす', 'ﾀｲﾌﾟﾚｽ', 'typeless', 'ＴＹＰＥＬＥＳＳ']) {
+            expect(searchDocs(typeless, q).map((d) => d.slug)).toEqual(['typeless'])
+        }
+    })
+    it('ignores spaces inside the text', () => {
+        const cc = [doc('cc', 'Claude Code で書く', { tags: ['Noe Shiftica'] })]
+        expect(searchDocs(cc, 'claudecode').map((d) => d.slug)).toEqual(['cc'])
+        expect(searchDocs(cc, 'noeshiftica').map((d) => d.slug)).toEqual(['cc'])
+    })
+    it('does not join two tags into one word', () => {
+        expect(searchDocs([doc('t', 'x', { tags: ['AB', 'CD'] })], 'bc')).toEqual([])
     })
     it('respects the limit', () => {
         expect(searchDocs(docs, '', 1)).toHaveLength(1)
