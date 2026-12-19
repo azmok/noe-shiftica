@@ -418,6 +418,9 @@ export const PostArticle: React.FC<{
                                     </Link>
                                 )}
                             </div>
+                            <div className="cr-more-all">
+                                <Link href={basePath} className="cr-more-list">記事一覧</Link>
+                            </div>
                         </nav>
                     </div>
 

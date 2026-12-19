@@ -76,6 +76,8 @@ function inOverlay(target: Element, root: Element): boolean {
 
 /** Swipes that start this close to the screen edge belong to the browser (back / forward). */
 const EDGE = 20
+/** A pointer that moves farther than this between down and up is a scroll, not a tap. */
+const TAP_SLOP = 10
 
 const tabText = (p: ReaderPage) => (p.num ? `${p.num}. ${p.label}` : p.label)
 
@@ -511,14 +513,34 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
         box.scrollTo({ left: sel.offsetLeft - box.offsetLeft - (box.clientWidth - sel.offsetWidth) / 2, behavior: "smooth" })
     }, [mode, page, pages])
 
-    // Close the TOC when clicking outside the bar.
+    // Close the TOC on a tap / click outside the bar. Only a real tap closes it: a touch that
+    // turns into a scroll (pointercancel, or the finger moves) keeps it open, so the page can be
+    // scrolled on touch devices without losing the list.
     useEffect(() => {
         if (!tocOpen) return
+        let start: { id: number; x: number; y: number } | null = null
+        const outside = (e: PointerEvent) => !barRef.current?.contains(e.target as Node)
         const onDown = (e: PointerEvent) => {
-            if (!barRef.current?.contains(e.target as Node)) setTocOpen(false)
+            start = outside(e) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null
+        }
+        const onUp = (e: PointerEvent) => {
+            const s = start
+            start = null
+            if (!s || s.id !== e.pointerId || !outside(e)) return
+            if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > TAP_SLOP) return
+            setTocOpen(false)
+        }
+        const onCancel = () => {
+            start = null
         }
         document.addEventListener("pointerdown", onDown)
-        return () => document.removeEventListener("pointerdown", onDown)
+        document.addEventListener("pointerup", onUp)
+        document.addEventListener("pointercancel", onCancel)
+        return () => {
+            document.removeEventListener("pointerdown", onDown)
+            document.removeEventListener("pointerup", onUp)
+            document.removeEventListener("pointercancel", onCancel)
+        }
     }, [tocOpen])
 
     const pager = useMemo(() => {
