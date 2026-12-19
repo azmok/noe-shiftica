@@ -4,6 +4,7 @@ import { Footer } from "../components/Footer";
 import { BlogFallbackHero } from "../components/BlogFallbackHero";
 import { BlogRecentStoriesClient } from "../components/BlogRecentStoriesClient";
 import Link from "next/link";
+import { ThemeToggle } from "@/plugins/siteTheme";
 import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import { GcsImage } from "@/lib/GcsImage";
@@ -85,9 +86,12 @@ export default async function DevBlogPage() {
   const recentPosts = mappedPosts.slice(1);
 
   return (
-    <div className="min-h-screen bg-background-void font-sans antialiased relative selection:bg-(--color-neu-primary)/40 overflow-hidden">
+    <div className="nt-scope min-h-screen bg-background-void font-sans antialiased relative selection:bg-(--color-neu-primary)/40 overflow-hidden">
+      <div className="nt-list-bar">
+        <ThemeToggle />
+      </div>
       {/* Premium Depth Background Elements */}
-      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+      <div className="nt-glow fixed inset-0 z-0 pointer-events-none overflow-hidden">
         {/* Mesh Gradient Blobs */}
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-(--color-neu-primary)/10 blur-[120px] animate-pulse" />
         <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] rounded-full bg-(--color-neu-primary)/5 blur-[100px]" />
@@ -182,7 +186,7 @@ export default async function DevBlogPage() {
               {featuredPost && (
                 <section className="md:hidden blog-posts">
                   <Link href={`/dev/${featuredPost.slug}`} className="block">
-                    <div className="relative w-full aspect-video rounded-[24px] overflow-hidden shadow-2xl bg-black">
+                    <div className="nt-keep relative w-full aspect-video rounded-[24px] overflow-hidden shadow-2xl bg-black">
                       {(() => {
                         const imgUrl = featuredPost.heroUrl || featuredPost.coverUrl;
                         if (imgUrl) {

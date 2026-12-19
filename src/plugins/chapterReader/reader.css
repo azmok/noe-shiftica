@@ -182,64 +182,74 @@
 #article-page .cr-pg small { font-size: var(--ans-text-footnote); color: var(--ans-muted); }
 #article-page .cr-pg span { font-weight: 600; font-size: var(--ans-text-subhead); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
-/* ---------- Article body (answer-style text) ---------- */
-@media (min-width: 1069px) { #article-page .cr { --cr-copy-fs: 19px; --cr-copy-lh: 26px; } }
-#article-page .cr-body { color: var(--ans-fg); font-family: var(--ans-font); font-size: var(--cr-copy-fs); line-height: var(--cr-copy-lh); }
-#article-page .cr-body :is(p, li, td, th, blockquote, dd, dt) { font-family: var(--ans-font); letter-spacing: normal; }
+/* ---------- Article body: Editorial Studio typography (design-catalog apps/article-editor, 2026-12-11) ----------
+   Half-line b and line B = 2b are the only vertical units (swissType.ts sets --fs/--B/--b/--ls/--h2-line/--h3-line
+   from the screen width). Heading space: big above, small below (h2 4B / B, h3 2B / b, h4 B / 0); paragraphs B apart. */
+#article-page .cr-body {
+  color: var(--ans-fg); font-family: var(--jp); font-size: var(--fs); line-height: var(--B); letter-spacing: var(--ls);
+  font-kerning: normal; line-break: strict; overflow-wrap: anywhere;
+}
+#article-page .cr-body :is(p, li, td, th, blockquote, dd, dt) { font-family: var(--jp); letter-spacing: var(--ls); }
 #article-page .cr-body :is(.payload-richtext, .md-render) > * { margin-top: 0; margin-bottom: 0; }
-#article-page .cr-body :is(.payload-richtext, .md-render) > * + * { margin-top: 16px; }
-#article-page .cr-body p { font-size: var(--cr-copy-fs); line-height: var(--cr-copy-lh); font-weight: 400; color: var(--ans-fg); margin: 0; }
-#article-page .cr-body :is(.payload-richtext, .md-render) > p + p { margin-top: 16px; }
+#article-page .cr-body :is(.payload-richtext, .md-render) > * + * { margin-top: var(--B); }
+#article-page .cr-body p { font-size: var(--fs); line-height: var(--B); font-weight: 400; color: var(--ans-fg); margin: 0; hanging-punctuation: allow-end; }
+#article-page .cr-body :is(.payload-richtext, .md-render) > p + p { margin-top: var(--B); }
 #article-page .cr-body h2 {
   position: sticky; top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px)); z-index: 10;
-  font-size: var(--ans-text-title2); line-height: 1.3; font-weight: 700; letter-spacing: -0.005em; color: var(--ans-fg);
+  font-family: var(--jp); font-size: var(--fz30); line-height: var(--h2-line); font-weight: 700;
+  letter-spacing: -0.02em; font-feature-settings: "palt"; text-wrap: balance; color: var(--ans-fg);
   /* Opaque (same colour as the page): in "all" mode earlier h2s stay stuck underneath the current one. */
-  margin: 44px 0 6px !important; padding: 12px 0; background: var(--color-background-void, var(--ans-bg));
+  margin: calc(var(--B) * 4) 0 0 !important; padding: var(--b) 0; background: var(--ans-bg);
   border-bottom: 1px solid transparent; transition: border-color .15s; scroll-margin-top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px));
 }
 #article-page .cr-body h2.cr-stuck { border-bottom-color: var(--ans-line); }
 #article-page .cr[data-cr-mode="page"] .cr-body h2 { margin-top: 0 !important; }
 #article-page .cr-body h3 {
-  font-size: var(--ans-text-title3); line-height: 1.3; font-weight: 700; color: var(--ans-fg);
-  margin: 32px 0 0 !important; scroll-margin-top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px) + 8px);
+  font-family: var(--jp); font-size: var(--fz20); line-height: var(--h3-line); font-weight: 700;
+  letter-spacing: -0.01em; font-feature-settings: "palt"; color: var(--ans-fg);
+  margin: calc(var(--B) * 2) 0 0 !important; scroll-margin-top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px) + var(--b));
 }
-#article-page .cr-body h4 { font-size: var(--ans-text-body); line-height: 1.4; font-weight: 600; color: var(--ans-fg); margin: 24px 0 0 !important; }
-#article-page .cr-body :is(h2, h3) + * { margin-top: 16px !important; }
-#article-page .cr-body h2 + * { margin-top: 12px !important; }
+#article-page .cr-body h4 { font-family: var(--jp); font-size: var(--fz16); line-height: var(--B); font-weight: 700; color: var(--ans-fg); margin: var(--B) 0 0 !important; }
+/* h2 has b of padding below, so b more makes the B under it; h3 → b; h4 → 0. */
+#article-page .cr-body h2 + * { margin-top: var(--b) !important; }
+#article-page .cr-body h3 + * { margin-top: var(--b) !important; }
+#article-page .cr-body h4 + * { margin-top: 0 !important; }
 #article-page .cr-body :is(ul, ol) { padding-left: 1.3em; margin-left: 0; margin-right: 0; }
 #article-page .cr-body ul { list-style: disc; }
 #article-page .cr-body ol { list-style: decimal; }
-#article-page .cr-body li { font-size: var(--cr-copy-fs); line-height: var(--cr-copy-lh); color: var(--ans-fg); margin: 0; padding: 0; }
-#article-page .cr-body li + li { margin-top: 8px; }
-#article-page .cr-body li::marker { color: var(--ans-muted); }
+#article-page .cr-body li { font-size: var(--fs); line-height: var(--B); color: var(--ans-fg); margin: 0; padding: 0; }
+#article-page .cr-body li + li { margin-top: 0; }
+#article-page .cr-body li::marker { color: var(--ans-muted); font-family: var(--lat); }
 #article-page .cr-body li > :is(p, ul, ol) { margin-top: 0; }
-#article-page .cr-body strong { font-weight: 600; color: inherit; }
+#article-page .cr-body strong { font-weight: 700; color: inherit; }
 #article-page .cr-body a:not([class]) {
-  color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-color: var(--ans-muted);
+  color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--ans-muted);
 }
 #article-page .cr-body a:not([class]):hover { text-decoration-color: var(--ans-fg); }
-#article-page .cr-body hr { border: 0; border-top: 1px solid var(--ans-line); margin: 32px 0 !important; }
-#article-page .cr-body blockquote { border-left: 2px solid var(--ans-border); padding: 0 0 0 16px; margin-left: 0; margin-right: 0; color: var(--ans-muted); font-style: normal; background: none; }
-#article-page .cr-body blockquote p { color: var(--ans-muted); }
+#article-page .cr-body hr { border: 0; border-top: 1px solid var(--ans-line); margin: calc(var(--B) * 2) 0 !important; }
+#article-page .cr-body blockquote { border-left: 2px solid var(--ans-fg); padding: 0 0 0 var(--B); margin-left: 0; margin-right: 0; color: var(--ans-fg); font-style: normal; background: none; }
+#article-page .cr-body blockquote p { color: var(--ans-fg); }
 #article-page .cr-body :not(pre) > code {
-  font-family: var(--ans-mono); font-size: 0.875em; background: var(--ans-inner); color: var(--ans-fg);
+  font-family: var(--mono); font-size: 0.875em; background: var(--ans-inner); color: var(--ans-fg);
   border-radius: var(--ans-radius-3xs); padding: 0.1em 0.38em;
 }
 #article-page .cr-body img:not(.icons) { max-width: 100%; height: auto; border-radius: var(--ans-radius-sm); }
 #article-page .cr-body :is(iframe, video) { max-width: 100%; border-radius: var(--ans-radius-sm); }
+#article-page .cr-body figcaption { font: 400 var(--fz13)/21px var(--jp); color: var(--ans-muted); margin-top: var(--b); }
+/* Tables: data in 14/21, heads in Inter Tight 700 over a 2px ink rule, rows on 1px hair lines. */
 #article-page .cr-body table {
   width: 100%; border-collapse: collapse; background: none; margin: 0;
-  font-size: var(--ans-text-callout); line-height: 1.45; display: table;
+  font: 400 var(--fz14)/21px var(--jp); display: table;
 }
 #article-page .cr-body :is(th, td) {
   text-align: left; vertical-align: top; color: var(--ans-fg); background: none; border: 0;
-  border-bottom: 1px solid var(--ans-line); padding: 12px 16px 12px 0; font-size: var(--ans-text-callout);
-  line-height: 1.45; text-transform: none; letter-spacing: normal; min-width: 6em;
+  border-bottom: 1px solid var(--ans-line); padding: 7px 12px 7px 0; font-size: var(--fz14);
+  line-height: 21px; text-transform: none; min-width: 6em;
 }
-#article-page .cr-body th { font-weight: 600; padding-top: 0; white-space: nowrap; }
+#article-page .cr-body th { font-family: var(--lat); font-weight: 700; white-space: nowrap; border-bottom: 2px solid var(--ans-fg); }
 #article-page .cr-body tr:last-child td { border-bottom: 0; }
 #article-page .cr-body :is(th, td):last-child { padding-right: 0; }
-#article-page .cr-body :is(th, td) p { font-size: inherit; margin: 0; }
+#article-page .cr-body :is(th, td) p { font-size: inherit; line-height: inherit; margin: 0; }
 #article-page .cr-body .lexical-table, #article-page .cr-body .table-scroll { overflow-x: auto; display: block; }
 #article-page .cr .md-progress { display: none !important; }
 
@@ -330,3 +340,85 @@
   /* The guide's own animation keeps running here (Azuma 2026-12-06): the motion is the explanation. */
   #article-page .cr-progress i { transition: none; }
 }
+
+/* ==========================================================================
+   Editorial Studio typography (2026-12-20, Azuma: "editorial のタイポグラフィ周りを Noe のブログに")
+   Values: design-catalog apps/article-editor (skill editorial-studio-typography). Only the type is
+   taken over — the chapter reader's layout (tabs, pages, pager) stays as it is. Japanese uses the
+   device's own font (the Noto Sans JP web font was dropped for speed, see app/(frontend)/layout.tsx);
+   labels and numbers use Inter Tight (chapterReader/fonts.ts).
+   ========================================================================== */
+#article-page .cr {
+  --jp: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
+  --lat: var(--font-inter-tight, "Inter Tight"), var(--jp);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ans-font: var(--jp);
+  /* Without JS (swissType.ts not run yet): the same steps as Editorial Studio's CSS export. */
+  --fs: 14.5px; --B: 24px; --b: 12px; --ls: 0em; --h2-line: 48px; --h3-line: 24px;
+  /* The text steps, as multiples of the body size (Editorial's rem steps). */
+  --fz13: calc(var(--fs) * .7761); --fz14: calc(var(--fs) * .8358); --fz16: calc(var(--fs) * .9552);
+  --fz20: calc(var(--fs) * 1.194); --fz30: calc(var(--fs) * 1.791); --fz40: calc(var(--fs) * 2.3881);
+  /* Line length 35em: the whole reader column (bar, pages, pager) is one measure wide. */
+  --cr-col: calc(35 * var(--fs) + 2 * var(--cr-pad));
+}
+@media (min-width: 560px) { #article-page .cr { --fs: 15.75px; --B: 28px; --b: 14px; --ls: .0079em; --h2-line: 42px; --h3-line: 28px; } }
+@media (min-width: 700px) { #article-page .cr { --fs: 16px; --ls: .01em; } }
+@media (min-width: 1260px) { #article-page .cr { --fs: 16.5px; --B: 30px; --b: 15px; --h2-line: 45px; --h3-line: 30px; } }
+@media (min-width: 1380px) { #article-page .cr { --fs: 17.5px; --B: 32px; --b: 16px; --h2-line: 48px; --h3-line: 32px; } }
+@media (min-width: 701px) and (max-width: 1100px) {
+  #article-page .cr { --fz13: calc(var(--fs) * .8125); --fz14: calc(var(--fs) * .875); --fz16: var(--fs);
+    --fz20: calc(var(--fs) * 1.25); --fz30: calc(var(--fs) * 1.875); --fz40: calc(var(--fs) * 2.5); }
+}
+@media (max-width: 700px) {
+  #article-page .cr { --fz13: calc(var(--fs) * .8966); --fz14: calc(var(--fs) * .9655); --fz16: calc(var(--fs) * 1.1034);
+    --fz20: calc(var(--fs) * 1.3793); --fz30: calc(var(--fs) * 2.069); --fz40: calc(var(--fs) * 2.7586); }
+}
+
+/* Cover: title (h1), labels, lead */
+#article-page .cr-kicker { font: 700 var(--fz13)/21px var(--lat); letter-spacing: 0; color: var(--ans-muted); margin: 0 0 var(--b); }
+#article-page .cr-title {
+  font-family: var(--jp); font-size: var(--fz40); font-weight: 900; letter-spacing: -0.035em;
+  font-feature-settings: "palt"; text-wrap: balance; line-height: 1.2; line-height: round(up, 1.08em, var(--b));
+}
+#article-page .cr-meta { font: 500 var(--fz13)/21px var(--lat); letter-spacing: 0; color: var(--ans-muted); margin-top: var(--b); gap: 0 var(--B); font-variant-numeric: tabular-nums; }
+#article-page .cr-lead { font: 500 1.25em/var(--B) var(--jp); font-size: calc(var(--fs) * 1.25); letter-spacing: var(--ls); color: var(--ans-fg); margin-top: var(--B); }
+#article-page .cr-cover .cr-col { max-width: var(--cr-col); }
+
+/* Labels after the body and in the pager / TOC */
+#article-page :is(.cr-more-h, .cr-pg small, .cr-more small) { font: 700 var(--fz13)/21px var(--lat); letter-spacing: 0; color: var(--ans-muted); }
+#article-page .cr-tags :is(a, span) { font: 500 var(--fz13)/21px var(--lat); letter-spacing: 0; }
+#article-page .cr-toc-num { font-family: var(--lat); font-weight: 700; }
+#article-page .cr-toc-item { font-family: var(--jp); }
+
+/* ==========================================================================
+   Light / dark (siteTheme plugin; html[data-theme]). Dark = the palette above, unchanged.
+   Light = Editorial Studio: ink #111 / mute #5b6466 on white, hair #d5dada, soft #f2f5f5.
+   ========================================================================== */
+html[data-theme="light"] #article-page .cr {
+  color-scheme: light;
+  --ans-bg: #ffffff;
+  --ans-fg: #111111;
+  --ans-muted: #5b6466;
+  --ans-line: #d5dada;
+  --ans-border: #d5dada;
+  --ans-card: #f2f5f5;
+  --ans-code: #f2f5f5;
+  --ans-inner: #e8eded;
+  --ans-chip: #b9c1c1;
+  --ans-btn-bg: #111111;
+  --ans-btn-fg: #ffffff;
+  --ans-green: #2f8a3c;
+  --ans-accent: #4b4cc4;
+  --cr-glass: rgb(255 255 255 / 0.88);
+}
+/* The page behind the reader turns white via .nt-scope on the page wrapper (siteTheme/theme.css). */
+html[data-theme="light"] #article-page .cr-toc { box-shadow: 0 12px 32px rgb(17 17 17 / .12); }
+html[data-theme="light"] #article-page .cr-coach { background: rgb(255 255 255 / .6); }
+
+/* The theme button in the reader bar: same size and colours as the "?" chip. */
+#article-page .cr-bar .nt-toggle {
+  width: 36px; height: 36px; background: var(--ans-card); color: var(--ans-fg); border: 1px solid var(--ans-border);
+}
+#article-page .cr-bar .nt-toggle:hover { border-color: var(--ans-chip); background: var(--ans-card); }
+#article-page .cr-bar .nt-toggle svg { width: 18px; height: 18px; }

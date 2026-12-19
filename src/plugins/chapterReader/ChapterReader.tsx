@@ -13,6 +13,8 @@ import {
     type ReaderPage,
 } from "./pages"
 import { ReaderCoach, detectDevice, type CoachDevice } from "./ReaderCoach"
+import { swissType, swissTypeVars } from "./swissType"
+import { ThemeToggle } from "../siteTheme/ThemeToggle"
 import "./reader.css"
 
 // Chapter reader: turns the article into pages (cover → intro → one page per h2) that
@@ -421,6 +423,27 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
         }
     }, [ready, go, showAll, showPage, groupOf])
 
+    // ---- Editorial Studio type scale: body size / line pitch follow the screen width ----
+    useEffect(() => {
+        const root = rootRef.current
+        if (!root) return
+        let frame = 0
+        const apply = () => {
+            const vw = document.documentElement.clientWidth || window.innerWidth
+            for (const [k, v] of Object.entries(swissTypeVars(swissType(vw)))) root.style.setProperty(k, v)
+        }
+        const onResize = () => {
+            cancelAnimationFrame(frame)
+            frame = requestAnimationFrame(apply)
+        }
+        apply()
+        window.addEventListener("resize", onResize)
+        return () => {
+            cancelAnimationFrame(frame)
+            window.removeEventListener("resize", onResize)
+        }
+    }, [])
+
     // ---- Bar height → sticky offsets; progress line; stuck headings; spy in "all" mode ----
     useEffect(() => {
         const root = rootRef.current
@@ -604,6 +627,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                             </button>
                         ))}
                     </div>
+                    <ThemeToggle className="cr-theme" />
                     <button
                         type="button"
                         className="cr-chip cr-help"

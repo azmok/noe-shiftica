@@ -4,6 +4,7 @@ import { Footer } from "../components/Footer";
 import { BlogFallbackHero } from "../components/BlogFallbackHero";
 import { BlogRecentStoriesClient } from "../components/BlogRecentStoriesClient";
 import Link from "next/link";
+import { ThemeToggle } from "@/plugins/siteTheme";
 import { getPostsByStatus, getDistinctTags } from "@/lib/db";
 import { GcsImage } from "@/lib/GcsImage";
 
@@ -44,7 +45,10 @@ export default async function BlogPage() {
   const recentPosts = posts.slice(1);
 
   return (
-    <div className="min-h-screen bg-background-void font-sans antialiased relative selection:bg-(--color-neu-primary)/40 overflow-hidden">
+    <div className="nt-scope min-h-screen bg-background-void font-sans antialiased relative selection:bg-(--color-neu-primary)/40 overflow-hidden">
+      <div className="nt-list-bar">
+        <ThemeToggle />
+      </div>
 
       <main className="grow px-4 sm:px-6 lg:px-12 pt-20 pb-24 md:pt-28 md:pb-32 relative z-10 transition-colors duration-500">
         <div className="max-w-7xl mx-auto flex flex-col gap-8 md:gap-10 mt-2 md:mt-8">
@@ -124,7 +128,7 @@ export default async function BlogPage() {
               {featuredPost && (
                 <section className="md:hidden blog-posts">
                   <Link href={`/blog/${featuredPost.slug}`} className="block">
-                    <div className="relative w-full aspect-video rounded-[24px] overflow-hidden shadow-2xl bg-black">
+                    <div className="nt-keep relative w-full aspect-video rounded-[24px] overflow-hidden shadow-2xl bg-black">
                       {(() => {
                         const imgUrl = featuredPost.heroUrl || featuredPost.coverUrl;
                         if (imgUrl) {
@@ -177,18 +181,6 @@ export default async function BlogPage() {
                   ))}
                 </div>
               )}
-
-              {/* Search Bar (Tablet focus) */}
-              <div className="hidden sm:block lg:hidden mt-4">
-                <div className="neu-pressed h-14 w-full rounded-2xl flex items-center px-4">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
-                  <input
-                    className="flex-1 bg-transparent border-none focus:ring-0 text-slate-800 placeholder-slate-400 ml-2 outline-none"
-                    placeholder="Search articles..."
-                    type="text"
-                  />
-                </div>
-              </div>
 
               {/* Recent Stories Section */}
               <BlogRecentStoriesClient recentPosts={recentPosts} />

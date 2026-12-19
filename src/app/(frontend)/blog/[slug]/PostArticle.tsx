@@ -11,6 +11,7 @@ import { HtmlEmbedBlock } from "@/plugins/html-file-manager/components/HtmlEmbed
 import { ArticleCustomAssets } from "@/plugins/customAssets/ArticleCustomAssets"
 import { displayedUpdate } from "@/plugins/revisedDate"
 import { ChapterReader } from "@/plugins/chapterReader"
+import { interTight } from "@/plugins/chapterReader/fonts"
 import { headingWithAnchor } from "@/plugins/articleToc/headingConverter"
 import { extractHeadings } from "@/plugins/articleToc/headings"
 import { isMarkdownMode } from "@/plugins/markdownPostManager"
@@ -296,7 +297,7 @@ export const PostArticle: React.FC<{
                 </div>
             )}
 
-            <div id={scopeId} className="cr" data-cr-mode="all">
+            <div id={scopeId} className={`cr ${interTight.variable}`} data-cr-mode="all">
                 {/* Page 1 (cover): hero + title + meta + lead. The chapter reader (chapterReader plugin)
                     turns the rest into pages, one per h2; without JS everything is shown in order. */}
                 <header className="cr-cover">
