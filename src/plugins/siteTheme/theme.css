@@ -1,0 +1,53 @@
+/*
+ * siteTheme — light / dark for the blog pages (/blog, /dev lists).
+ * The article pages (#article-page .cr) carry their own palette in chapterReader/reader.css.
+ * Light palette = Editorial Studio (design-catalog apps/article-editor): ink #111, mute #5b6466,
+ * hair #d5dada, soft #f2f5f5 on white. Dark = the site as it was (nothing changes there).
+ * Only pages wrapped in .nt-scope react to html[data-theme], so the rest of the site stays dark.
+ */
+
+/* ---------- The toggle button ---------- */
+.nt-toggle {
+  appearance: none; cursor: pointer; flex: none;
+  width: 40px; height: 40px; padding: 0; border-radius: 999px;
+  display: inline-grid; place-items: center;
+  color: #fff; background: rgb(255 255 255 / .06); border: 1px solid rgb(255 255 255 / .16);
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.nt-toggle:hover { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .28); }
+.nt-toggle:focus-visible { outline: 2px solid #8b8cf6; outline-offset: 2px; }
+.nt-toggle .nt-ico { grid-area: 1 / 1; }
+/* Dark (and before the theme is known): show the sun = "switch to light". */
+.nt-toggle .nt-ico-moon { display: none; }
+html[data-theme="light"] .nt-toggle .nt-ico-sun { display: none; }
+html[data-theme="light"] .nt-toggle .nt-ico-moon { display: block; }
+html[data-theme="light"] .nt-toggle { color: #111; background: #fff; border-color: #d5dada; }
+html[data-theme="light"] .nt-toggle:hover { background: #f2f5f5; border-color: #b9c1c1; }
+
+/* List pages: the button sits at the top right of the page. */
+.nt-list-bar { position: absolute; top: 16px; right: 16px; z-index: 30; }
+@media (min-width: 768px) { .nt-list-bar { top: 24px; right: 24px; } }
+
+/* ---------- List pages in light ---------- */
+html[data-theme="light"] .nt-scope { color-scheme: light; background: #fff; color: #111; }
+/* The page behind (html / body are the site's #050505) and the dark-only glow decorations. */
+html[data-theme="light"]:has(.nt-scope), html[data-theme="light"]:has(.nt-scope) body { background: #fff; }
+html[data-theme="light"] .nt-scope .nt-glow { display: none; }
+html[data-theme="light"] .nt-scope :is(.bg-background-void) { background-color: #fff; }
+/* Text over photos (.nt-keep) keeps its light-on-dark colours. */
+html[data-theme="light"] .nt-scope :is(.text-white, .text-slate-300):not(.nt-keep, .nt-keep *) { color: #111; }
+html[data-theme="light"] .nt-scope :is(.text-slate-400, .text-slate-500, .text-white\/60, .text-white\/40, .text-white\/30):not(.nt-keep, .nt-keep *) { color: #5b6466; }
+html[data-theme="light"] .nt-scope :is(.bg-white\/5):not(.nt-keep, .nt-keep *) { background-color: #f2f5f5; }
+html[data-theme="light"] .nt-scope :is(.bg-white\/10):not(.nt-keep, .nt-keep *) { background-color: #e8eded; }
+html[data-theme="light"] .nt-scope :is(.border-white\/10, .border-white\/20) { border-color: #d5dada; }
+html[data-theme="light"] .nt-scope .hover\:border-white\/20:hover { border-color: #b9c1c1; }
+html[data-theme="light"] .nt-scope .shadow-2xl:not(.nt-keep *) { box-shadow: 0 12px 32px rgb(17 17 17 / .08); }
+/* The brand yellow (#CCDD00) is unreadable as text on white: text and lines use a dark olive of it. */
+html[data-theme="light"] .nt-scope .text-\(--color-neu-primary\):not(.nt-keep *) { color: #5a6200; filter: none; }
+/* Thin olive text on white reads as washed out: give it a normal weight. */
+html[data-theme="light"] .nt-scope .text-\(--color-neu-primary\).font-thin { font-weight: 400; -webkit-text-stroke-color: #5a6200 !important; }
+html[data-theme="light"] .nt-scope :is(.border-\(--color-neu-primary\), .border-\(--color-neu-primary\)\/30) { border-color: #5a6200; }
+html[data-theme="light"] .nt-scope .bg-\(--color-neu-primary\)\/40 { background-color: rgb(90 98 0 / .4); }
+html[data-theme="light"] .nt-scope .bg-\(--color-neu-primary\)\/20 { background-color: rgb(90 98 0 / .12); }
+html[data-theme="light"] .nt-scope [class*="drop-shadow"]:not(.nt-keep, .nt-keep *) { filter: none; }
+html[data-theme="light"] .nt-scope ::selection { background: rgb(90 98 0 / .25); }

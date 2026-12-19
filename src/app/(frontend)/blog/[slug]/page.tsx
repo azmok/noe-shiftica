@@ -198,12 +198,12 @@ export default async function BlogPostPage({
         : { prevPost: null, nextPost: null };
 
     return (
-        <div className="min-h-screen bg-background-void selection:bg-neu-primary/30 selection:text-background-void flex flex-col font-sans antialiased relative overflow-clip">
+        <div className="nt-scope min-h-screen bg-background-void selection:bg-neu-primary/30 selection:text-background-void flex flex-col font-sans antialiased relative overflow-clip">
             {/* Premium Depth Background: static radial gradients. The previous blurred,
                 pulsing blobs + full-screen SVG noise (mix-blend-overlay) left iPhone Safari
                 on a black screen while loading and while scrolling to in-page links. */}
             <div
-                className="fixed inset-0 z-0 pointer-events-none"
+                className="nt-glow fixed inset-0 z-0 pointer-events-none"
                 style={{
                     backgroundImage: [
                         "radial-gradient(circle at 10% 10%, rgb(204 221 0 / 0.07), transparent 35%)",
