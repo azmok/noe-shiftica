@@ -1,0 +1,195 @@
+/* Editorial layout for the article page (Article Editor in design-catalog, 2026-12-20).
+ * Loaded after reader.css. The chapter reader's logic is unchanged; this file sets
+ *   - the palette: Color Studio preset "indigo-yellow-duo" (Primary #37308E, Secondary #F7D700, Neutral Pure)
+ *   - the hero band (title, lead, meta, hero photo as "アップロード画像のみ" = primary duotone)
+ *   - the 12-column grid: left rail TOC + body (full text), tabs + pager (page by page)
+ * Token values come from Color Studio's own generate() for that preset (light / dark). */
+
+/* ---------- palette ---------- */
+#article-page .cr,
+html[data-theme="dark"] #article-page .cr {
+    --ans-bg: #000000;
+    --ans-fg: #E3E3E3;
+    --ans-muted: #B1B1B1;
+    --ans-line: #2A2A2A;
+    --ans-border: #5A5959;
+    --ans-chip: #E3E3E3;
+    --ans-card: #111111;
+    --ans-inner: #1A1A1A;
+    --ans-btn-bg: #4F4EAE;
+    --ans-btn-fg: #FFFFFF;
+    --ans-accent: #A4ABFF;
+    --ans-glass: rgb(0 0 0 / .88);
+    --cr-or: #F7D700;          /* accent lines (TOC, tabs, progress) */
+    --cr-link: #A4ABFF;
+    --cr-band: #37308E;
+    --cr-on-band: #FFFFFF;
+    --cr-hero-accent: #F7D700;
+    --cr-notice: #141000;
+    --cr-duo: url(#noe-duo-dark);
+    --cr-G: 28px;
+}
+html[data-theme="light"] #article-page .cr {
+    --ans-bg: #FFFFFF;
+    --ans-fg: #000000;
+    --ans-muted: #636363;
+    --ans-line: #E0E0E0;
+    --ans-border: #949494;
+    --ans-chip: #000000;
+    --ans-card: #F5F5F5;
+    --ans-inner: #EBEBEB;
+    --ans-btn-bg: #37308E;
+    --ans-btn-fg: #FFFFFF;
+    --ans-accent: #37308E;
+    --ans-glass: rgb(255 255 255 / .9);
+    --cr-or: #AA9300;
+    --cr-link: #37308E;
+    --cr-notice: #FDF5CA;
+    --cr-duo: url(#noe-duo-light);
+}
+#article-page .cr { background: var(--ans-bg); color: var(--ans-fg); }
+@media (max-width: 700px) { #article-page .cr { --cr-G: 16px; } }
+
+/* ---------- grid ---------- */
+#article-page .cr-wrap { width: min(1200px, 100% - 2 * max(20px, 4vw)); margin-inline: auto; padding: 0; max-width: none; }
+#article-page .cr-g12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cr-G); }
+@media (max-width: 700px) { #article-page .cr-g12 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- hero band (cover) ---------- */
+#article-page .cr-cover {
+    background: var(--cr-band); color: var(--cr-on-band);
+    /* full bleed without horizontal scroll */
+    box-shadow: 0 0 0 100vmax var(--cr-band); clip-path: inset(0 -100vmax);
+    padding: var(--B) 0 calc(var(--B) * 3); margin: 0; animation: none;
+}
+#article-page .cr-cover { display: block; min-height: 0; }
+#article-page .cr-poster.cr-hero { max-width: none; border-radius: 0; background: transparent; animation: none; margin: 0; }
+#article-page .cr-cover .cr-kicker { display: flex; gap: 8px; align-items: center; }
+#article-page .cr-cover .cr-title { animation: none; }
+#article-page .cr-cover .cr-g12 { row-gap: var(--B); align-items: start; }
+#article-page .cr-cover .cr-kicker { grid-column: 1 / -1; margin: 0; font: 600 var(--fz13)/21px var(--lat); color: var(--cr-on-band); opacity: .8; letter-spacing: .02em; }
+#article-page .cr-cover .cr-kicker a:hover { color: var(--cr-on-band); text-decoration: underline; }
+#article-page .cr-hg { grid-column: 1 / 8; margin: 0; }
+#article-page .cr-cover .cr-title {
+    margin: 0; color: var(--cr-on-band);
+    font: 900 clamp(var(--fz40), 5.4vw, calc(var(--fs) * 4.4)) / 1.12 var(--jp);
+    line-height: round(up, 1.12em, var(--b));
+    letter-spacing: -.02em; font-feature-settings: "palt"; text-wrap: balance;
+}
+#article-page .cr-cover .cr-lead {
+    margin: var(--B) 0 0; max-width: 34em; color: rgb(255 255 255 / .88);
+    font: 500 calc(var(--fs) * 1.2) / var(--B) var(--jp); font-feature-settings: "palt";
+}
+#article-page .cr-poster { grid-column: 8 / -1; grid-row: 2 / 4; margin: 0; position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
+#article-page .cr-poster > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+#article-page .cr-poster img { filter: var(--cr-duo); }
+#article-page .cr-cover .cr-meta {
+    grid-column: 1 / 8; display: flex; flex-wrap: wrap; gap: var(--b) calc(var(--cr-G) * 2); margin: 0;
+    font: 500 var(--fz13)/21px var(--lat); color: var(--cr-on-band);
+}
+#article-page .cr-cover .cr-meta dt { font-weight: 600; opacity: .75; }
+#article-page .cr-cover .cr-meta dd { margin: 0; font-weight: 700; }
+#article-page .cr-cover .cr-start { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+#article-page .cr-cover .cr-btn {
+    border-radius: 0; height: 44px; padding: 0 20px; font: 700 var(--fz15)/1 var(--jp);
+    background: var(--cr-hero-accent); color: #000; border: 1.5px solid var(--cr-hero-accent);
+}
+#article-page .cr-cover .cr-btn.cr-ghost { background: transparent; color: var(--cr-on-band); border-color: var(--cr-on-band); }
+@media (max-width: 1100px) {
+    #article-page .cr-hg, #article-page .cr-cover .cr-meta { grid-column: 1 / -1; }
+    #article-page .cr-poster { grid-column: 1 / -1; grid-row: auto; }
+}
+
+/* ---------- sticky bar (page tabs, Article Editor .pgtabs) ---------- */
+#article-page .cr-bar { background: var(--ans-bg); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--ans-line); }
+#article-page .cr-bar-in { width: min(1200px, 100% - 2 * max(20px, 4vw)); max-width: none; margin-inline: auto; padding: 0; gap: 12px; }
+#article-page .cr-tabs { gap: 0 var(--cr-G); padding: 0; }
+#article-page .cr-tab {
+    border: 0; border-radius: 0; background: none; height: auto; padding: 16px 0 14px; max-width: 18em;
+    font: 700 var(--fz13)/20px var(--jp); color: var(--ans-muted); box-shadow: inset 0 -3px 0 transparent;
+}
+#article-page .cr-tab:hover { color: var(--ans-fg); }
+#article-page .cr-tab[aria-selected="true"] { background: none; color: var(--ans-fg); box-shadow: inset 0 -3px 0 var(--cr-or); }
+#article-page .cr-tab.cr-spy { color: var(--ans-fg); }
+#article-page .cr-tab .cr-dot { display: none !important; }
+#article-page .cr-chip {
+    border-radius: 0; height: 32px; min-width: 32px; padding: 0 10px; background: transparent;
+    border: 1.5px solid var(--ans-fg); color: var(--ans-fg); font: 700 var(--fz12)/1 var(--jp);
+    display: inline-flex; align-items: center; justify-content: center;
+}
+#article-page .cr-chip:hover { background: var(--ans-fg); color: var(--ans-bg); }
+#article-page .cr-chip[aria-expanded="true"] { background: var(--ans-fg); color: var(--ans-bg); border-color: var(--ans-fg); }
+#article-page .cr-view, #article-page .cr-help { width: 32px; padding: 0; }
+#article-page .cr-bar .nt-toggle { width: 32px; height: 32px; border-radius: 0; border: 1.5px solid var(--ans-fg); background: transparent; color: var(--ans-fg); }
+#article-page .cr-bar .nt-toggle:hover { background: var(--ans-fg); color: var(--ans-bg); }
+#article-page .cr-progress { height: 2px; background: transparent; }
+#article-page .cr-progress i { background: var(--cr-or); }
+/* full text: no page tabs; the rail is the TOC */
+#article-page .cr[data-cr-mode="all"] .cr-tabs { visibility: hidden; }
+@media (min-width: 1101px) { #article-page .cr[data-cr-mode="all"] .cr-tocbtn { visibility: hidden; } }
+#article-page .cr-toc { border-radius: 0; background: var(--ans-bg); border: 1.5px solid var(--ans-fg); box-shadow: none; }
+
+/* ---------- body: rail + prose ---------- */
+#article-page .cr-main { padding: calc(var(--B) * 2) 0 calc(var(--B) * 2 + env(safe-area-inset-bottom, 0px)); align-items: start; }
+#article-page .cr-rail { grid-column: 1 / 4; position: sticky; top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 0px) + var(--B)); }
+#article-page .cr-prose { grid-column: 4 / -1; max-width: calc(35 * var(--fs)); min-width: 0; }
+@media (max-width: 1100px) {
+    #article-page .cr-rail { grid-column: 1 / -1; position: static; margin-bottom: calc(var(--B) * 2); }
+    #article-page .cr-prose { grid-column: 1 / -1; margin-inline: auto; width: 100%; }
+}
+/* page mode: the rail is the cover's TOC (shown under the hero); chapters show only the prose */
+#article-page .cr[data-cr-mode="page"][data-cr-at="cover"] .cr-main { display: grid; }
+#article-page .cr[data-cr-mode="page"][data-cr-at="cover"] .cr-prose { display: none; }
+#article-page .cr[data-cr-mode="page"][data-cr-at="cover"] .cr-rail { grid-column: 1 / -1; position: static; max-width: 760px; }
+#article-page .cr[data-cr-mode="page"]:not([data-cr-at="cover"]) .cr-rail { display: none; }
+@media (min-width: 1101px) { #article-page .cr[data-cr-mode="page"]:not([data-cr-at="cover"]) .cr-prose { grid-column: 4 / -1; } }
+
+#article-page .cr-railtoc { font: 500 var(--fz13)/21px var(--lat); }
+#article-page .cr-railtoc h2 { margin: 0 0 var(--b); font: 700 var(--fz13)/21px var(--lat); color: var(--ans-muted); letter-spacing: 0; }
+#article-page .cr-railtoc ol { list-style: none; margin: 0; padding: 0; }
+#article-page .cr-railtoc button {
+    display: grid; grid-template-columns: 2.2em 1fr; width: 100%; text-align: left; border: 0; background: none; cursor: pointer;
+    padding: 7px 0; color: var(--ans-muted); font: inherit; font-family: var(--jp); box-shadow: inset 0 1px 0 var(--ans-line);
+}
+#article-page .cr-railtoc .cr-rail-n { font-family: var(--lat); font-variant-numeric: tabular-nums; }
+#article-page .cr-railtoc button:hover { color: var(--ans-fg); }
+#article-page .cr-railtoc button.on { color: var(--ans-fg); font-weight: 700; box-shadow: inset 0 2px 0 var(--cr-or); }
+#article-page .cr-railtoc button:focus-visible { outline: 2px solid var(--ans-accent); outline-offset: 2px; }
+
+/* ---------- prose details ---------- */
+#article-page .cr-body a:not([class]) { color: var(--cr-link); text-decoration-color: currentColor; }
+#article-page .cr-body h2 { background: var(--ans-bg); }
+#article-page .cr-body img:not(.icons), #article-page .cr-body :is(iframe, video) { border-radius: 0; }
+#article-page .cr-body blockquote { border-left: 3px solid var(--cr-or); }
+
+/* ---------- pager (Article Editor .pager) ---------- */
+#article-page .cr-pager {
+    margin-top: calc(var(--B) * 2); padding-top: var(--b); border-top: 0; box-shadow: inset 0 1px 0 var(--ans-line);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--cr-G); align-items: center;
+}
+#article-page .cr-pg { border: 0; border-radius: 0; background: none; padding: var(--b) 0; min-width: 0; text-align: left; align-items: flex-start; grid-column: 1; }
+#article-page .cr-pg-next { grid-column: 3; text-align: right; align-items: flex-end; }
+#article-page .cr-pg small { font: 600 var(--fz11)/14px var(--lat); color: var(--ans-muted); }
+#article-page .cr-pg span { font: 700 var(--fz15)/28px var(--jp); color: var(--ans-fg); }
+#article-page .cr-pg:hover span { text-decoration: underline; text-underline-offset: 4px; }
+#article-page .cr-pos { grid-column: 2; grid-row: 1; font: 600 var(--fz13)/1 var(--lat); color: var(--ans-muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- after the article ---------- */
+#article-page .cr-after { padding-top: calc(var(--B) * 2); }
+#article-page .cr-tags { border-top: 0; box-shadow: inset 0 1px 0 var(--ans-line); }
+#article-page .cr-tags a { border-radius: 0; border: 1.5px solid var(--ans-fg); color: var(--ans-fg); background: transparent; font: 700 var(--fz12)/1 var(--jp); padding: 8px 10px; }
+#article-page .cr-tags a:hover { background: var(--ans-fg); color: var(--ans-bg); }
+#article-page .cr-more { border-top: 0; box-shadow: inset 0 1px 0 var(--ans-line); }
+#article-page .cr-more-h { font: 700 var(--fz13)/21px var(--lat); color: var(--ans-muted); }
+#article-page .cr-more a { border-radius: 0; border: 0; background: none; box-shadow: inset 0 2px 0 var(--ans-fg); padding: var(--b) 0; }
+#article-page .cr-more a:hover { box-shadow: inset 0 2px 0 var(--cr-or); }
+#article-page .cr-more a.cr-more-list { border-radius: 0; box-shadow: none; border: 1.5px solid var(--ans-fg); padding: 10px 24px; }
+#article-page .cr-more a.cr-more-list:hover { background: var(--ans-fg); color: var(--ans-bg); }
+
+/* ---------- page frame ---------- */
+/* the hero band starts right under the site's top edge (no white strip above it) */
+#article-page.article-page { padding-top: 0; }
+/* the area around the article matches the article's own background */
+.nt-scope:has(#article-page .cr) { background: #000000; }
+html[data-theme="light"] .nt-scope:has(#article-page .cr) { background: #FFFFFF; }
+.nt-scope:has(#article-page .cr) .nt-glow { display: none; }

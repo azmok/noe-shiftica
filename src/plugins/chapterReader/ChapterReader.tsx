@@ -16,6 +16,7 @@ import { ReaderCoach, detectDevice, type CoachDevice } from "./ReaderCoach"
 import { swissType, swissTypeVars } from "./swissType"
 import { ThemeToggle } from "../siteTheme/ThemeToggle"
 import "./reader.css"
+import "./editorial.css"
 
 // Chapter reader: turns the article into pages (cover → intro → one page per h2) that
 // flip like an e-book, plus an "all" mode that shows everything. The body is server-rendered;
@@ -29,6 +30,8 @@ import "./reader.css"
 type Mode = "page" | "all"
 
 const COACH_KEY = "cr-coach-seen-v1"
+/** Last chosen view (Article Editor: 縦に全部 / ページごと), remembered like the editor does. */
+const VIEW_KEY = "cr-view-v1"
 const INTERACTIVE =
     'a, button, input, textarea, select, label, summary, video, audio, iframe, object, embed, pre, [role="button"], [role="tab"], [contenteditable=""], [contenteditable="true"], .cr-bar, .cr-toc, .cr-coach, .cr-pager, .term, .term-pop, .ai-box__toggle'
 const NO_SWIPE = ".cr-bar, .cr-toc, .cr-coach, [data-site-nav]"
@@ -81,6 +84,20 @@ const EDGE = 20
 /** A pointer that moves farther than this between down and up is a scroll, not a tap. */
 const TAP_SLOP = 10
 
+/** 全文表示（縦に全部）: lines of text. */
+const ScrollIcon = () => (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+        <path d="M5 5h14M5 9.5h14M5 14h14M5 18.5h9" />
+    </svg>
+)
+/** ページごと: an open book (Article Editor's paged icon). */
+const BookIcon = () => (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 5.5c2.8-1.2 5.8-1.2 9 .8 3.2-2 6.2-2 9-.8v13c-2.8-1.2-5.8-1.2-9 .8-3.2-2-6.2-2-9-.8z" />
+        <path d="M12 6.3v13" />
+    </svg>
+)
+
 const tabText = (p: ReaderPage) => (p.num ? `${p.num}. ${p.label}` : p.label)
 
 export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings: ReaderHeading[]; hasIntro: boolean }) {
@@ -102,6 +119,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
     const [tocOpen, setTocOpen] = useState(false)
     const [coach, setCoach] = useState<CoachDevice | null>(null)
     const [pagerSlot, setPagerSlot] = useState<HTMLElement | null>(null)
+    const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
 
     const stateRef = useRef({ mode, page, pages })
     useLayoutEffect(() => {
@@ -117,6 +135,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
         rootRef.current = root
         if (!root) return
         setPagerSlot(root.querySelector<HTMLElement>("[data-cr-pager-slot]"))
+        setRailSlot(root.querySelector<HTMLElement>("[data-cr-rail-slot]"))
         const body = root.querySelector<HTMLElement>("[data-cr-body]")
         if (!body) return
 
@@ -215,6 +234,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
             const next = clampPage(target, ps.length)
             if (m === "page" && next === cur && !anchor) return
             dirRef.current = m === "page" ? Math.sign(next - cur) : 0
+            storage.set(VIEW_KEY, "page")
             setMode("page")
             setPage(next)
             setVisited((v) => (v.has(next) ? v : new Set(v).add(next)))
@@ -228,6 +248,7 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
 
     const showAll = useCallback(
         (anchor: string | null = null) => {
+            storage.set(VIEW_KEY, "all")
             setMode("all")
             setTocOpen(false)
             writeHash(anchor ?? ALL_KEY)
@@ -269,7 +290,9 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
     // First route once the chapters are mapped; then follow hash changes.
     useEffect(() => {
         if (ready || !mapped) return
-        route()
+        if (!window.location.hash && storage.get(VIEW_KEY) === "all") {
+            setMode("all")
+        } else route()
         // One-time switch from the server layout (everything shown) to the paged reader.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setReady(true)
@@ -578,6 +601,9 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                         <span>{tabText(prev)}</span>
                     </button>
                 )}
+                <span className="cr-pos" aria-label={`${page} / ${pages.length - 1} ページ`}>
+                    {page} / {pages.length - 1}
+                </span>
                 {next && (
                     <button type="button" className="cr-pg cr-pg-next" onClick={() => showPage(page + 1)}>
                         <small>次のページ →</small>
@@ -603,15 +629,6 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                         目次
                     </button>
                     <div ref={tabsRef} className="cr-tabs" role="tablist" aria-label="ページ">
-                        <button
-                            type="button"
-                            role="tab"
-                            className="cr-tab"
-                            aria-selected={mode === "all"}
-                            onClick={() => showAll()}
-                        >
-                            すべて
-                        </button>
                         {pages.map((p, i) => (
                             <button
                                 key={`${p.key}-${i}`}
@@ -627,6 +644,18 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                             </button>
                         ))}
                     </div>
+                    <button
+                        type="button"
+                        className="cr-chip cr-view"
+                        aria-label={mode === "all" ? "ページごとに表示する" : "全文を表示する"}
+                        title={mode === "all" ? "ページごとに表示" : "全文を表示"}
+                        onClick={() => {
+                            if (stateRef.current.mode === "all") showPage(Math.max(1, spy))
+                            else showAll()
+                        }}
+                    >
+                        {mode === "all" ? <BookIcon /> : <ScrollIcon />}
+                    </button>
                     <ThemeToggle className="cr-theme" />
                     <button
                         type="button"
@@ -675,6 +704,31 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
                 )}
             </div>
             {pagerSlot && pager ? createPortal(pager, pagerSlot) : null}
+            {railSlot
+                ? createPortal(
+                      <nav className="cr-railtoc" aria-label="目次">
+                          <h2>目次</h2>
+                          <ol>
+                              {pages.map((p, i) =>
+                                  i === 0 ? null : (
+                                      <li key={`${p.key}-${i}`}>
+                                          <button
+                                              type="button"
+                                              className={(mode === "all" ? spy === i : page === i) ? "on" : undefined}
+                                              aria-current={(mode === "all" ? spy === i : page === i) ? "true" : undefined}
+                                              onClick={() => (mode === "all" && p.group != null ? showAll(p.key || null) : showPage(i))}
+                                          >
+                                              <span className="cr-rail-n">{p.num ?? "–"}</span>
+                                              <span>{p.title}</span>
+                                          </button>
+                                      </li>
+                                  ),
+                              )}
+                          </ol>
+                      </nav>,
+                      railSlot,
+                  )
+                : null}
             {coach && <ReaderCoach device={coach} onClose={closeCoach} />}
         </>
     )
