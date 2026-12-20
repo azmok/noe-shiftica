@@ -8,6 +8,8 @@
 export const KEY = "lj-vt-v1"
 /** The names the two pages give the shared parts. */
 export const NAME_PIC = "lj-pic"
+/** sessionStorage key: a small copy of the picture the card was showing (the article shows it until its own loads). */
+export const PIC_KEY = "lj-vt-pic-v1"
 export const NAME_TITLE = "lj-title"
 
 export interface Hand {
@@ -60,4 +62,22 @@ export function arrivedFromCard(h: Hand | null, here: string, from: string | nul
 export function returnedFromArticle(h: Hand | null, here: string, now: number): boolean {
     if (!h || h.back == null || now - h.back > BACK_TTL || now < h.back - 1000) return false
     return pathOf(here) === pathOf(h.list)
+}
+
+export interface HandPic {
+    slug: string
+    /** A small JPEG data URL, or the picture's own URL when it could not be copied. */
+    src: string
+    /** The duotone is already in the pixels (no filter on the article side). */
+    baked: boolean
+}
+
+export function parsePic(raw: string | null | undefined): HandPic | null {
+    if (!raw) return null
+    try {
+        const p = JSON.parse(raw) as Partial<HandPic>
+        return typeof p.slug === "string" && typeof p.src === "string" && p.src ? { slug: p.slug, src: p.src, baked: !!p.baked } : null
+    } catch {
+        return null
+    }
 }

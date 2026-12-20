@@ -1,6 +1,6 @@
 "use client"
 import { useCallback, useEffect, useRef } from "react"
-import { KEY, NAME_PIC, NAME_TITLE, parseHand, pathOf, returnedFromArticle, type Hand } from "./shared"
+import { KEY, NAME_PIC, NAME_TITLE, PIC_KEY, parseHand, pathOf, returnedFromArticle, type Hand, type HandPic } from "./shared"
 
 /* The browser's types are newer than this project's lib.dom: only what is used here. */
 interface VT { finished: Promise<void>; skipTransition(): void }
@@ -9,6 +9,37 @@ type RevealEvent = Event & { viewTransition?: VT | null }
 
 const read = () => { try { return parseHand(sessionStorage.getItem(KEY)) } catch { return null } }
 const write = (h: Hand) => { try { sessionStorage.setItem(KEY, JSON.stringify(h)) } catch { /* private mode: no morph */ } }
+
+/**
+ * A small copy of the picture the open card shows, for the article to show until its own (larger)
+ * picture has loaded (Azuma 2026-12-20: the hero went blank while it loaded). The copy is drawn
+ * from the card's image into a canvas; if the pixels cannot be read, the image's URL is kept.
+ */
+function keepPicture(pic: HTMLElement | null, slug: string) {
+    try { sessionStorage.removeItem(PIC_KEY) } catch { /* nothing to clear */ }
+    if (!pic) return
+    const imgs = Array.from(pic.querySelectorAll<HTMLImageElement>("img"))
+    if (imgs.some((im) => im.classList.contains("lj-poster"))) return // Poster Kit art: the article has it inline
+    const shown = imgs.reverse().find((im) => im.complete && im.naturalWidth > 0 && (!im.classList.contains("lj-hi") || im.hasAttribute("data-ready")))
+    if (!shown) return
+    const baked = shown.hasAttribute("data-baked")
+    let src = shown.currentSrc || shown.src
+    try {
+        const w = Math.min(640, shown.naturalWidth)
+        const h = Math.round((w * shown.naturalHeight) / shown.naturalWidth)
+        const c = document.createElement("canvas")
+        c.width = w
+        c.height = h
+        const g = c.getContext("2d")
+        if (g) {
+            g.drawImage(shown, 0, 0, w, h)
+            src = c.toDataURL("image/jpeg", 0.82)
+        }
+    } catch { /* tainted canvas: keep the URL (likely still in the browser's cache) */ }
+    if (src.startsWith("blob:")) return // a blob URL dies with this page
+    const keep: HandPic = { slug, src, baked }
+    try { sessionStorage.setItem(PIC_KEY, JSON.stringify(keep)) } catch { /* too big or private mode */ }
+}
 
 export interface ListTransition {
     /** The open card's picture and title (the parts that morph). */
@@ -72,6 +103,8 @@ export function useListTransition(api: ListTransition) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
         leavingRef.current = true
         name(true)
+        const h = read()
+        if (h) keepPicture(apiRef.current.parts().pic, h.slug)
         // No page-load bar over the morph (Azuma 2026-12-20: seamless without it). nextjs-toploader
         // starts on any link click at `document`; React's listener there runs first, so stopping the
         // rest of `document`'s listeners keeps it quiet. The link itself still navigates.
