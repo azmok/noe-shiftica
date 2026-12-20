@@ -42,6 +42,9 @@ const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
 const SIZES = { "390": { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, "820": { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
   "1180": { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true }, "1440": { viewport: { width: 1440, height: 900 } } }
 
+// The journey plays at 1/PACE of the design timeline (wave.ts PACE): frame times below are real time.
+const PACE = Number(fs.readFileSync(path.join(ROOT, "src/plugins/journalWave/wave.ts"), "utf8").match(/export const PACE = (\d+(?:\.\d+)?)/)[1])
+
 let fails = 0
 const check = (ok, what) => { if (!ok) { fails++; console.log("FAIL", what) } else console.log("ok  ", what) }
 
@@ -134,13 +137,13 @@ for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
   await p.clock.runFor(32); await shot("1-pull")
   if (cdp) { for (let i = 1; i <= 4; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: b2.x - 70 - i * 20, y: b2.y + 4 }] }); await p.clock.runFor(16) } await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }) }
   else { for (let i = 1; i <= 4; i++) { await p.mouse.move(b2.x - 70 - i * 20, b2.y); await p.clock.runFor(16) } await p.mouse.up() }
-  await p.clock.runFor(190); await shot("2-dim")
+  await p.clock.runFor(190 * PACE); await shot("2-dim")
   // the imitated route needs real time to swap the page (it was prefetched)
   await p.waitForTimeout(400)
-  await p.clock.runFor(230); await shot("3-peak") // ≈ 420ms
-  await p.clock.runFor(230); await shot("4-handoff") // ≈ 650ms
-  await p.clock.runFor(120); await shot("5-reveal") // ≈ 770ms
-  await p.clock.runFor(400); await p.waitForTimeout(100); await shot("6-settled")
+  await p.clock.runFor(230 * PACE); await shot("3-peak") // ≈ 420ms of the design timeline
+  await p.clock.runFor(230 * PACE); await shot("4-handoff") // ≈ 650ms
+  await p.clock.runFor(120 * PACE); await shot("5-reveal") // ≈ 770ms
+  await p.clock.runFor(400 * PACE); await p.waitForTimeout(100); await shot("6-settled")
   const s = await state(p)
   check(s.path === TO, `${tag} arrived at the published next article (${s.path})`)
   check(s.pushes === 1, `${tag} exactly one history push (${s.pushes})`)
@@ -178,14 +181,14 @@ for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
 if (!only || "1440-click".includes(only) || only === "click") for (const theme of ["light", "dark"]) {
   const { ctx, p } = await open(b, "1440", theme)
   await toEnd(p)
-  await p.evaluate(() => { window.__navDelay = 1800 })
+  await p.evaluate((d) => { window.__navDelay = d }, 1800 * PACE)
   await p.locator("a[data-jw-next]").focus()
   await p.keyboard.press("Enter")
-  await p.clock.runFor(120); await p.screenshot({ path: path.join(OUT, `wave-1440-${theme}-click-autopull.png`) })
-  await p.clock.runFor(1200); await p.screenshot({ path: path.join(OUT, `wave-1440-${theme}-slow-hold.png`) })
+  await p.clock.runFor(120 * PACE); await p.screenshot({ path: path.join(OUT, `wave-1440-${theme}-click-autopull.png`) })
+  await p.clock.runFor(1200 * PACE); await p.screenshot({ path: path.join(OUT, `wave-1440-${theme}-slow-hold.png`) })
   const hold = await p.evaluate(() => ({ label: getComputedStyle(document.querySelector(".jw-label")).opacity, strands: Array.from(document.querySelectorAll(".jw-strand")).filter((n) => +n.style.opacity > 0.01).length }))
   check(hold.label === "1" && hold.strands === 0, `1440-${theme} slow route holds one line with the next title (no second wave)`)
-  await p.clock.runFor(800); await p.waitForTimeout(500); await p.clock.runFor(1200); await p.waitForTimeout(100)
+  await p.clock.runFor(800 * PACE); await p.waitForTimeout(500); await p.clock.runFor(1200 * PACE); await p.waitForTimeout(100)
   const s = await state(p)
   check(s.path === TO && s.pushes === 1 && !s.overlay, `1440-${theme} Enter → one push, arrives after the slow route`)
   // Rapid repeat on the old page is impossible (one journey at a time): checked by pushes === 1 above.
@@ -200,7 +203,7 @@ if (VIDEO) for (const [size, theme] of [["1440", "light"], ["1440", "dark"], ["3
   const bx = await linkBox(p)
   if (cdp) { await touchDrag(p, cdp, bx, -150, 3, { steps: 24, clock: false }) }
   else { await p.mouse.move(bx.x, bx.y); await p.mouse.down(); for (let i = 1; i <= 24; i++) { await p.mouse.move(bx.x - i * 7, bx.y); await p.waitForTimeout(20) } await p.mouse.up() }
-  await p.waitForTimeout(1800)
+  await p.waitForTimeout(1800 * PACE)
   const v = p.video()
   await ctx.close()
   if (v) fs.renameSync(await v.path(), path.join(OUT, `wave-${size}-${theme}-realtime.webm`))
