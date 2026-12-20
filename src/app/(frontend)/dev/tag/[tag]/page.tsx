@@ -78,7 +78,8 @@ export default async function DevTagPage({
 
     return (
         <JournalList
-            section="Dev"
+            section="Developer"
+            switchTo={{ label: "General", href: "/blog" }}
             title="Dev Journal"
             basePath="/dev"
             posts={posts.map(fromPayloadDoc)}

@@ -72,8 +72,21 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
     padding-bottom: 6px; border-bottom: 1.5px solid var(--ink2);
     font: 600 13px / 1 var(--mono); letter-spacing: .07em; text-transform: uppercase;
 }
-.lj-crumb { display: inline-flex; gap: 22px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lj-crumb { display: inline-flex; gap: 22px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 12px 0; margin: -12px 0; }
 .lj-crumb a:hover, .lj-index-btn:hover { color: var(--accent); }
+.lj-crumb { align-items: center; }
+/* General ⇄ Developer: the section label is a switch (bordered, with a swap mark, yellow on hover / press). */
+.lj-switch {
+    display: inline-flex; align-items: center; gap: 8px; margin: -6px 0; padding: 5px 9px 5px 10px;
+    border: 1.5px solid var(--ink); background: var(--plane); cursor: pointer;
+    transition: background-color .15s, color .15s, border-color .15s;
+}
+.lj-crumb .lj-switch:hover, .lj-switch:focus-visible { background: var(--yellow); border-color: var(--yellow); color: #111; outline: none; }
+.lj-switch:active { transform: translateY(1px); }
+.lj-switch svg { flex: none; }
+/* Taller hit area for fingers (38px) without changing the look; .lj-crumb pads 12px so it is not clipped. */
+.lj-switch { position: relative; }
+.lj-switch::after { content: ""; position: absolute; inset: -6px 0; }
 .lj-bar-r { display: inline-flex; align-items: center; gap: 12px; }
 .lj-bar-r .nt-toggle { width: 32px; height: 32px; }
 .lj-index-btn { appearance: none; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 6px 0; }
@@ -85,6 +98,7 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
 @media (max-width: 699px) {
     .lj-head { padding-top: 76px; min-height: 230px; }
     .lj-bar { left: 0; top: 20px; }
+    .lj-crumb { gap: 12px; }
     .lj-plus { display: none; }
 }
 
