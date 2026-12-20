@@ -33,7 +33,7 @@ export interface JournalListProps {
 export function JournalList({ section, switchTo, title, basePath, blogHref, posts, tags = [], activeTag, fallbackArt, children }: JournalListProps) {
     return (
         <div className={`nt-scope ${jetbrainsMono.variable}`}>
-            <LayeredJournal section={section} switchTo={switchTo} title={title} basePath={basePath} blogHref={blogHref} posts={posts} tags={tags} activeTag={activeTag} fallbackArt={fallbackArt}>
+            <LayeredJournal section={section} switchTo={switchTo} title={title} basePath={basePath} blogHref={blogHref} posts={posts} tags={tags} activeTag={activeTag} fallbackArt={fallbackArt} fontClass={jetbrainsMono.variable}>
                 {children}
             </LayeredJournal>
         </div>

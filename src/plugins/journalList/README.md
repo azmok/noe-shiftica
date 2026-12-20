@@ -28,3 +28,11 @@ import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList"
 | `fonts.ts`・`fonts/` | JetBrains Mono |
 
 動くデモ（本物のデータ・本物の部品）とコマ撮りは `scripts/design-shots/journal-demo.mjs`。
+
+## 速さ（2026-12-20、あずま「iPhone でスクロールがもたつく・読み込みが遅い」）
+- **写真**：Firebase Storage の 800px の PNG（1枚 0.4〜0.9MB、`max-age=0`）をそのまま使っている。固定した 3D の画面では、ブラウザの遅延読み込みが「全部画面内」と判断するため、自前で読む：最初の3枚と、読んでいる位置の前2枚・後ろ4枚だけ（`data-lj-defer`）。
+- **デュオトーン**：カードの写真は、表示した画像を canvas で一度だけ色を焼き込み、720px 以下の WebP にして差し替える（`useBakedArt`・`duoBake.ts`）。CSS の `filter: url(#svg)` は WebKit では CPU で処理され、動く 3D のカードに重かった。焼けないときは CSS のフィルターのまま（見た目は同じ）。テーマを切り替えると、保存した明るさから焼き直す（再ダウンロードなし）。Storage は CORS `*`（`gcs-cors.json`）。
+- **スクロール**：指のときは目標に 1:1 で追う（ならしはホイール・トラックパッドだけ）。月の印は React の再描画なしで DOM に直接書く。`touchmove`・`wheel` の止める設定（passive でない listener）はカードを開いている間だけ付ける。Safari のツールバーで高さだけ変わったときは測り直さない。
+- **Next の画像変換（`/_next/image`）は本番で 404**（2026-12-20 確認）。使っていない。
+- **ページの読み込みバー**：カードを開くクリックは、バー（nextjs-toploader）に届かないようにした（届くと、来ないページ移動を待って出たままになっていた）。一覧のページでは黄色・上端・3px。左のナビも一覧の色と書体（このページだけ。`layered-journal.css` の末尾）。
+- General ⇄ Developer の切り替えは `next/link`（もう一方の一覧を先読みする）。

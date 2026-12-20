@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { THEME_KEY } from "../../src/plugins/siteTheme"
 import { JournalList, fromPayloadDoc, tagCountsOf } from "../../src/plugins/journalList"
+import { SiteNav } from "../../src/plugins/siteNav"
 
 type Data = { posts: any[]; tech: any[]; art: Record<string, string>; site: string }
 const D = (window as any).__LJ__ as Data
@@ -22,11 +23,14 @@ function App() {
     const docs = k === "dev" ? D.tech : D.posts
     const base = `${D.site}/${k}`
     return (
+        <>
+        <SiteNav />
         <JournalList key={k} section={k === "dev" ? "Developer" : "General"} switchTo={k === "dev" ? { label: "General", href: "#blog" } : { label: "Developer", href: "#dev" }}
             title={k === "dev" ? "Dev Journal" : "Journal"} basePath={base} blogHref={`${D.site}/blog`}
             posts={docs.map(fromPayloadDoc)} tags={tagCountsOf(docs)} fallbackArt={D.art}>
             <footer className="demo-foot">Noe Shiftica — Layered Journal demo (real data, {new Date().getFullYear()})</footer>
         </JournalList>
+        </>
     )
 }
 createRoot(document.getElementById("root")!).render(<App />)
