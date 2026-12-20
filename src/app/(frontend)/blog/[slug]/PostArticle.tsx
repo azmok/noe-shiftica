@@ -29,6 +29,7 @@ import "prismjs/components/prism-bash"
 import "prismjs/components/prism-json"
 import "prismjs/components/prism-sql"
 import "prismjs/components/prism-python"
+import { ArticleTransition } from "@/plugins/cardTransition"
 
 // Hero renders up to the 7xl container (~1216px; 2x on Retina), so it must not use the
 // 800px `medium` variant. Must be listed in next.config.ts `images.qualities`.
@@ -283,6 +284,8 @@ export const PostArticle: React.FC<{
 
     return (
         <main id="article-page" className="article-page grow w-full md:max-w-7xl mx-auto md:px-4 sm:px-6 lg:px-8 pt-0 md:pt-6 pb-20 md:pb-32 relative z-10">
+            {/* Card ⇄ article morph from the Layered Journal (cardTransition plugin). First, so it runs before the hero paints. */}
+            <ArticleTransition />
             {svgDefs.map((html, i) => (
                 <div key={i} dangerouslySetInnerHTML={{ __html: html }} />
             ))}
