@@ -2,7 +2,6 @@ import React from "react"
 import { Post } from "@/payload-types"
 import { RichText, JSXConvertersFunction } from "@payloadcms/richtext-lexical/react"
 import Link from "next/link"
-import { BlogFallbackHero } from "../../components/BlogFallbackHero"
 import { GcsImage } from "@/lib/GcsImage"
 import { withOriginalImageLink } from "@/plugins/originalImageLink/converter"
 import { withVideoEmbed } from "@/plugins/videoEmbed/converter"
@@ -11,6 +10,8 @@ import { HtmlEmbedBlock } from "@/plugins/html-file-manager/components/HtmlEmbed
 import { ArticleCustomAssets } from "@/plugins/customAssets/ArticleCustomAssets"
 import { displayedUpdate } from "@/plugins/revisedDate"
 import { ChapterReader } from "@/plugins/chapterReader"
+import { interTight } from "@/plugins/chapterReader/fonts"
+import { HeroDuotoneFilters } from "@/plugins/chapterReader/HeroDuotone"
 import { headingWithAnchor } from "@/plugins/articleToc/headingConverter"
 import { extractHeadings } from "@/plugins/articleToc/headings"
 import { isMarkdownMode } from "@/plugins/markdownPostManager"
@@ -32,7 +33,7 @@ import "prismjs/components/prism-python"
 // Hero renders up to the 7xl container (~1216px; 2x on Retina), so it must not use the
 // 800px `medium` variant. Must be listed in next.config.ts `images.qualities`.
 const HERO_QUALITY = 90
-const HERO_SIZES = "(min-width: 1280px) 1216px, 100vw"
+const HERO_SIZES = "(min-width: 1280px) 1200px, 100vw"
 
 // Date+time formatting in JST. The site is Japan-facing and the hosting runtime
 // is UTC, so we pin the timezone to Asia/Tokyo to show correct local時刻.
@@ -247,7 +248,9 @@ export const PostArticle: React.FC<{
     prevPost?: Pick<Post, 'slug' | 'title'> | null
     nextPost?: Pick<Post, 'slug' | 'title'> | null
     basePath?: string
-}> = ({ post, isPreview, prevPost, nextPost, basePath = '/blog' }) => {
+    /** Poster Kit art (data URL) for a post without a hero picture (posterArt plugin) */
+    fallbackArt?: string | null
+}> = ({ post, isPreview, prevPost, nextPost, basePath = '/blog', fallbackArt }) => {
     const htmlBodyHtml: string = (post as any).htmlEmbed?.bodyHtml || ''
     const readingTime =
         (post as any).readingTime ||
@@ -296,18 +299,44 @@ export const PostArticle: React.FC<{
                 </div>
             )}
 
-            <div id={scopeId} className="cr" data-cr-mode="all">
+            <div id={scopeId} className={`cr ${interTight.variable}`} data-cr-mode="all">
                 {/* Page 1 (cover): hero + title + meta + lead. The chapter reader (chapterReader plugin)
                     turns the rest into pages, one per h2; without JS everything is shown in order. */}
+                {/* Page 1 (cover): the hero band (Editorial Studio / Article Editor): title, lead, meta and
+                    the hero photo as "アップロード画像のみ" (duotone in the primary). The chapter reader
+                    (chapterReader plugin) turns the rest into pages, one per h2; without JS everything is shown. */}
+                <HeroDuotoneFilters />
                 <header className="cr-cover">
-                    <div data-slot="hero" className="article-hero cr-hero">
+                    <div className="cr-wrap cr-g12">
+                        <p className="cr-kicker">
+                            <Link href={basePath}>Noe Shiftica <span>{sectionLabel}</span></Link>
+                        </p>
+                        <hgroup className="cr-hg">
+                            <h1 data-slot="title" className="article-title cr-title">{post.title}</h1>
+                            {post.description && (
+                                <p data-slot="description" className="cr-lead">{post.description}</p>
+                            )}
+                        </hgroup>
+                        {/* Meta row as in the Article Editor (公開・著者・読了・分類) */}
+                        <dl data-slot="meta" className="article-meta cr-meta">
+                            {post.publishedAt && <div><dt>公開</dt><dd><time dateTime={post.publishedAt}>{fmtDateJst(post.publishedAt)}</time></dd></div>}
+                            {lastUpdate && (
+                                <div><dt>最終更新</dt><dd>{lastUpdate.dateOnly ? fmtDateJst(lastUpdate.value) : fmtDateTimeJst(lastUpdate.value)}</dd></div>
+                            )}
+                            <div><dt>著者</dt><dd>Noe Shiftica</dd></div>
+                            {readingTime > 0 && <div><dt>読了</dt><dd>約{readingTime}分</dd></div>}
+                            <div><dt>分類</dt><dd>{basePath === '/dev' ? 'Dev' : 'Blog'}</dd></div>
+                        </dl>
+                        {/* Hero under the meta, the whole picture at its own aspect ratio (never cropped,
+                            Azuma 2026-12-20). Posts without one get Poster Kit art (posterArt plugin). */}
                         {(() => {
-                            try {
-                                const img = (post.heroImage || post.coverImage);
-                                if (img && typeof img === 'object' && 'url' in img && img.url) {
-                                    // Original through next/image (not the 800px `medium`): the
-                                    // optimizer serves a width matched to the screen/DPR as WebP.
-                                    return (
+                            const img = post.heroImage || post.coverImage
+                            if (img && typeof img === 'object' && 'url' in img && img.url) {
+                                const ratio = img.width && img.height ? `${img.width} / ${img.height}` : '16 / 9'
+                                return (
+                                    <figure data-slot="hero" className="article-hero cr-hero cr-poster" data-lj-hero={post.slug} style={{ aspectRatio: ratio }}>
+                                        {/* Original through next/image (not the 800px `medium`): the
+                                            optimizer serves a width matched to the screen/DPR as WebP. */}
                                         <GcsImage
                                             src={img.url}
                                             alt={post.title}
@@ -317,42 +346,32 @@ export const PostArticle: React.FC<{
                                             objectFit="contain"
                                             className="w-full h-full"
                                         />
-                                    );
-                                }
-                            } catch (e) {
-                                // no-op
+                                    </figure>
+                                )
                             }
-                            return <BlogFallbackHero />;
+                            return fallbackArt ? (
+                                <figure data-slot="hero" className="article-hero cr-hero cr-poster cr-poster-art" data-lj-hero={post.slug} style={{ aspectRatio: '16 / 9' }}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element -- generated SVG (data URL) */}
+                                    <img src={fallbackArt} alt="" />
+                                </figure>
+                            ) : null
                         })()}
-                    </div>
-                    <div className="cr-col">
-                        <p className="cr-kicker">
-                            <Link href={basePath}>{sectionLabel}</Link>
-                            <span aria-hidden="true">／</span>
-                            <span>Noe Shiftica</span>
-                        </p>
-                        <h1 data-slot="title" className="article-title cr-title">{post.title}</h1>
-                        <div data-slot="meta" className="article-meta cr-meta">
-                            {post.publishedAt && <span>{fmtDateTimeJst(post.publishedAt)}</span>}
-                            {lastUpdate && (
-                                <span>最終更新 {lastUpdate.dateOnly ? fmtDateJst(lastUpdate.value) : fmtDateTimeJst(lastUpdate.value)}</span>
-                            )}
-                            {readingTime > 0 && <span>読了目安 {readingTime}分</span>}
-                            {chapterCount > 0 && <span>{chapterCount}章</span>}
-                        </div>
-                        {post.description && (
-                            <p data-slot="description" className="cr-lead">{post.description}</p>
-                        )}
                         <div className="cr-start">
-                            <a className="cr-btn" href={startHref} data-cr-go="next">読みはじめる →</a>
-                            <a className="cr-btn cr-ghost" href="#all" data-cr-go="all">すべて表示</a>
+                            <a className="cr-btn" href={startHref} data-cr-go="next">ページごとに読む →</a>
+                            <a className="cr-btn cr-ghost" href="#all" data-cr-go="all">全文を表示</a>
                         </div>
                     </div>
                 </header>
 
                 <ChapterReader headings={readerHeadings} hasIntro={hasIntroGuess} />
 
-                <div className="cr-main cr-col">
+                <div className="cr-main cr-wrap cr-g12">
+                    {/* Left rail TOC (Article Editor): filled by the chapter reader */}
+                    <div className="cr-rail">
+                        <div data-cr-rail-slot />
+                        <p className="cr-byline"><b>編集部</b><span>Noe Shiftica {sectionLabel}</span></p>
+                    </div>
+                    <div className="cr-prose">
                     <div data-slot="body" data-cr-body className="article-body cr-body native-link-cursor">
                         {(() => {
                             if (mdBody) return <MarkdownBody html={mdBody.html} />;
@@ -425,6 +444,7 @@ export const PostArticle: React.FC<{
                     </div>
 
                     <div data-cr-pager-slot />
+                    </div>
                 </div>
             </div>
         </main>

@@ -4,6 +4,7 @@ import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import type { Metadata } from "next";
 import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList";
+import { posterArtMap } from "@/plugins/posterArt";
 
 // Cached like /blog (ISR, 60s). Without generateStaticParams a [tag] route is rendered on every
 // request, and each render read every published post with its body (the bulk of the DB egress).
@@ -85,6 +86,7 @@ export default async function TagPage({
             title="Journal"
             basePath="/blog"
             posts={posts.map(fromPayloadDoc)}
+            fallbackArt={await posterArtMap(posts)}
             tags={tagCountsOf(postsRes.docs)}
             activeTag={decodedTag}
         >

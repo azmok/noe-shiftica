@@ -54,3 +54,18 @@ const readerHeadings = headings.filter((h) => h.level === 2 || h.level === 3)
 
 ## テスト
 `pnpm vitest run src/plugins/chapterReader`
+
+## スイス型の見た目（2026-12-20・Article Editor 型）
+- `editorial.css`（`reader.css` の後に読む）：配色は Color Studio の indigo-yellow-duo。藍の帯にタイトル・リード・公開日などとヒーロー画像、その下は 12 段のグリッド（左に目次のレール、右に本文）。
+- 読み方は2つ：**全文**（左のレールの目次から飛ぶ）と**ページ送り**（上のタブと下の「i / n」）。バーの本／巻物のボタンで切り替え、最後に選んだ方を覚える（`cr-view-v1`）。
+- ヒーロー画像は「アップロード画像のみ」＝主色のデュオトーン（`HeroDuotone.tsx` の SVG フィルター、値は `duotone.ts`）。明るい端は「地と墨の明るい方」なので、ダークでも写真の明暗が逆にならない（design-catalog の poster-kit と同じ直し）。
+- 一覧ページは別のプラグイン `journalList`。
+
+## 2026-12-20 #003：Editorial Studio の記事の形（クラやん）
+
+- 表紙は Article Editor の `.hero` と同じ並び：サイトの印 → 題（40〜84px・14px の行の目盛り）→ 説明 → 公開・著者・読了・分類 → ヒーロー画像（枠の幅いっぱい・画像の縦横比のまま・切らない。あずま「iPad で画像をちょうど綺麗に全体表示」）。
+- 配色は indigo-yellow-duo（あずまの Color Studio のプリセット）。紙は白／黒に、Studio の film の粒（8% 前後）をページ全体に敷く。
+- 画像の無い記事は posterArt プラグインの Poster Kit の絵（記事ごとに型が変わる）。
+- 一覧から入ったときの既定は「縦に全部」（あずま 2026-12-20）。前に「ページごと」を選んだ人はそのまま。めくり方の説明は、ページごとにしたときに初めて出る。
+- 章の見出しは本文と一緒に流れる（Article Editor と同じ。前の、上に貼り付く白い帯はやめた）。
+- 本文の下の「関連記事」（記事の中の見出し）と前後の記事はそのまま。フッターはサイトの本物。Article Editor の「付録」「フッター」は持ってこない（あずま 2026-12-20）。

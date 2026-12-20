@@ -3,6 +3,7 @@ import { Footer } from "../components/Footer";
 import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList";
+import { posterArtMap } from "@/plugins/posterArt";
 
 // CDN TTL. revalidatePath() refreshes the ISR cache but does NOT purge the App Hosting
 // CDN edge (verified 2026-10-04: Age kept growing after /api/revalidate). Without this the
@@ -51,7 +52,7 @@ export default async function BlogPage() {
   }
 
   return (
-    <JournalList section="General" switchTo={{ label: "Developer", href: "/dev" }} title="Journal" basePath="/blog" posts={docs.map(fromPayloadDoc)} tags={tagCountsOf(docs)}>
+    <JournalList section="General" switchTo={{ label: "Developer", href: "/dev" }} title="Journal" basePath="/blog" posts={docs.map(fromPayloadDoc)} tags={tagCountsOf(docs)} fallbackArt={await posterArtMap(docs)}>
       <Footer variant="blog" />
     </JournalList>
   );
