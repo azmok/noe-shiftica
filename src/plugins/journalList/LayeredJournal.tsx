@@ -426,10 +426,14 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         // phone the page did not feel smooth (Azuma 2026-12-20, iPhone). Here a drag is eased too: the
         // page trails the finger a little and settles, like the wheel. The glide stays Lenis's own.
         // Reduced motion is not honoured on purpose (Azuma's rule: motion never stops).
-        const DRAG_LERP = 0.16
+        // How far behind the page trails and how slowly it settles: about 1.5 s to stop after the
+        // wheel or finger stops, the same on every device (Azuma 2026-12-20: "ディレイがかかって
+        // イージングがかかる", 約1.5秒). Lenis eases per second (lerp × 60 /s), so it holds at 120 Hz too.
+        const EASE = 0.068
+        const DRAG_LERP = EASE
         let lenis: Lenis | null = null
         lenis = new Lenis({
-            autoRaf: true, lerp: 0.085, syncTouch: true, syncTouchLerp: 0.06, touchInertiaExponent: 1.75, smoothKeyboard: true,
+            autoRaf: true, lerp: EASE, syncTouch: true, syncTouchLerp: EASE, touchInertiaExponent: 1.75, smoothKeyboard: true,
             respectReducedMotion: false,
             prevent: (node) => !!node.closest?.(PREVENT),
             virtualScroll: ({ deltaX, deltaY, event }) => {
