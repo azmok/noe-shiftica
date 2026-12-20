@@ -45,7 +45,7 @@ const font = fs.readFileSync(path.join(ROOT, "src/plugins/chapterReader/fonts/in
 const P = (f) => fs.readFileSync(path.join(ROOT, "src/plugins", f), "utf8")
 const fontCss = `@font-face{font-family:"Inter Tight";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 900;font-display:block}`
 const listCss = [P("siteTheme/theme.css"), P("journalList/layered-journal.css"), fontCss, "body{margin:0}.fake-footer{height:120px;display:grid;place-items:center;border-top:1px solid #444;opacity:.4}"].join("\n")
-const artCss = [P("chapterReader/reader.css"), P("chapterReader/editorial.css"), P("siteTheme/theme.css"), fontCss].join("\n")
+const artCss = [P("chapterReader/reader.css"), P("chapterReader/editorial.css"), P("chapterReader/prose.css"), P("siteTheme/theme.css"), fontCss].join("\n")
 const ARTS = (process.env.ARTS || "blog/fully-remote-not-cutting-corners,blog/gemini-conversation-philosophy-of-beauty").split(",")
 // Poster Kit art for posts without a picture, made the same way as the site (posterArt plugin).
 const vm = await import("vm")

@@ -1,0 +1,198 @@
+/* Article body = Editorial Studio's Article Editor, element by element (クラやん 2026-12-21).
+ * Source: design-catalog apps/article-editor/index.html, <style data-export="prose"> and
+ * <style data-export="elements"> (the 要素の見本帳 / specimen), plus the Editorial Studio palette
+ * (indigo-yellow-duo, see editorial.css). Values are the Article Editor's own: b / B (half line / line,
+ * from swissType.ts), the --fz* text steps, --G between columns. Do not add new sizes here.
+ *
+ * Spacing is the Article Editor's: blocks carry their space BELOW (p, lists, tables, code: B),
+ * headings carry it ABOVE (h2 4B, h3 2B, h4 B) and below (h2 B, h3 b, h4 0). Adjacent margins
+ * collapse as in the editor. editorialLayout.ts then pulls each h2 / h3 down onto the b grid
+ * (the editor's snapSections) and sizes the wide boxes (tables, code, pictures: --mw / --mx / --fw / --fx).
+ *
+ * Author HTML blocks (code blocks with "render as HTML", wrapped in .cr-embed) bring their own CSS:
+ * the element rules below leave them alone. */
+
+/* ---------- running text ---------- */
+#article-page .cr-body {
+    color: var(--ink); font: 400 var(--fs) / var(--B) var(--jp); letter-spacing: inherit;
+    font-kerning: normal; line-break: strict; overflow-wrap: anywhere;
+}
+#article-page .cr-body :is(.payload-richtext, .md-render) > * { margin-top: 0; margin-bottom: 0; }
+#article-page .cr-body :is(.payload-richtext, .md-render) > :first-child { margin-top: 0 !important; }
+/* text is one measure wide (35em); the wide boxes below use --mw */
+#article-page .cr-body :is(.payload-richtext, .md-render) > :is(p, ul, ol, dl, blockquote, h2, h3, h4, h5, h6, details, hr, form, address) { max-width: var(--measure); }
+#article-page .cr-prose { --measure: calc(35 * var(--fs)); --fhm: 2; }
+
+#article-page .cr-body p:not(.cr-embed *) {
+    margin: 0 0 var(--B); font-size: var(--fs); line-height: var(--B); font-weight: 400; color: var(--ink);
+    hanging-punctuation: allow-end;
+}
+#article-page .cr-body :is(li, td, th, blockquote, dd) > p:not(.cr-embed *) { margin: 0; }
+/* Lexical writes an empty line as <p><br></p>: one line, as in the editor */
+
+/* ---------- headings ---------- */
+#article-page .cr-body h2:not(.cr-embed *) {
+    position: static; background: none; padding: 0; border: 0; z-index: auto;
+    font: 700 var(--fz30) / var(--h2-line) var(--jp); letter-spacing: -.02em; font-feature-settings: "palt";
+    text-wrap: balance; color: var(--ink); margin: calc(var(--B) * 4) 0 var(--B);
+}
+#article-page .cr-body h3:not(.cr-embed *) {
+    font: 700 var(--fz20) / var(--h3-line) var(--jp); letter-spacing: -.01em; font-feature-settings: "palt";
+    color: var(--ink); margin: calc(var(--B) * 2) 0 var(--b);
+}
+#article-page .cr-body :is(h4, h5):not(.cr-embed *) { font: 700 var(--fz16) / var(--B) var(--jp); color: var(--ink); margin: var(--B) 0 0; letter-spacing: inherit; }
+#article-page .cr-body h5:not(.cr-embed *) { color: var(--mute); }
+#article-page .cr-body h6:not(.cr-embed *) { font: 700 var(--fz13) / var(--B) var(--lat); color: var(--mute); margin: var(--B) 0 0; }
+/* a stray h1 in the body is an h2 (the article has one h1: the title) */
+#article-page .cr-body :is(.payload-richtext, .md-render) > h1 { font: 700 var(--fz30) / var(--h2-line) var(--jp); letter-spacing: -.02em; font-feature-settings: "palt"; margin: calc(var(--B) * 4) 0 var(--B); color: var(--ink); }
+/* The heading's link icon (articleToc) hangs past the text: it must not change where the heading breaks
+   (Editorial Studio has no icon, so the lines must match it). Primary colour instead of the old neon. */
+#article-page .cr-body :is(h2, h3, h4)[data-heading-id] > a[class*="headingLink"] { margin-right: -.85em; color: var(--gr); }
+#article-page .cr-body :is(h2, h3) { scroll-margin-top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 61px) + var(--b)); }
+#article-page .cr[data-cr-mode="page"] .cr-body h2 { margin-top: 0 !important; }
+
+/* ---------- inline (見本帳「文字の要素」) ---------- */
+#article-page .cr-body a:not([class]):not(.cr-embed *) {
+    color: var(--gr); text-decoration: underline; text-decoration-color: var(--or); text-decoration-thickness: 2px; text-underline-offset: 4px;
+}
+#article-page .cr-body a:not([class]):not(.cr-embed *):hover { text-decoration-thickness: 4px; }
+#article-page .cr-body a:not([class]):not(.cr-embed *):visited { color: color-mix(in srgb, var(--gr) 70%, var(--ink)); }
+#article-page .cr-body :is(strong, b):not(.cr-embed *) { font-weight: 700; color: inherit; }
+#article-page .cr-body em:not(.cr-embed *) {
+    font-style: normal; font-weight: 500;
+    text-emphasis: filled sesame; text-emphasis-color: var(--or); -webkit-text-emphasis: filled sesame; -webkit-text-emphasis-color: var(--or);
+}
+#article-page .cr-body :is(cite, var, dfn):not(.cr-embed *) { font-style: normal; }
+#article-page .cr-body i:not(.cr-embed *) { font-family: var(--lat); font-style: italic; }
+#article-page .cr-body cite:not(.cr-embed *) { font-weight: 500; }
+#article-page .cr-body dfn:not(.cr-embed *) { font-weight: 700; box-shadow: inset 0 -1px 0 currentColor; }
+#article-page .cr-body var:not(.cr-embed *) { font-family: var(--mono); font-size: .9em; color: var(--gr); font-style: italic; }
+#article-page .cr-body mark:not(.cr-embed *) { background: color-mix(in srgb, var(--or) 22%, transparent); color: inherit; padding: 0 .1em; }
+#article-page .cr-body small:not(.cr-embed *) { font-size: var(--fz13); line-height: 21px; color: var(--mute); }
+#article-page .cr-body :is(s, del):not(.cr-embed *) { color: var(--mute); text-decoration-thickness: 1.5px; }
+#article-page .cr-body ins:not(.cr-embed *) { text-decoration: none; box-shadow: inset 0 -2px 0 var(--gr); }
+#article-page .cr-body u:not(.cr-embed *) { text-decoration: underline wavy var(--or) 1.5px; text-underline-offset: 4px; }
+#article-page .cr-body abbr[title]:not(.cr-embed *) { text-decoration: underline dotted; text-underline-offset: 4px; cursor: help; }
+#article-page .cr-body q:not(.cr-embed *) { quotes: "「" "」" "『" "』"; }
+#article-page .cr-body :is(code, kbd, samp):not(.cr-embed *) { font-family: var(--mono); font-size: .875em; }
+#article-page .cr-body :not(pre) > code:not(.cr-embed *) { background: var(--soft); color: var(--on-soft); padding: .1em .35em; border: 0; border-radius: 0; box-shadow: none; }
+#article-page .cr-body kbd:not(.cr-embed *) { display: inline-block; line-height: 1.3; padding: 0 .4em; border: 1.5px solid var(--ink); box-shadow: inset 0 -2px 0 var(--ink); border-radius: 0; background: none; }
+#article-page .cr-body samp:not(.cr-embed *) { color: var(--gr); }
+#article-page .cr-body :is(sub, sup):not(.cr-embed *) { font-size: .72em; line-height: 0; position: relative; vertical-align: baseline; font-family: var(--lat); }
+#article-page .cr-body sup:not(.cr-embed *) { top: -.55em; }
+#article-page .cr-body sub:not(.cr-embed *) { bottom: -.25em; }
+#article-page .cr-body sup a:not(.cr-embed *) { text-decoration: none !important; font-weight: 700; padding-inline: 1px; }
+#article-page .cr-body ruby rt:not(.cr-embed *) { font-size: .5em; color: var(--mute); }
+#article-page .cr-body :is(bdi, bdo):not(.cr-embed *) { font-family: var(--lat); }
+#article-page .cr ::selection { background: var(--button); color: var(--on-button); }
+#article-page .cr :focus-visible { outline: 2px solid var(--or); outline-offset: 2px; }
+
+/* ---------- lists ---------- */
+#article-page .cr-body :is(ul, ol):not(.cr-embed *) { margin: 0 0 var(--B); padding-left: 1.6em; list-style: revert; font: inherit; line-height: var(--B); }
+#article-page .cr-body ul:not(.cr-embed *) { list-style-type: disc; }
+#article-page .cr-body ol:not(.cr-embed *) { list-style-type: decimal; }
+#article-page .cr-body li:not(.cr-embed *) { margin: 0; padding: 0; font-size: var(--fs); line-height: var(--B); color: var(--ink); }
+#article-page .cr-body li:not(.cr-embed *)::marker { color: var(--mute); font-family: var(--lat); font-weight: 700; }
+#article-page .cr-body ul > li:not(.cr-embed *)::marker { content: "– "; }
+#article-page .cr-body li > :is(ul, ol):not(.cr-embed *) { margin-bottom: 0; }
+/* Lexical puts a nested list in its own <li> (no marker of its own) */
+#article-page .cr-body li.nestedListItem:not(.cr-embed *) { list-style: none; }
+#article-page .cr-body li.nestedListItem:not(.cr-embed *)::marker { content: none; }
+#article-page .cr-body :is(dl):not(.cr-embed *) { margin: 0 0 var(--B); display: grid; grid-template-columns: 8em minmax(0, 1fr); column-gap: var(--G); }
+#article-page .cr-body dt:not(.cr-embed *) { font-weight: 700; box-shadow: inset 0 1px 0 var(--hair); padding: 7px 0; }
+#article-page .cr-body dd:not(.cr-embed *) { margin: 0; box-shadow: inset 0 1px 0 var(--hair); padding: 7px 0; }
+
+/* ---------- quote, rule ---------- */
+#article-page .cr-body blockquote:not(.cr-embed *) {
+    margin: var(--B) 0; padding: 0 0 0 var(--G); border: 0; background: none; color: var(--ink); font-style: normal;
+    box-shadow: inset 3px 0 0 var(--gr);
+    font: 500 var(--fz20) / 28px var(--jp); font-feature-settings: "palt"; letter-spacing: inherit;
+}
+#article-page .cr-body blockquote p:not(.cr-embed *) { font: inherit; color: inherit; margin: 0 0 var(--b) !important; }
+#article-page .cr-body blockquote footer:not(.cr-embed *) { font-size: var(--fz13); line-height: 21px; color: var(--mute); }
+#article-page .cr-body hr:not(.cr-embed *) {
+    border: 0; height: var(--B); margin: var(--B) 0;
+    background: linear-gradient(var(--ink), var(--ink)) left center / calc(100% / 6) 2px no-repeat;
+}
+
+/* ---------- details ---------- */
+#article-page .cr-body details:not(.cr-embed *) { margin: 0 0 var(--B); box-shadow: inset 0 1px 0 var(--hair), inset 0 -1px 0 var(--hair); }
+#article-page .cr-body details > summary:not(.cr-embed *) {
+    cursor: pointer; font-weight: 700; padding: 7px 0; list-style: none; display: grid; grid-template-columns: 1fr 1.4em; align-items: center;
+}
+#article-page .cr-body details > summary:not(.cr-embed *)::-webkit-details-marker { display: none; }
+#article-page .cr-body details > summary:not(.cr-embed *)::after { content: "+"; font: 500 var(--fz20) / 1 var(--lat); text-align: right; color: var(--gr); }
+#article-page .cr-body details[open] > summary:not(.cr-embed *)::after { content: "−"; }
+#article-page .cr-body details > p:last-child:not(.cr-embed *) { margin-bottom: var(--b); }
+
+/* ---------- wide boxes: tables, code, pictures (editorialLayout.ts sets --mw / --mx / --fw / --fx) ---------- */
+#article-page .cr-body :is(.payload-richtext, .md-render) > :is(.lexical-table-container, .table-scroll, pre, .cr-code) {
+    box-sizing: border-box; width: var(--mw, 100%); max-width: none; margin-left: var(--mx, 0px); margin-right: 0;
+}
+#article-page .cr-body :is(.payload-richtext, .md-render) > :is(figure, .cr-fig) {
+    --H: calc(100svh - 2 * var(--fhm) * var(--B));
+    --W: min(var(--fw, 100%), calc(var(--H) * var(--ar, 16 / 9)), var(--nat, 100000px));
+    display: block; width: var(--W); max-width: none; margin: var(--B) 0 var(--B) calc(var(--fx, 0px) + (var(--fw, 100%) - var(--W)) / 2);
+}
+#article-page .cr-body :is(figure, .cr-fig) :is(img, video, canvas, iframe, svg):not(.cr-embed *) { display: block; width: 100%; max-width: none; height: auto; border-radius: 0; }
+#article-page .cr-body :is(figure, .cr-fig) picture { display: block; width: 100%; }
+#article-page .cr-body img:not(.icons):not(.cr-embed *) { border-radius: 0; }
+#article-page .cr-body figcaption:not(.cr-embed *) { font: 400 var(--fz13) / 21px var(--jp); color: var(--mute); margin-top: var(--b); padding-inline: var(--cpl, 0px) var(--cpr, 0px); max-width: var(--measure); }
+#article-page .cr-body figcaption b:not(.cr-embed *) { color: var(--ink); font-family: var(--lat); margin-right: .4em; }
+
+/* tables (見本帳「表」): rows on hair lines, the head row in Inter Tight 700 over a 2px ink rule.
+   Lexical writes border / padding inline on every cell, hence !important. */
+#article-page .cr-body :is(.lexical-table-container, .table-scroll):not(.cr-embed *) { overflow-x: auto; margin: 0 0 var(--B); }
+#article-page .cr-body table:not(.cr-embed *) {
+    display: table; width: 100%; margin: 0; border-collapse: collapse; background: none; border: 0 !important;
+    font: 400 var(--fz14) / 21px var(--jp); letter-spacing: inherit; font-variant-numeric: tabular-nums;
+}
+#article-page .cr-body caption:not(.cr-embed *) { caption-side: top; text-align: left; font: 700 var(--fz13) / 21px var(--lat); color: var(--mute); padding-bottom: 7px; }
+#article-page .cr-body :is(th, td):not(.cr-embed *) {
+    text-align: left; vertical-align: top; color: var(--ink); background: none; min-width: 0;
+    font-size: var(--fz14); line-height: 21px; font-weight: 400; text-transform: none; white-space: normal;
+    border: 0 !important; padding: 7px 14px 7px 0 !important; box-shadow: inset 0 -1px 0 var(--hair);
+    word-break: keep-all; word-break: auto-phrase; line-break: strict;
+}
+#article-page .cr-body th:not(.cr-embed *) { font-weight: 700; }
+#article-page .cr-body :is(thead th, th.lexical-table-cell-header-1, th.lexical-table-cell-header-3):not(.cr-embed *) {
+    font-family: var(--lat); font-weight: 700; white-space: nowrap; box-shadow: inset 0 -2px 0 var(--ink);
+}
+#article-page .cr-body :is(tfoot td, tfoot th):not(.cr-embed *) { color: var(--mute); box-shadow: none; font-size: var(--fz13); }
+#article-page .cr-body :is(td.n, th.n):not(.cr-embed *) { text-align: right; white-space: nowrap; }
+#article-page .cr-body :is(th, td) p:not(.cr-embed *) { font: inherit; margin: 0; color: inherit; }
+#article-page .cr-body col.hl { background: color-mix(in srgb, var(--gr) 7%, transparent); }
+
+/* code blocks (見本帳「整形済み」): soft paper, a 3px ink rule on the left, mono 13.5 / 21.
+   Lines wrap as in Editorial Studio's Noe articles. Prism tokens: comments muted, keywords in the link colour. */
+#article-page .cr-body pre:not(.cr-embed *) {
+    margin: 0 0 var(--B); padding: var(--b) var(--G) var(--b) var(--b); border: 0; border-radius: 0;
+    background: var(--soft); color: var(--on-soft); box-shadow: inset 3px 0 0 var(--ink);
+    font: 400 var(--fz13_5) / 21px var(--mono); letter-spacing: inherit; tab-size: 2;
+    overflow-x: auto; white-space: pre-wrap; text-shadow: none;
+}
+#article-page .cr-body pre code:not(.cr-embed *) {
+    display: block; background: none; padding: 0; margin: 0; color: inherit; font: inherit; white-space: inherit;
+    text-shadow: none; tab-size: inherit;
+}
+#article-page .cr-body pre :is(.c, .token.comment, .token.prolog, .token.doctype, .token.cdata):not(.cr-embed *) { color: var(--muted-on-soft); font-style: normal; }
+#article-page .cr-body pre :is(.k, .token.keyword, .token.tag, .token.atrule, .token.selector, .token.important):not(.cr-embed *) { color: var(--link-on-soft); font-weight: 700; }
+#article-page .cr-body pre .token:not(.k, .keyword, .tag, .atrule, .selector, .important, .comment, .prolog, .doctype, .cdata):not(.cr-embed *) { color: inherit; background: none; }
+#article-page .cr-body pre .token.punctuation:not(.cr-embed *) { color: inherit; }
+
+/* ---------- forms (見本帳「フォーム」, for the rare article that has one) ---------- */
+#article-page .cr-body :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select, textarea):not(.cr-embed *) {
+    font: 400 16px / 1.4 var(--jp); color: var(--ink); background: var(--bg); border: 1.5px solid var(--hair); border-radius: 0;
+    height: 42px; padding: 0 12px; width: 100%;
+}
+#article-page .cr-body textarea:not(.cr-embed *) { height: auto; min-height: 112px; padding: 10px 12px; line-height: 28px; resize: vertical; }
+#article-page .cr-body :is(input, select, textarea):not(.cr-embed *):focus-visible { outline: 2px solid var(--button); outline-offset: 0; }
+#article-page .cr-body :is(input[type=checkbox], input[type=radio], input[type=range], progress, meter):not(.cr-embed *) { accent-color: var(--button); }
+#article-page .cr-body label:not(.cr-embed *) { font: 700 var(--fz13) / 21px var(--lat); }
+#article-page .cr-body button:not([class]):not(.cr-embed *) {
+    font: 700 var(--fz14) / 1 var(--lat); height: 42px; padding: 0 18px; border: 1.5px solid var(--button); border-radius: 0;
+    cursor: pointer; background: transparent; color: var(--gr);
+}
+#article-page .cr-body button:not([class]):not(.cr-embed *):hover { background: var(--button); color: var(--on-button); }
+#article-page .cr-body :is(progress, meter):not(.cr-embed *) { width: 100%; height: 14px; display: block; margin-top: 7px; }
+#article-page .cr-body output:not(.cr-embed *) { font: 700 var(--fz16) / 28px var(--lat); font-variant-numeric: tabular-nums; color: var(--gr); }
