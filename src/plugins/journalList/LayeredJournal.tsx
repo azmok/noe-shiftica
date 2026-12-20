@@ -3,13 +3,14 @@
 import Link from "next/link"
 import { useListTransition } from "@/plugins/cardTransition/useListTransition"
 import Lenis from "lenis"
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { offerSmoothScroll, smoothScrollOn, subscribeSmoothScroll } from "@/plugins/shared/smoothScroll"
 import { ThemeToggle } from "@/plugins/siteTheme"
 import { duoTable, tableValues, type Duo } from "@/plugins/chapterReader/duotone"
 import { formatDate, pickImage, type JournalPost } from "./format"
 import { canReadPixels } from "./duoBake"
 import { useBakedArt } from "./useBakedArt"
-import { noiseStrip, wobbleCss } from "./fx"
+import { AMP, AMP_FOCUS, fluidOutline, fluidSeed, noiseStrip } from "./fx"
 import {
     PLANE, RATIO_FRONT, cardBrowseCss, cardTransform, capTransform, clamp01, edgeAngle, layers,
     activeIndex, frontFace, mixCap, mixCard, monthKey, wireScale, type CapPose, type CardPose,
@@ -59,8 +60,9 @@ const EAGER = 3 // the first cards come with the page
 /** The card at the reading line turns to face the viewer in place, at this size (Azuma 2026-12-20). */
 const FOCUS_SCALE = 0.84, FOCUS_SCALE_NARROW = 0.9
 const AHEAD = 4, BEHIND = 2 // around the active card
-// Experimental looks (fx.ts): the cards' wave keyframes and the ruler's two tick strips.
-const FX_CSS = wobbleCss()
+/** The snap glide: the usual eased delay, and the quickest when scrolls come in quick succession. */
+const SNAP_EASE = 0.068, SNAP_FAST = 0.17
+// Experimental looks (fx.ts): the ruler's two tick strips (the cards' waves run in a frame loop).
 const NOISE_A = { "--m": noiseStrip(7, 173, 26, "#000"), "--mh": "173px" } as React.CSSProperties
 const NOISE_B = { "--m": noiseStrip(31, 89, 7, "#000"), "--mh": "89px" } as React.CSSProperties
 
@@ -109,6 +111,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         centers: [] as number[], active: 0,
         /** The card facing the viewer (-1: none), and the stop a snap is gliding to (null: none). */
         focus: -1, snapTo: null as number | null,
+        /** When the last snap started (the pace of the reader's scrolling sets the glide's speed). */
+        lastSnap: 0,
+        /** Where the snap glide is heading (null: no glide). Lenis's targetScroll follows the glide
+         *  itself, so a scroll during a glide must count on from here, not from where the page is. */
+        snapDest: null as number | null,
         savedScroll: 0, savedFocus: null as HTMLElement | null,
         card0: null as CardPose | null, card1: null as CardPose | null,
         capB0: null as CapPose | null, capB1: null as CapPose | null,
@@ -255,7 +262,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const s = st.current
         if (s.mode !== "browse") return
         const list = stops()
-        const now = s.lenis ? s.lenis.targetScroll : window.scrollY
+        const gliding = s.snapDest != null && !!s.lenis?.isScrolling
+        const now = gliding ? s.snapDest! : s.lenis ? s.lenis.animatedScroll : window.scrollY
         // The next stop that way from where the page is heading (a turn during a glide goes one further).
         let k = toCard != null ? list.findIndex((p) => p.card === toCard)
             : dir > 0 ? list.findIndex((p) => p.y > now + 8)
@@ -264,9 +272,16 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (k < 0) return
         const to = list[k]
         s.snapTo = to.card
+        s.snapDest = to.y
         if (to.card >= 0) setFocus(to.card)
-        if (s.lenis) s.lenis.scrollTo(to.y, { lerp: 0.068, force: true, onComplete: () => { s.snapTo = null } })
-        else { window.scrollTo(0, to.y); s.snapTo = null }
+        // The glide follows the reader's pace (Azuma 2026-12-20): a scroll after a pause glides with
+        // the usual delay; scrolls in quick succession each count, and the page hurries to keep up.
+        const t = performance.now()
+        const gap = t - s.lastSnap
+        s.lastSnap = t
+        const lerp = toCard != null ? SNAP_EASE : SNAP_EASE + (SNAP_FAST - SNAP_EASE) * Math.min(1, Math.max(0, (900 - gap) / 650))
+        if (s.lenis) s.lenis.scrollTo(to.y, { lerp, force: true, onComplete: () => { s.snapTo = null; s.snapDest = null } })
+        else { window.scrollTo({ top: to.y, behavior: "smooth" }); s.snapTo = null; s.snapDest = null }
     }, [stops, setFocus])
 
     /** Give the pictures around card i their source (the rest wait in data-lj-defer). */
@@ -399,6 +414,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const open = useCallback((i: number, from: HTMLElement | null) => {
         const s = st.current
         if (s.mode !== "browse") return
+        s.snapTo = null
+        s.snapDest = null
         s.savedScroll = window.scrollY
         s.savedFocus = from
         s.target = s.display // freeze the rendered pose, not the raw scroll input
@@ -503,6 +520,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     }, [picked, applySelection, kick, posts])
 
     /* ---------- scroll input, resize, keys ---------- */
+    // Smooth scroll can be switched off in the site menu (Azuma 2026-12-20, an experiment): then the
+    // page scrolls as the browser does, with no glide and no snapping; the card nearest the reading
+    // line still faces the viewer.
+    const smooth = useSyncExternalStore(subscribeSmoothScroll, smoothScrollOn, () => true)
+    useEffect(() => offerSmoothScroll(), [])
     useEffect(() => {
         const s = st.current
         rootRef.current?.setAttribute("data-lj-ready", "")
@@ -518,9 +540,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         // イージングがかかる", 約1.5秒). Lenis eases per second (lerp × 60 /s), so it holds at 120 Hz too.
         const EASE = 0.068
         const gesture = { lastWheel: 0, prevAbs: 0, lastStep: 0, acc: 0, stepped: false }
-        const onTouchStart = () => { gesture.acc = 0; gesture.stepped = false }
+        const resetTouch = () => { gesture.acc = 0; gesture.stepped = false }
         let lenis: Lenis | null = null
-        lenis = new Lenis({
+        if (smooth) lenis = new Lenis({
             autoRaf: true, lerp: EASE, syncTouch: true, syncTouchLerp: EASE, touchInertiaExponent: 1.75, smoothKeyboard: true,
             respectReducedMotion: false,
             prevent: (node) => !!node.closest?.(PREVENT),
@@ -533,17 +555,25 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                 if (event.type === "wheel" && (event as WheelEvent).ctrlKey) return true
                 if (Math.abs(deltaX) > Math.abs(deltaY)) return true
                 if (event.type === "keydown") return false // keys step in onKey (which prevents only the keys it uses)
+                // A finger down is not a scroll yet: never cancel it (that cancelled the tap's click, so
+                // a card could not be opened on the iPad), and let a glide in progress run on.
+                if (event.type === "touchstart") { resetTouch(); return false }
                 if (event.type === "touchend") return false // no fling on top: the step already happened
                 if (event.cancelable) event.preventDefault()
                 const now = performance.now()
                 const a = Math.abs(deltaY)
                 if (event.type === "wheel") {
-                    // A new gesture: after a pause, or a sharp push while the last one's momentum fades.
-                    const quiet = now - gesture.lastWheel > 180
-                    const fresh = now - gesture.lastStep > 650 && a > gesture.prevAbs + 6
+                    // Every scroll counts, even while the page still glides (Azuma 2026-12-20): a new one
+                    // is a wheel turn after a pause, a fresh push inside a trackpad's fading momentum, or
+                    // the next notch of a mouse wheel turned quickly.
+                    const w = event as WheelEvent
+                    const since = now - gesture.lastWheel
+                    const quiet = since > 140
+                    const push = now - gesture.lastStep > 180 && a > gesture.prevAbs * 1.5 + 4
+                    const notch = since > 25 && now - gesture.lastStep > 90 && (w.deltaMode !== 0 || (a >= 100 && a % 20 === 0))
                     gesture.lastWheel = now
                     gesture.prevAbs = a
-                    if ((quiet || fresh) && a >= 1) { gesture.lastStep = now; snapStep(Math.sign(deltaY)) }
+                    if ((quiet || push || notch) && a >= 1) { gesture.lastStep = now; snapStep(Math.sign(deltaY)) }
                 } else if (event.type === "touchmove") {
                     gesture.acc += deltaY
                     if (!gesture.stepped && Math.abs(gesture.acc) > 18) { gesture.stepped = true; snapStep(Math.sign(gesture.acc)) }
@@ -568,6 +598,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const onTouchMove = (e: TouchEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onKey = (e: KeyboardEvent) => {
             if (s.mode === "browse") {
+                if (!s.lenis) return // smooth scroll off: the browser's own keys
                 // Keys move a card at a time too.
                 const el = e.target as HTMLElement | null
                 if (e.metaKey || e.ctrlKey || e.altKey || el?.closest?.(`input, textarea, select, [contenteditable], ${PREVENT}`)) return
@@ -579,6 +610,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                     const list = stops()
                     const to = e.key === "Home" ? list[0] : list[list.length - 1]
                     s.snapTo = null
+                    s.snapDest = null
                     if (s.lenis) s.lenis.scrollTo(to.y, { lerp: EASE, force: true })
                     else window.scrollTo(0, to.y)
                 }
@@ -616,7 +648,6 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         window.addEventListener("pointerdown", onPointer, { passive: true, capture: true })
         window.addEventListener("keydown", onKeyInput, { capture: true })
         window.addEventListener("scroll", onScroll, { passive: true })
-        window.addEventListener("touchstart", onTouchStart, { passive: true })
         window.addEventListener("keydown", onKey)
         window.addEventListener("resize", onWinResize)
         const ro = new ResizeObserver(onResize)
@@ -626,22 +657,63 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             if (s.raf) cancelAnimationFrame(s.raf)
             s.raf = 0
             window.removeEventListener("scroll", onScroll)
-            window.removeEventListener("touchstart", onTouchStart)
             s.lock(false)
             s.lock = () => {}
-            lenis.destroy()
+            lenis?.destroy()
             s.lenis = null
+            s.snapTo = null
+            s.snapDest = null
             window.removeEventListener("pointerdown", onPointer, { capture: true })
             window.removeEventListener("keydown", onKeyInput, { capture: true })
             window.removeEventListener("keydown", onKey)
             window.removeEventListener("resize", onWinResize)
             ro.disconnect()
         }
-    }, [measure, cull, drawConnector, markMonth, reveal, kick, close, snapStep, stops])
+    }, [measure, cull, drawConnector, markMonth, reveal, kick, close, snapStep, stops, smooth])
+
+    /* ---------- the cards' fluid waves (experimental, fx.ts) ---------- */
+    // Each card near the reading line waves like a liquid sheet; the card facing the viewer calms
+    // down (smaller, slower waves) and the wave grows back as it leaves (Azuma 2026-12-20). A frame
+    // loop rather than CSS keyframes, so the calming is a smooth change and not a jump.
+    useEffect(() => {
+        const col = colRef.current
+        if (!col) return
+        const cards = Array.from(col.querySelectorAll<HTMLElement>("[data-lj-slot]")).map((el, i) => ({
+            el: el.querySelector<HTMLElement>(".lj-card"), fl: fluidSeed(1009 + i * 37), t: i * 3.1, amp: 0,
+        }))
+        let raf = 0, last = 0
+        const tick = (now: number) => {
+            raf = requestAnimationFrame(tick)
+            if (last && now - last < 30) return // about 30 updates a second is plenty for slow waves
+            const dt = last ? Math.min(0.1, (now - last) / 1000) : 0
+            last = now
+            const s = st.current
+            if (s.mode !== "browse") return
+            cards.forEach((c, i) => {
+                if (!c.el) return
+                if (i < s.active - BEHIND || i > s.active + AHEAD) {
+                    if (c.amp) { c.amp = 0; c.el.style.clipPath = "" }
+                    return
+                }
+                const focus = i === s.focus
+                c.amp += ((focus ? AMP_FOCUS : AMP) - c.amp) * Math.min(1, dt * 2.2)
+                c.t += dt * (focus ? 0.45 : 1)
+                c.el.style.clipPath = fluidOutline(c.fl, c.t, c.amp)
+            })
+        }
+        raf = requestAnimationFrame(tick)
+        return () => {
+            cancelAnimationFrame(raf)
+            cards.forEach((c) => { if (c.el) c.el.style.clipPath = "" })
+        }
+    }, [posts])
 
     // Keyboard: a focused card is brought to the reading line.
-    const onFocusCard = (i: number) => {
+    const pointerAt = useRef(0)
+    const onFocusCard = (i: number, at: number) => {
         const s = st.current
+        // A click focuses the link first: that click decides (bring the card here, or open it).
+        if (at - pointerAt.current < 600) return
         if (s.mode !== "browse" || s.centers[i] == null || s.focus === i) return
         snapStep(0, i)
     }
@@ -664,7 +736,6 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
 
     return (
         <div ref={rootRef} className="lj" style={{ ["--lj-sk" as string]: `${SKEW.toFixed(2)}deg` }}>
-            <style dangerouslySetInnerHTML={{ __html: FX_CSS }} />
             <div className="lj-view">
                 <div ref={worldRef} className="lj-world">
                     <div ref={stackRef} className="lj-stack">
@@ -710,7 +781,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                                                     {firstOfMonth && months[i] && (
                                                         <p className="lj-month"><span className="lj-mk" aria-hidden="true" />{months[i]}</p>
                                                     )}
-                                                    <a className="lj-hit" href={`${basePath}/${p.slug}`} onClick={(e) => onCardClick(e, i)} onFocus={() => onFocusCard(i)}>
+                                                    <a className="lj-hit" href={`${basePath}/${p.slug}`} onPointerDown={(e) => { pointerAt.current = e.timeStamp }} onClick={(e) => onCardClick(e, i)} onFocus={(e) => onFocusCard(i, e.timeStamp)}>
                                                         <CardPlane post={p} fallback={fallbackArt[p.slug]} browse defer={i >= EAGER} />
                                                         <Caption post={p} n={total - i} />
                                                     </a>

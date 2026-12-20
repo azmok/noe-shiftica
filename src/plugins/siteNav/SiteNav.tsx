@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { BadgeJapaneseYen, Code2, FileText, Home, LayoutGrid, MessageCircle, PenLine, Search, User, X } from "lucide-react"
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { BadgeJapaneseYen, Code2, FileText, Home, LayoutGrid, MessageCircle, MoveVertical, PenLine, Search, User, Waves, X } from "lucide-react"
+import { setSmoothScroll, smoothScrollOffered, smoothScrollOn, subscribeSmoothScroll } from "@/plugins/shared/smoothScroll"
 import { activeTab, blogSection, docHref, hideNavOn, searchDocs, type SearchDoc } from "./search"
 import { isBlankPoint, isDoubleTap, type Tap } from "./blankTap"
 import { playMorph, type Point } from "./navMorph"
@@ -94,6 +95,29 @@ function BlogPanel({ section, onPick }: { section: "general" | "dev" | null; onP
                 </Link>
             ))}
         </div>
+    )
+}
+
+/**
+ * Smooth scroll on / off, at the end of the menu, only while the article list is on the page
+ * (it offers the switch: shared/smoothScroll). An experiment to compare the two (Azuma 2026-12-20).
+ */
+function SmoothSwitch() {
+    const offered = useSyncExternalStore(subscribeSmoothScroll, smoothScrollOffered, () => false)
+    const on = useSyncExternalStore(subscribeSmoothScroll, smoothScrollOn, () => true)
+    if (!offered) return null
+    return (
+        <button
+            type="button"
+            className="sn-tab sn-smooth"
+            aria-pressed={on}
+            aria-label={on ? "スムーズスクロール：オン（押すとオフ）" : "スムーズスクロール：オフ（押すとオン）"}
+            onClick={() => setSmoothScroll(!on)}
+        >
+            {on ? <Waves size={19} strokeWidth={1.8} aria-hidden="true" /> : <MoveVertical size={19} strokeWidth={1.8} aria-hidden="true" />}
+            <span>Smooth</span>
+            <span className="sn-smooth-state" aria-hidden="true">{on ? "ON" : "OFF"}</span>
+        </button>
     )
 }
 
@@ -404,6 +428,7 @@ export function SiteNav() {
                                 <MessageCircle size={19} strokeWidth={2} aria-hidden="true" />
                                 <span>無料相談</span>
                             </Link>
+                            <SmoothSwitch />
                         </nav>
 
                         {/* Wide screens (landscape): the same look laid out as one bar at the bottom */}
@@ -440,6 +465,7 @@ export function SiteNav() {
                                 <MessageCircle size={19} strokeWidth={2} aria-hidden="true" />
                                 <span>無料相談</span>
                             </Link>
+                            <SmoothSwitch />
                         </nav>
                         {/* Outside the glass on purpose: a blur inside another blur shows nothing behind it. */}
                         {blogOpen && <BlogPanel section={section} onPick={closeBlog} />}
