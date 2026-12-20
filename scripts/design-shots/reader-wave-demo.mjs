@@ -37,6 +37,9 @@ const FROM = "/blog/failed-sage-never-gave-up" // 026
 const TO = "/blog/fully-remote-not-cutting-corners" // 027 (newest)
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
+// The journey plays at 1/PACE of the design timeline (wave.ts PACE).
+const PACE = Number(fs.readFileSync(path.join(ROOT, "src/plugins/journalWave/wave.ts"), "utf8").match(/export const PACE = (\d+(?:\.\d+)?)/)[1])
+
 let fails = 0
 const check = (ok, what) => { if (!ok) { fails++; console.log("FAIL", what) } else console.log("ok  ", what) }
 
@@ -81,9 +84,9 @@ for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { typ
 await p.screenshot({ path: path.join(OUT, "reader-1-pull.png") })
 check(await f.evaluate(() => !!document.querySelector(".jw-overlay")), "pull shows the wave overlay inside the frame")
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-await p.waitForTimeout(420)
+await p.waitForTimeout(420 * PACE)
 await p.screenshot({ path: path.join(OUT, "reader-2-peak.png") })
-await p.waitForTimeout(1400)
+await p.waitForTimeout(1400 * PACE)
 await p.screenshot({ path: path.join(OUT, "reader-3-arrived.png") })
 const st = await p.evaluate(() => ({ path: location.pathname, len: history.length }))
 const fs1 = await f.evaluate(() => ({ path: location.pathname, title: document.querySelector(".cr-title")?.textContent, overlay: !!document.querySelector(".jw-overlay"), y: scrollY }))
@@ -126,7 +129,7 @@ const box2 = await f2.evaluate(() => { const r = document.querySelector("a[data-
 await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box2.x, y: box2.y }] })
 for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box2.x - 20 * i, y: box2.y }] }); await p.waitForTimeout(16) }
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-await p.waitForTimeout(1900)
+await p.waitForTimeout(1900 * PACE)
 check((await p.evaluate(() => location.pathname)) === TO && (await f2.evaluate(() => location.pathname)) === TO, "left swipe on the last page moves on inside the frame")
 const listHref = await f2.evaluate(() => [...document.querySelectorAll("#article-page a[href]")].map((a) => a.getAttribute("href")).find((h) => h === "/blog" || h === "/blog/"))
 if (listHref) {
@@ -142,7 +145,7 @@ const f3 = frame()
 await f3.evaluate(() => { const m = document.querySelector(".cr-more"); scrollTo({ top: m.getBoundingClientRect().bottom + scrollY - innerHeight + 8, behavior: "instant" }) })
 await p.waitForTimeout(300)
 await f3.evaluate(() => document.querySelector("a[data-jw-next]").click())
-await p.waitForTimeout(1900)
+await p.waitForTimeout(1900 * PACE)
 check((await p.evaluate(() => location.pathname)) === TO && (await f3.evaluate(() => location.pathname)) === TO && frame() === f3, "tap on the next link moves on inside the frame too")
 
 await b.close()

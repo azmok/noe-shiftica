@@ -6,6 +6,14 @@
 //   gpt-005-elastic.png (03, the pull) and gpt-005-wave.png (04, the release).
 
 /** Milliseconds from the commit (release of the pull / end of the auto pull). */
+/**
+ * The whole journey plays at this fraction of the design speed below: TIMING is the timeline as
+ * designed, and the overlay's clock runs PACE times slower (Azuma 2026-12-21: 速すぎて分からん、
+ * 0.5 倍速ぐらいで楽しめるように). The headline's rise in wave.css is scaled the same way by hand.
+ * The cancel snap-back and the slow-route timeout stay real time.
+ */
+export const PACE = 2
+
 export const TIMING = {
     /** Page dims into the paper colour, endpoints run out to the screen sides. */
     dimEnd: 190,

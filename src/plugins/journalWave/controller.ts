@@ -10,6 +10,7 @@ import {
     easeInOut,
     frameAt,
     LOOK,
+    PACE,
     pathOf,
     pointAt,
     pullFractions,
@@ -296,7 +297,7 @@ export function autoPull(link: HTMLAnchorElement, nextTitle: string, navigate: (
     const dist = commitDistance(vw())
     const step = (now: number) => {
         if (!run || run.phase !== "pull") return
-        const k = clamp((now - start) / TIMING.autoPull)
+        const k = clamp((now - start) / (TIMING.autoPull * PACE))
         run.dx = -dist * easeInOut(k)
         run.p = pullProgress(run.dx, vw())
         drawPull(run, ruleOf(link), run.p)
@@ -343,7 +344,7 @@ function commit(r: Run, navigate: () => void) {
     }
     const tick = (now: number) => {
         if (run !== r) return
-        const t = now - r.t0
+        const t = (now - r.t0) / PACE // the design timeline, played slower
         const g = r.geometry
         g.wave = { x0: 0, x1: vw(), y: vh() * LOOK.base }
         sizeSvg(r.parts)

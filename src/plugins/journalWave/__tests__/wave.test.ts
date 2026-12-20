@@ -5,6 +5,7 @@ import {
     frameAt,
     grow,
     moveStartAt,
+    PACE,
     pathOf,
     pointAt,
     pullPath,
@@ -19,6 +20,8 @@ import {
     type Geometry,
 } from "../wave"
 import { claimGesture, gestureTakenBy, releaseGesture } from "../../shared/gestureOwner"
+import { readFileSync } from "fs"
+import { join } from "path"
 
 describe("gesture rules", () => {
     it("claims only a clearly horizontal leftward move after 10px", () => {
@@ -181,5 +184,23 @@ describe("timeline", () => {
         expect(moveStartAt(2000)).toBe(2000)
         expect(frameAt(2000 + TIMING.moveDur, g(2000)).rule.y).toBeCloseTo(140)
         expect(frameAt(2000, g(2000)).reveal).toBeLessThan(0)
+    })
+})
+
+describe("pace (half speed, Azuma 2026-12-21)", () => {
+    it("plays the whole journey slower than the design timeline", () => {
+        expect(PACE).toBeGreaterThanOrEqual(1.8)
+        expect(PACE).toBeLessThanOrEqual(2.2)
+        // Straight route: from release to the settled headline, about two seconds.
+        const g: Geometry = { from: { x0: 0, x1: 300, y: 600 }, wave: { x0: 0, x1: 390, y: 470 }, to: { x0: 20, x1: 370, y: 140 }, readyAt: 200 }
+        const real = endAt(moveStartAt(g.readyAt)!) * PACE
+        expect(real).toBeGreaterThan(1800)
+        expect(real).toBeLessThan(2600)
+    })
+    it("keeps the headline's CSS rise in step with the slowed timeline", () => {
+        const css = readFileSync(join(__dirname, "../wave.css"), "utf8")
+        const ms = (re: RegExp) => Array.from(css.matchAll(re), (m) => Number(m[1]))
+        expect(ms(/animation: jw-(?:rise|fade) (\d+)ms/g)).toEqual([1, 2, 3].map(() => TIMING.reveal * PACE))
+        expect(ms(/animation: jw-(?:rise|fade) \d+ms [^;]*? (\d+)ms both/g)).toEqual([TIMING.deckDelay * PACE, TIMING.heroDelay * PACE])
     })
 })

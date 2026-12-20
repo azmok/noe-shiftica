@@ -59,13 +59,13 @@ html[data-theme="light"] .jw-overlay {
 /* ---------- destination: the headline rises in behind a shallow mask, then deck/meta, then hero ---------- */
 #article-page .cr[data-jw-enter] :is(.cr-kicker, .cr-title, .cr-lead, .cr-meta, .cr-hero, .cr-start) { opacity: 0; }
 #article-page .cr[data-jw-enter="go"] :is(.cr-kicker, .cr-title) {
-    animation: jw-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation: jw-rise 720ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 #article-page .cr[data-jw-enter="go"] :is(.cr-lead, .cr-meta, .cr-start) {
-    animation: jw-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both;
+    animation: jw-rise 720ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
 }
 #article-page .cr[data-jw-enter="go"] .cr-hero {
-    animation: jw-fade 360ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+    animation: jw-fade 720ms cubic-bezier(0.2, 0.7, 0.2, 1) 240ms both;
 }
 @keyframes jw-rise {
     from { opacity: 1; transform: translateY(12px); clip-path: inset(0 0 100% 0); }
