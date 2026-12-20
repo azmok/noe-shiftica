@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { formatDate, pickImage, fromPayloadDoc, tagsOf } from "../format"
+import { formatDate, pickImage, fromPayloadDoc, tagsOf, tagCountsOf } from "../format"
 
 describe("formatDate", () => {
     it("formats an ISO date as YYYY.MM.DD", () => expect(formatDate("2026-12-20T03:00:00.000Z")).toBe("2026.12.20"))
@@ -34,4 +34,18 @@ describe("fromPayloadDoc / tagsOf", () => {
         expect(tagsOf(docs)).toEqual(["a", "b", "c"])
     })
     it("is empty for no docs", () => expect(tagsOf([])).toEqual([]))
+})
+
+describe("tagCountsOf", () => {
+    it("counts each tag once per doc, most used first, then by name", () => {
+        const docs = [
+            { customMetaData: { tags: ["AI", "Gemini", "AI"] } },
+            { customMetaData: { tags: ["AI", " ", 3] } },
+            { customMetaData: { tags: ["Blog"] } },
+            { customMetaData: null },
+            {},
+        ]
+        expect(tagCountsOf(docs)).toEqual([{ name: "AI", count: 2 }, { name: "Blog", count: 1 }, { name: "Gemini", count: 1 }])
+    })
+    it("is empty for no docs", () => expect(tagCountsOf([])).toEqual([]))
 })

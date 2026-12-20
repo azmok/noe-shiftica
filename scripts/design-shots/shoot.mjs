@@ -31,7 +31,10 @@ for (const c of ["posts", "tech-posts"]) {
 const stub = (p) => path.join(HERE, "stubs", p)
 const stubs = { "next/link": stub("link.tsx"), "next/script": stub("script.tsx"), "@/lib/GcsImage": stub("gcs.tsx"), "@/plugins/chapterReader/fonts": stub("fonts.ts") }
 const common = { bundle: true, jsx: "automatic", loader: { ".css": "empty" }, nodePaths: [path.join(ROOT, "node_modules")], logLevel: "error",
-  plugins: [{ name: "stub", setup(b) { b.onResolve({ filter: /^(next\/link|next\/script|@\/lib\/GcsImage|@\/plugins\/chapterReader\/fonts)$/ }, (a) => ({ path: stubs[a.path] })) } }] }
+  plugins: [{ name: "stub", setup(b) {
+    b.onResolve({ filter: /^(next\/link|next\/script|@\/lib\/GcsImage|@\/plugins\/chapterReader\/fonts)$/ }, (a) => ({ path: stubs[a.path] }))
+    b.onResolve({ filter: /^\.\/fonts$/ }, (a) => a.importer.includes("journalList") ? { path: stub("jb-font.ts") } : undefined)
+  } }] }
 await esbuild.build({ ...common, entryPoints: [path.join(HERE, "list-entry.tsx")], platform: "node", outfile: path.join(OUT, "list-render.cjs") })
 execFileSync(process.execPath, [path.join(OUT, "list-render.cjs"), OUT])
 await esbuild.build({ ...common, entryPoints: [path.join(HERE, "article-entry.tsx")], platform: "browser", outfile: path.join(OUT, "article.js"), define: { "process.env.NODE_ENV": '"production"' } })
@@ -41,7 +44,7 @@ const bundle = fs.readFileSync(path.join(OUT, "article.js"), "utf8")
 const font = fs.readFileSync(path.join(ROOT, "src/plugins/chapterReader/fonts/inter-tight-latin-variable.woff2")).toString("base64")
 const P = (f) => fs.readFileSync(path.join(ROOT, "src/plugins", f), "utf8")
 const fontCss = `@font-face{font-family:"Inter Tight";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 900;font-display:block}`
-const listCss = [P("siteTheme/theme.css"), P("journalList/journal-list.css"), fontCss, "body{margin:0}.fake-footer{height:120px;display:grid;place-items:center;border-top:1px solid #444;opacity:.4}"].join("\n")
+const listCss = [P("siteTheme/theme.css"), P("journalList/layered-journal.css"), fontCss, "body{margin:0}.fake-footer{height:120px;display:grid;place-items:center;border-top:1px solid #444;opacity:.4}"].join("\n")
 const artCss = [P("chapterReader/reader.css"), P("chapterReader/editorial.css"), P("siteTheme/theme.css"), fontCss].join("\n")
 const ART = "https://noe-shiftica.com/blog/from-a-09-gpa-to-a-harvard-professor-todd-rhodes-has-proven-the-destructive-power-of-want-to"
 const devs = { iphone: devices["iPhone 13"], ipad: devices["iPad Pro 11"], pc: { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 } }

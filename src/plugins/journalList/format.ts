@@ -62,3 +62,19 @@ export function tagsOf(docs: any[]): string[] {
     }
     return Array.from(set).sort()
 }
+
+/** Tags of the docs' customMetaData.tags with how many docs carry each, most used first (then by name). */
+export function tagCountsOf(docs: readonly unknown[]): { name: string; count: number }[] {
+    const counts = new Map<string, number>()
+    for (const doc of docs) {
+        const tags = (doc as { customMetaData?: { tags?: unknown } | null } | null)?.customMetaData?.tags
+        if (!Array.isArray(tags)) continue
+        const seen = new Set<string>()
+        for (const t of tags) {
+            if (typeof t !== "string" || !t.trim() || seen.has(t)) continue
+            seen.add(t)
+            counts.set(t, (counts.get(t) ?? 0) + 1)
+        }
+    }
+    return Array.from(counts, ([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+}

@@ -2,7 +2,7 @@ import React from "react"
 import { Footer } from "../components/Footer";
 import { getPayload } from "payload";
 import configPromise from "@payload-config";
-import { JournalList, fromPayloadDoc } from "@/plugins/journalList";
+import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList";
 
 // CDN TTL. revalidatePath() refreshes the ISR cache but does NOT purge the App Hosting
 // CDN edge (verified 2026-10-04: Age kept growing after /api/revalidate). Without this the
@@ -25,7 +25,6 @@ export default async function DevBlogPage() {
   const payload = await getPayload({ config: configPromise });
 
   let posts: any[] = [];
-  let tags: string[] = [];
 
   try {
     const postsRes = await payload.find({
@@ -39,33 +38,25 @@ export default async function DevBlogPage() {
       limit: 100,
       depth: 1,
       overrideAccess: true,
+      // Only what the list shows (and the tags). The article bodies are not read.
+      select: {
+        title: true,
+        slug: true,
+        description: true,
+        publishedAt: true,
+        heroImage: true,
+        coverImage: true,
+        customMetaData: true,
+      },
     });
     posts = postsRes.docs;
-
-    // Extract distinct tags from customMetaData
-    const tagSet = new Set<string>();
-    posts.forEach((post) => {
-      const meta = post.customMetaData as Record<string, any> | undefined;
-      if (meta && Array.isArray(meta.tags)) {
-        meta.tags.forEach((t: string) => tagSet.add(t));
-      }
-    });
-    tags = Array.from(tagSet).sort();
   } catch (error) {
     console.error("[/dev] Payload query failed:", error);
     throw error;
   }
 
   return (
-    <JournalList
-      kicker="Blog"
-      kickerHref="/blog"
-      title="Dev"
-      lead="技術の記事"
-      basePath="/dev"
-      posts={posts.map(fromPayloadDoc)}
-      tags={tags}
-    >
+    <JournalList section="Dev" title="Dev Journal" basePath="/dev" posts={posts.map(fromPayloadDoc)} tags={tagCountsOf(posts)}>
       <Footer variant="blog" />
     </JournalList>
   );

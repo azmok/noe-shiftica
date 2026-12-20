@@ -3,7 +3,7 @@ import { Footer } from "../../../components/Footer";
 import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import type { Metadata } from "next";
-import { JournalList, fromPayloadDoc, tagsOf } from "@/plugins/journalList";
+import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList";
 
 // Cached like /blog (ISR, 60s). Without generateStaticParams a [tag] route is rendered on every
 // request, and each render read every published post with its body (the bulk of the DB egress).
@@ -80,13 +80,12 @@ export default async function TagPage({
 
     return (
         <JournalList
-            kicker="General"
-            title={`#${decodedTag}`}
+            section="Blog"
+            title="Journal"
             basePath="/blog"
             posts={posts.map(fromPayloadDoc)}
-            tags={tagsOf(postsRes.docs)}
+            tags={tagCountsOf(postsRes.docs)}
             activeTag={decodedTag}
-            featured={false}
         >
             <Footer variant="blog" />
         </JournalList>

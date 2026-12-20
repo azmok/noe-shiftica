@@ -1,7 +1,8 @@
 import React from "react"
 import { Footer } from "../components/Footer";
-import { getPostsByStatus, getDistinctTags } from "@/lib/db";
-import { JournalList } from "@/plugins/journalList";
+import { getPayload } from "payload";
+import configPromise from "@payload-config";
+import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList";
 
 // CDN TTL. revalidatePath() refreshes the ISR cache but does NOT purge the App Hosting
 // CDN edge (verified 2026-10-04: Age kept growing after /api/revalidate). Without this the
@@ -22,30 +23,35 @@ export default async function BlogPage() {
   // revalidatePath() in Posts.ts afterChange/afterDelete hooks invalidates both the
   // Next.js Full Route Cache and the App Hosting CDN edge (no manual Cache-Control
   // header is set — see next.config.ts), so edits show without sacrificing BFCache/speed.
-  // posts テーブルの _status = 'published' の記事のみ直接クエリ
-  // Payload CMS のドラフトバージョン管理を完全にバイパスする
-  let posts: Awaited<ReturnType<typeof getPostsByStatus>> = [];
-  let tags: string[] = [];
+  // Published rows of the posts table only (the same rows getPostsByStatus read), now with the
+  // summary (description) and tags the Layered Journal shows. The article bodies are not read.
+  let docs: any[] = [];
   try {
-    [posts, tags] = await Promise.all([
-      getPostsByStatus('published'),
-      getDistinctTags(),
-    ]);
+    const payload = await getPayload({ config: configPromise });
+    const res = await payload.find({
+      collection: "posts",
+      where: { _status: { equals: "published" } },
+      sort: "-publishedAt",
+      limit: 1000,
+      depth: 1,
+      select: {
+        title: true,
+        slug: true,
+        description: true,
+        publishedAt: true,
+        heroImage: true,
+        coverImage: true,
+        customMetaData: true,
+      },
+    });
+    docs = res.docs;
   } catch (error) {
     console.error("[ISR][/blog] DB query failed — preserving stale cache:", error);
     throw error;
   }
 
   return (
-    <JournalList
-      kicker="Blog"
-      kickerHref="/blog"
-      title="General"
-      lead="読みもの・お知らせ"
-      basePath="/blog"
-      posts={posts}
-      tags={tags}
-    >
+    <JournalList section="Blog" title="Journal" basePath="/blog" posts={docs.map(fromPayloadDoc)} tags={tagCountsOf(docs)}>
       <Footer variant="blog" />
     </JournalList>
   );
