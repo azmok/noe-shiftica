@@ -15,6 +15,7 @@ import {
 import { ReaderCoach, detectDevice, type CoachDevice } from "./ReaderCoach"
 import { swissType, swissTypeVars } from "./swissType"
 import { ThemeToggle } from "../siteTheme/ThemeToggle"
+import { gestureTakenBy } from "../shared/gestureOwner"
 import "./reader.css"
 import "./editorial.css"
 
@@ -426,6 +427,8 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
         const onTouchEnd = (e: TouchEvent) => {
             if (!swipeOk) return
             swipeOk = false
+            // One owner per gesture: another plugin (the Journal wave's pull) already took this one.
+            if (gestureTakenBy("chapterReader")) return
             const t = e.changedTouches[0]
             if (window.getSelection()?.toString()) return
             const dir = swipeDirection(t.clientX - sx, t.clientY - sy, Date.now() - st)
