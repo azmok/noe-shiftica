@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Lenis from "lenis"
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ThemeToggle } from "@/plugins/siteTheme"
 import { duoTable, tableValues, type Duo } from "@/plugins/chapterReader/duotone"
@@ -9,13 +10,14 @@ import { canReadPixels } from "./duoBake"
 import { useBakedArt } from "./useBakedArt"
 import {
     PLANE, RATIO_FRONT, cardBrowseCss, cardTransform, capTransform, clamp01, edgeAngle, layers,
-    activeIndex, mixCap, mixCard, monthKey, smoothStep, type CapPose, type CardPose,
+    activeIndex, frontFace, mixCap, mixCard, monthKey, wireScale, type CapPose, type CardPose,
 } from "./motion"
 
 /**
  * Layered Journal (noe-shiftica #002, approved by Azuma 2026-12-20).
  * Browse: the archive is one continuous vertical stack of axonometric cards, newest first. The page
- * keeps its native scroll length; a fixed view follows the scroll position through one smoothed
+ * scrolls as a normal page, smoothed by Lenis (wheel, trackpad and touch), so cards, captions, months,
+ * ruler and guides move together on the GPU; the yellow connector follows the reading line.
  * coordinate, so cards, captions, months, ruler, guides and the yellow connector move together.
  * Select (click / tap / Enter): the archive recedes in Z behind a veil, the card turns to face the
  * viewer and its upright caption becomes a front-facing type group over the card's lower-left edge.
@@ -64,8 +66,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const colRef = useRef<HTMLDivElement>(null)
     const veilRef = useRef<HTMLDivElement>(null)
     const frontRef = useRef<HTMLDivElement>(null)
-    const spacerRef = useRef<HTMLDivElement>(null)
-    const linkRef = useRef<SVGPathElement>(null)
+    const wireHRef = useRef<HTMLDivElement>(null)
+    const wireVRef = useRef<HTMLDivElement>(null)
 
     const [picked, setPicked] = useState<number | null>(null)
     const [indexOpen, setIndexOpen] = useState(false)
@@ -81,10 +83,12 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
 
     // Everything the frame loop needs lives here (no React state per frame).
     const st = useRef({
-        target: 0, display: 0, last: 0, touch: false, raf: 0,
-        /** Touch screens: the list scrolls as a normal page (the browser moves it on the GPU, without
-         *  waiting for JS). Mouse / trackpad: the fixed view follows the scroll with easing. */
-        native: false,
+        target: 0, display: 0, last: 0, raf: 0,
+        /** Page y of the archive box (the connector's coordinates start there). */
+        archTop: 0,
+        /** The active month's connector: its corner and how far down it may grow. */
+        wire: null as null | { y0: number; yMin: number; yMax: number; lift: number },
+        lenis: null as Lenis | null,
         /** Cards this many slots away from the active one are not drawn (fewer GPU layers). */
         span: 6,
         mode: "browse" as Mode, t: 0, dir: 0,
@@ -112,12 +116,6 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         })
     }, [])
 
-    /** Fixed view: move the stack to the display position. Normal page scroll: nothing to do. */
-    const place = useCallback(() => {
-        const s = st.current
-        if (!s.native && stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
-    }, [])
-
     /* ---------- layout ---------- */
     const measure = useCallback(() => {
         const stack = stackRef.current
@@ -127,48 +125,77 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const col = colRef.current
         // Culled cards have no box: draw them all for the measurement (only on a width change).
         slots.forEach((el) => el.removeAttribute("data-far"))
-        // Normal page scroll: the stack starts wherever the page puts it. Fixed view: at 0.
-        const top0 = s.native ? stack.getBoundingClientRect().top + window.scrollY : 0
+        // The list scrolls as a normal page: the stack starts wherever the page puts it.
+        const top0 = stack.getBoundingClientRect().top + window.scrollY
         const base = top0 + (col ? col.offsetTop + (col.querySelector<HTMLElement>(".lj-archive")?.offsetTop ?? 0) : 0)
+        s.archTop = base
         s.centers = slots.map((el) => {
             const card = el.querySelector<HTMLElement>(".lj-card")
             return base + el.offsetTop + (card ? card.offsetTop + card.offsetHeight / 2 : el.offsetHeight / 2)
         })
         const pitch = slots.length > 1 ? slots[1].offsetTop - slots[0].offsetTop : 0
         s.span = pitch > 0 ? Math.ceil(window.innerHeight / pitch) + 2 : 6
-        if (s.native) { if (spacerRef.current) spacerRef.current.style.height = "0px" }
-        else {
-            if (spacerRef.current) spacerRef.current.style.height = `${stack.offsetHeight}px`
-            // A resize can leave the display past the new end of the page.
-            const max = Math.max(0, stack.offsetHeight - window.innerHeight)
-            if (s.display > max) s.display = s.target = Math.min(window.scrollY, max)
-        }
         cull(s.active, true)
     }, [cull])
 
-    /** The yellow connector: from the active month's marker to a point on the active card's plane. */
+    /** The yellow connector: from the active month's marker across, then down. The down part grows
+     *  with the reading line through the month's cards (trackWire: a GPU-only scaleY per frame);
+     *  a new month draws its line in. Two plain boxes instead of an SVG path, so scrolling never
+     *  repaints a page-tall picture. */
+    const wireFirst = useRef(-1)
+    const trackWire = useCallback(() => {
+        const s = st.current
+        const v = wireVRef.current
+        if (!s.wire || !v) return
+        const read = s.display + window.innerHeight * 0.42 - s.archTop - s.wire.lift
+        v.style.transform = `scaleY(${wireScale(s.wire.y0, s.wire.yMin, s.wire.yMax, read).toFixed(4)})`
+    }, [])
     const drawConnector = useCallback((i: number) => {
+        const s = st.current
         const col = colRef.current
-        const path = linkRef.current
-        if (!col || !path) return
-        if (i < 0) { path.setAttribute("d", ""); return }
+        const h = wireHRef.current
+        const v = wireVRef.current
+        if (!col || !h || !v) return
+        if (i < 0) { s.wire = null; wireFirst.current = -1; h.style.opacity = v.style.opacity = "0"; return }
         let first = i
         while (first > 0 && months[first - 1] === months[i]) first--
-        const firstSlot = col.querySelector<HTMLElement>(`[data-lj-slot="${first}"]`)
+        let last = i
+        while (last < months.length - 1 && months[last + 1] === months[i]) last++
+        const slotAt = (k: number) => col.querySelector<HTMLElement>(`[data-lj-slot="${k}"]`)
+        const firstSlot = slotAt(first)
+        const lastSlot = slotAt(last)
         const label = firstSlot?.querySelector<HTMLElement>(".lj-month")
-        const slot = col.querySelector<HTMLElement>(`[data-lj-slot="${i}"]`)
-        const card = slot?.querySelector<HTMLElement>(".lj-card")
-        if (!firstSlot || !label || !slot || !card) return
-        // Layout coordinates inside the archive box (the stack's own translation cancels out).
+        const slot = slotAt(i)
+        const card = slot?.querySelector<HTMLElement>(".lj-card") // the active card is never culled
+        if (!firstSlot || !lastSlot || !label || !slot || !card) return
+        // Layout coordinates inside the archive box. Every card sits the same way in its slot.
         const x0 = firstSlot.offsetLeft + label.offsetLeft + label.offsetWidth + 10
         const y0 = firstSlot.offsetTop + label.offsetTop + label.offsetHeight / 2
         const W = card.offsetWidth
-        const cx = slot.offsetLeft + card.offsetLeft + W / 2
-        const cy = slot.offsetTop + card.offsetTop + card.offsetHeight / 2
-        const x1 = cx - W * 0.43
-        const y1 = cy - W * 0.05
-        path.setAttribute("d", `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}`)
-    }, [months])
+        const x1 = slot.offsetLeft + card.offsetLeft + W / 2 - W * 0.43
+        const cyIn = card.offsetTop + card.offsetHeight / 2
+        const lift = W * 0.05
+        const yMin = firstSlot.offsetTop + cyIn - lift
+        const yMax = lastSlot.offsetTop + cyIn - lift
+        s.wire = { y0, yMin, yMax, lift }
+        h.style.left = `${x0.toFixed(1)}px`
+        h.style.top = `${(y0 - 1).toFixed(1)}px`
+        h.style.width = `${Math.max(0, x1 - x0 + 1).toFixed(1)}px`
+        v.style.left = `${(x1 - 1).toFixed(1)}px`
+        v.style.top = `${y0.toFixed(1)}px`
+        v.style.height = `${Math.max(0, yMax - y0).toFixed(1)}px`
+        h.style.opacity = v.style.opacity = "1"
+        if (wireFirst.current !== first) {
+            // A new month: the line is drawn in from its marker (CSS transition on the across part).
+            wireFirst.current = first
+            h.style.transition = "none"
+            h.style.transform = "scaleX(0)"
+            void h.offsetWidth
+            h.style.transition = ""
+            h.style.transform = "scaleX(1)"
+        }
+        trackWire()
+    }, [months, trackWire])
 
     /** The active month's marker turns yellow. Written to the DOM directly: a React state here
      *  re-rendered the whole list every time the month changed while scrolling. */
@@ -214,6 +241,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             card.style.width = `${p.w.toFixed(2)}px`
             card.style.height = `${p.h.toFixed(2)}px`
             card.style.transform = cardTransform(p)
+            // The stack card's margin, corner marks and shadow turn into the front card's on the
+            // way, so the hand-over to the stack card at either end shows no jump (Azuma: "最後カクっ").
+            const f = frontFace(L.card)
+            card.style.boxShadow = f.shadow
+            const art = card.querySelector<HTMLElement>(".lj-art")
+            if (art) art.style.inset = f.inset
+            card.querySelectorAll<HTMLElement>(".lj-x").forEach((x) => { x.style.opacity = f.marks })
         }
         const swing = Math.sin(Math.PI * L.text) * -14 // the type plane turns through 3D, not a flat slide
         if (capB) {
@@ -232,6 +266,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             el.style.opacity = L.ui.toFixed(3)
             el.style.pointerEvents = L.ui > 0.6 ? "auto" : "none"
         })
+        // The picture and the lines of type become links only once the card has arrived (the
+        // type's box itself lets taps through, so the dark beside short lines still closes).
+        front.querySelectorAll<HTMLElement>("[data-lj-link]").forEach((el) => {
+            el.style.pointerEvents = L.ui > 0.6 ? "auto" : "none"
+        })
     }, [])
 
     const finishClose = useCallback(() => {
@@ -241,7 +280,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (worldRef.current) { worldRef.current.inert = false; worldRef.current.style.transformOrigin = "" }
         rootRef.current?.removeAttribute("data-lj-mode")
         s.lock(false)
-        window.scrollTo(0, s.savedScroll)
+        if (s.lenis) { s.lenis.scrollTo(s.savedScroll, { immediate: true, force: true }); s.lenis.start() }
+        else window.scrollTo(0, s.savedScroll)
         s.target = s.display = s.savedScroll
         setPicked(null)
         const f = s.savedFocus
@@ -259,11 +299,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (s.mode === "browse") {
             // Touch: follow the finger 1:1 (iOS momentum is already smooth; easing on top lagged).
             // Wheel / trackpad / keys: the soft GSAP-like follow.
-            s.display = s.touch || s.native ? s.target : smoothStep(s.display, s.target, dt, 0.13)
-            again = s.display !== s.target
-            place()
+            // Lenis has already smoothed the page scroll: follow it as it is.
+            s.display = s.target
             const a = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
             if (a !== s.active) { s.active = a; markMonth(a); reveal(a); drawConnector(a); cull(a) }
+            else trackWire()
         } else if (s.dir !== 0) {
             s.t = clamp01(s.t + (s.dir * dt * 1000) / DURATION)
             applySelection(s.t)
@@ -344,12 +384,12 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         s.capB1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: k * 0.9 }
         s.capF0 = { x: ax0, y: ay0, z: 0, sk: sk0, ry: 0, s: 1 / k }
         s.capF1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: 1 }
-        // Normal page scroll: the world is as tall as the page, so it backs away around the
-        // middle of the screen, not the middle of the page.
-        if (s.native && worldRef.current) worldRef.current.style.transformOrigin = `50% ${(vh / 2 - worldRef.current.getBoundingClientRect().top).toFixed(1)}px`
+        // The world is as tall as the page: it backs away around the middle of the screen.
+        if (worldRef.current) worldRef.current.style.transformOrigin = `50% ${(vh / 2 - worldRef.current.getBoundingClientRect().top).toFixed(1)}px`
         s.mode = "opening"; s.dir = 1; s.t = 0; s.last = 0
         rootRef.current?.setAttribute("data-lj-mode", "select")
         s.lock(true)
+        s.lenis?.stop()
         if (worldRef.current) worldRef.current.inert = true
         applySelection(0)
         kick()
@@ -359,12 +399,17 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     /* ---------- scroll input, resize, keys ---------- */
     useEffect(() => {
         const s = st.current
-        s.native = window.matchMedia("(hover: none) and (pointer: coarse)").matches
-        rootRef.current?.toggleAttribute("data-lj-native", s.native)
         rootRef.current?.setAttribute("data-lj-ready", "")
+        // Smooth scrolling for wheel, trackpad and touch (Azuma 2026-12-20: "ぬるぬる"). The page
+        // itself scrolls; the browser moves it on the GPU. Panels with their own scroll keep it.
+        const lenis = new Lenis({
+            autoRaf: true, lerp: 0.085, syncTouch: true, syncTouchLerp: 0.075, smoothKeyboard: true,
+            respectReducedMotion: true,
+            prevent: (node) => !!node.closest?.(".lj-index, .sn-panel, .sn-coach, [data-lenis-prevent]"),
+        })
+        s.lenis = lenis
         s.target = s.display = window.scrollY
         measure()
-        place()
         s.active = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
         markMonth(s.active)
         reveal(s.active)
@@ -375,8 +420,6 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             s.target = window.scrollY
             kick()
         }
-        const onTouch = () => { s.touch = true }
-        const onWheelPassive = () => { s.touch = false }
         const onWheel = (e: WheelEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onTouchMove = (e: TouchEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onKey = (e: KeyboardEvent) => {
@@ -413,8 +456,6 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         window.addEventListener("pointerdown", onPointer, { passive: true, capture: true })
         window.addEventListener("keydown", onKeyInput, { capture: true })
         window.addEventListener("scroll", onScroll, { passive: true })
-        window.addEventListener("touchstart", onTouch, { passive: true })
-        window.addEventListener("wheel", onWheelPassive, { passive: true })
         window.addEventListener("keydown", onKey)
         window.addEventListener("resize", onWinResize)
         const ro = new ResizeObserver(onResize)
@@ -424,24 +465,27 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             if (s.raf) cancelAnimationFrame(s.raf)
             s.raf = 0
             window.removeEventListener("scroll", onScroll)
-            window.removeEventListener("touchstart", onTouch)
             s.lock(false)
             s.lock = () => {}
-            window.removeEventListener("wheel", onWheelPassive)
+            lenis.destroy()
+            s.lenis = null
             window.removeEventListener("pointerdown", onPointer, { capture: true })
             window.removeEventListener("keydown", onKeyInput, { capture: true })
             window.removeEventListener("keydown", onKey)
             window.removeEventListener("resize", onWinResize)
             ro.disconnect()
         }
-    }, [measure, place, cull, drawConnector, markMonth, reveal, kick, close])
+    }, [measure, cull, drawConnector, markMonth, reveal, kick, close])
 
-    // Keyboard: a focused card is brought into view (the fixed view does not scroll by itself).
+    // Keyboard: a focused card is brought to the reading line.
     const onFocusCard = (i: number) => {
         const s = st.current
         if (s.mode !== "browse" || s.centers[i] == null) return
         const y = s.centers[i] - window.innerHeight * 0.42
-        if (Math.abs(y - window.scrollY) > window.innerHeight * 0.25) window.scrollTo(0, Math.max(0, y))
+        if (Math.abs(y - window.scrollY) > window.innerHeight * 0.25) {
+            if (s.lenis) s.lenis.scrollTo(Math.max(0, y))
+            else window.scrollTo(0, Math.max(0, y))
+        }
     }
     const onCardClick = (e: React.MouseEvent<HTMLAnchorElement>, i: number) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // new tab etc. keep the link
@@ -492,7 +536,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                                 <div className="lj-archive">
                                     <div className="lj-rail" aria-hidden="true" />
                                     <div className="lj-guides" aria-hidden="true"><i /><i /><i /></div>
-                                    <svg className="lj-link" aria-hidden="true"><path ref={linkRef} d="" /></svg>
+                                    <div ref={wireHRef} className="lj-wire lj-wire-h" aria-hidden="true" />
+                                    <div ref={wireVRef} className="lj-wire lj-wire-v" aria-hidden="true" />
                                     <ol className="lj-list">
                                         {posts.map((p, i) => {
                                             const firstOfMonth = i === 0 || months[i - 1] !== months[i]
@@ -522,22 +567,22 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                     {pickedPost && picked != null && (
                         <div role="dialog" aria-modal="true" aria-labelledby="lj-f-title" className="lj-front-in" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
                             <CardPlane post={pickedPost} fallback={fallbackArt[pickedPost.slug]}>
+                                {/* The whole picture opens the article (Azuma 2026-12-20); the dark around it closes. */}
+                                <a className="lj-front-link" href={`${basePath}/${pickedPost.slug}`} data-lj-link aria-label={`${pickedPost.title} を読む`} />
                                 <button type="button" className="lj-close" aria-label="Close" data-lj-ui data-lj-close onClick={close}>
                                     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
                                 </button>
                             </CardPlane>
                             <Caption post={pickedPost} n={total - picked} />
-                            <div className="lj-fcap">
-                                <p className="lj-f-meta"><span className="lj-sq" aria-hidden="true" />{String(total - picked).padStart(3, "0")} / {formatDate(pickedPost.publishedAt)}</p>
-                                <h2 className="lj-f-title" id="lj-f-title">{pickedPost.title}</h2>
-                                {pickedPost.description && <p className="lj-f-desc">{pickedPost.description}</p>}
-                                <a className="lj-read" href={`${basePath}/${pickedPost.slug}`} data-lj-ui>Read article <span aria-hidden="true">↗</span></a>
-                            </div>
+                            <a className="lj-fcap" href={`${basePath}/${pickedPost.slug}`}>
+                                <p className="lj-f-meta" data-lj-link><span className="lj-sq" aria-hidden="true" />{String(total - picked).padStart(3, "0")} / {formatDate(pickedPost.publishedAt)}</p>
+                                <h2 className="lj-f-title" id="lj-f-title" data-lj-link>{pickedPost.title}</h2>
+                                {pickedPost.description && <p className="lj-f-desc" data-lj-link>{pickedPost.description}</p>}
+                            </a>
                         </div>
                     )}
                 </div>
             </div>
-            <div ref={spacerRef} className="lj-spacer" aria-hidden="true" />
             <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
                 <DuoFilter id="lj-duo-l" duo={DUO_L} />
                 <DuoFilter id="lj-duo-d" duo={DUO_D} />

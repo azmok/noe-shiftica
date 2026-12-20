@@ -135,3 +135,24 @@ export function monthKey(iso: string | null | undefined) {
     if (Number.isNaN(d.getTime())) return ""
     return `${d.getUTCFullYear()} / ${String(d.getUTCMonth() + 1).padStart(2, "0")}`
 }
+
+/** The connector's down part as a share of its full length (scaleY): it reaches at least the month's
+ *  first card, follows the reading line `y` down through the month, and stops at the last card. */
+export function wireScale(y0: number, yMin: number, yMax: number, y: number): number {
+    const H = yMax - y0
+    if (!(H > 0)) return 1
+    const e = Math.min(yMax, Math.max(yMin, y))
+    return clamp01((e - y0) / H)
+}
+
+/** How the moving card looks at k (0 = as in the stack, 1 = facing the viewer): the picture's
+ *  margin (stack 5% / 4%), the corner marks and the shadow move between the two. */
+export function frontFace(k: number) {
+    const t = clamp01(k)
+    return {
+        inset: `${(5 * (1 - t)).toFixed(3)}% ${(4 * (1 - t)).toFixed(3)}%`,
+        marks: (1 - t).toFixed(3),
+        shadow: `0 ${(28 + 22 * t).toFixed(1)}px ${(42 + 48 * t).toFixed(1)}px ${(-18 - 12 * t).toFixed(1)}px var(--shadow), 0 2px 6px rgb(0 0 0 / ${(0.12 * t).toFixed(3)})`,
+    }
+}
+

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+    wireScale, frontFace,
     activeIndex, capTransform, cardTransform, clamp01, cubicBezier, easeOut, easeSelect, edgeAngle, layers,
     lerp, mixCap, mixCard, monthKey, planeCorners, smoothStep, PLANE, RATIO_BROWSE,
 } from "../motion"
@@ -94,4 +95,27 @@ describe("transforms", () => {
 describe("monthKey", () => {
     it("groups by UTC month", () => expect(monthKey("2026-12-01T03:00:00.000Z")).toBe("2026 / 12"))
     it("is empty for missing or broken dates", () => { expect(monthKey(null)).toBe(""); expect(monthKey("x")).toBe("") })
+})
+
+describe("wireScale (the connector grows with the reading line)", () => {
+    it("reaches at least the month's first card", () => expect(wireScale(0, 100, 400, 20)).toBeCloseTo(0.25))
+    it("follows the reading line through the month", () => expect(wireScale(0, 100, 400, 200)).toBeCloseTo(0.5))
+    it("stops at the last card", () => expect(wireScale(0, 100, 400, 900)).toBe(1))
+    it("a month with one card: full length", () => expect(wireScale(0, 100, 100, 50)).toBe(1))
+    it("no length at all: shown whole", () => expect(wireScale(10, 10, 10, 0)).toBe(1))
+})
+
+describe("frontFace (no jump between the stack card and the moving card)", () => {
+    it("k = 0 is the stack card", () => {
+        const f = frontFace(0)
+        expect(f.inset).toBe("5.000% 4.000%")
+        expect(f.marks).toBe("1.000")
+        expect(f.shadow.startsWith("0 28.0px 42.0px -18.0px")).toBe(true)
+    })
+    it("k = 1 is the front card", () => {
+        const f = frontFace(1)
+        expect(f.inset).toBe("0.000% 0.000%")
+        expect(f.marks).toBe("0.000")
+    })
+    it("out of range is clamped", () => expect(frontFace(2).inset).toBe(frontFace(1).inset))
 })
