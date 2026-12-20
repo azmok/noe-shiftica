@@ -55,6 +55,8 @@ const DUOS = { light: DUO_L, dark: DUO_D }
 // Pictures load near the reading line only: the fixed 3D view puts every card "on screen" for the
 // browser's own lazy loading, which then fetched 10–18 pictures (5–12 MB) on the first view.
 const EAGER = 3 // the first cards come with the page
+/** The card at the reading line turns to face the viewer in place, at this size (Azuma 2026-12-20). */
+const FOCUS_SCALE = 0.84, FOCUS_SCALE_NARROW = 0.9
 const AHEAD = 4, BEHIND = 2 // around the active card
 
 export function LayeredJournal({ section, switchTo, title, basePath, blogHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, fontClass, children }: LayeredJournalProps) {
@@ -100,6 +102,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         span: 6,
         mode: "browse" as Mode, t: 0, dir: 0,
         centers: [] as number[], active: 0,
+        /** The card facing the viewer (-1: none), and the stop a snap is gliding to (null: none). */
+        focus: -1, snapTo: null as number | null,
         savedScroll: 0, savedFocus: null as HTMLElement | null,
         card0: null as CardPose | null, card1: null as CardPose | null,
         capB0: null as CapPose | null, capB1: null as CapPose | null,
@@ -216,6 +220,50 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         col.querySelector(`[data-lj-slot="${first}"] .lj-month`)?.setAttribute("data-on", "1")
     }, [months])
 
+    /** The card at the reading line faces the viewer, its caption too (CSS: data-focus). */
+    const setFocus = useCallback((i: number) => {
+        const s = st.current
+        if (s.focus === i) return
+        const col = colRef.current
+        if (!col) return
+        col.querySelector("[data-lj-slot][data-focus]")?.removeAttribute("data-focus")
+        s.focus = i
+        if (i >= 0) col.querySelector(`[data-lj-slot="${i}"]`)?.setAttribute("data-focus", "")
+    }, [])
+
+    /**
+     * Where the page rests: the top (header), every card at the reading line, the bottom (footer).
+     * A wheel turn, a swipe or a key goes to the next one whatever its size, with the same eased
+     * delay as before (Azuma 2026-12-20: a small scroll only went half way).
+     */
+    const stops = useCallback(() => {
+        const s = st.current
+        const vh = window.innerHeight
+        const max = Math.max(0, document.documentElement.scrollHeight - vh)
+        const list: { y: number; card: number }[] = []
+        s.centers.forEach((c, i) => list.push({ y: Math.min(max, Math.max(0, c - vh * 0.42)), card: i }))
+        if (!list.length || list[0].y > 40) list.unshift({ y: 0, card: -1 })
+        if (list[list.length - 1].y < max - 40) list.push({ y: max, card: -1 })
+        return list
+    }, [])
+    const snapStep = useCallback((dir: number, toCard?: number) => {
+        const s = st.current
+        if (s.mode !== "browse") return
+        const list = stops()
+        const now = s.lenis ? s.lenis.targetScroll : window.scrollY
+        // The next stop that way from where the page is heading (a turn during a glide goes one further).
+        let k = toCard != null ? list.findIndex((p) => p.card === toCard)
+            : dir > 0 ? list.findIndex((p) => p.y > now + 8)
+            : list.map((p) => p.y < now - 8).lastIndexOf(true)
+        if (k < 0) k = toCard != null ? -1 : dir > 0 ? list.length - 1 : 0
+        if (k < 0) return
+        const to = list[k]
+        s.snapTo = to.card
+        if (to.card >= 0) setFocus(to.card)
+        if (s.lenis) s.lenis.scrollTo(to.y, { lerp: 0.068, force: true, onComplete: () => { s.snapTo = null } })
+        else { window.scrollTo(0, to.y); s.snapTo = null }
+    }, [stops, setFocus])
+
     /** Give the pictures around card i their source (the rest wait in data-lj-defer). */
     const reveal = useCallback((i: number) => {
         const col = colRef.current
@@ -324,6 +372,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             const a = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
             if (a !== s.active) { s.active = a; markMonth(a); reveal(a); drawConnector(a); cull(a) }
             else trackWire()
+            if (s.snapTo == null && a !== s.focus) setFocus(a)
         } else if (s.dir !== 0) {
             s.t = clamp01(s.t + (s.dir * dt * 1000) / DURATION)
             applySelection(s.t)
@@ -402,7 +451,10 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const sr = slot.getBoundingClientRect() // the slot itself is not transformed
         const W = card.offsetWidth, H = card.offsetHeight
         // Start = the card exactly as it sits in the stack.
-        s.card0 = { cx: sr.left + card.offsetLeft + W / 2, cy: sr.top + card.offsetTop + H / 2, w: W, h: H, z: 0, rx: PLANE.rx, rz: PLANE.rz, persp: PLANE.persp }
+        // (A card facing the viewer starts flat, at its focus size.)
+        const focused = slot.hasAttribute("data-focus")
+        const F = focused ? (narrow ? FOCUS_SCALE_NARROW : FOCUS_SCALE) : 1
+        s.card0 = { cx: sr.left + card.offsetLeft + W / 2, cy: sr.top + card.offsetTop + H / 2, w: W * F, h: H * F, z: 0, rx: focused ? 0 : PLANE.rx, rz: focused ? 0 : PLANE.rz, persp: PLANE.persp }
         // End = facing the viewer, 16:9, a little right of centre on wide screens (room for the type).
         const portrait = vh > vw * 1.15 // tablets held upright: use the width, not the height
         const wf = narrow ? vw * 0.92 : portrait ? Math.min(vw * 0.8, 900) : Math.min(vw * 0.62, 880, (vh * 0.62) / RATIO_FRONT)
@@ -411,9 +463,10 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const cy1 = narrow ? Math.max(hf / 2 + 72, vh * 0.3) : vh * 0.5
         s.card1 = { cx: cx1, cy: cy1, w: wf, h: hf, z: 0, rx: 0, rz: 0, persp: 1400 }
         // Captions. Start anchor = the stack caption's bottom-left (its skew keeps that point fixed).
-        const sk0 = narrow ? 0 : SKEW
-        const ax0 = sr.left + cap.offsetLeft
-        const ay0 = sr.top + cap.offsetTop + cap.offsetHeight
+        const sk0 = narrow || focused ? 0 : SKEW
+        const capR = cap.getBoundingClientRect() // a focused caption faces the viewer: its box is its pose
+        const ax0 = focused ? capR.left : sr.left + cap.offsetLeft
+        const ay0 = focused ? capR.bottom : sr.top + cap.offsetTop + cap.offsetHeight
         const left1 = cx1 - wf / 2
         const ax1 = narrow ? left1 + wf * 0.02 : left1 - wf * 0.08
         const groupW = narrow ? wf * 0.96 : Math.min(wf * 0.8, vw - ax1 - 24)
@@ -459,18 +512,37 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         // wheel or finger stops, the same on every device (Azuma 2026-12-20: "ディレイがかかって
         // イージングがかかる", 約1.5秒). Lenis eases per second (lerp × 60 /s), so it holds at 120 Hz too.
         const EASE = 0.068
-        const DRAG_LERP = EASE
+        const gesture = { lastWheel: 0, prevAbs: 0, lastStep: 0, acc: 0, stepped: false }
+        const onTouchStart = () => { gesture.acc = 0; gesture.stepped = false }
         let lenis: Lenis | null = null
         lenis = new Lenis({
             autoRaf: true, lerp: EASE, syncTouch: true, syncTouchLerp: EASE, touchInertiaExponent: 1.75, smoothKeyboard: true,
             respectReducedMotion: false,
             prevent: (node) => !!node.closest?.(PREVENT),
+            // One card per gesture (Azuma 2026-12-20): a wheel turn, a trackpad swipe (with its
+            // momentum) or a finger swipe moves to the next card whatever its size; the page then
+            // glides there with the same delay. Pinch zoom, sideways swipes and panels keep theirs.
             virtualScroll: ({ deltaX, deltaY, event }) => {
-                if (event.type !== "touchmove" || !lenis || lenis.isStopped) return true
-                if (Math.abs(deltaX) > Math.abs(deltaY)) return true
+                if (!lenis || lenis.isStopped) return true
                 if ((event.target as Element | null)?.closest?.(PREVENT)) return true
+                if (event.type === "wheel" && (event as WheelEvent).ctrlKey) return true
+                if (Math.abs(deltaX) > Math.abs(deltaY)) return true
+                if (event.type === "keydown") return false // keys step in onKey (which prevents only the keys it uses)
+                if (event.type === "touchend") return false // no fling on top: the step already happened
                 if (event.cancelable) event.preventDefault()
-                lenis.scrollTo(lenis.targetScroll + deltaY, { lerp: DRAG_LERP, programmatic: false })
+                const now = performance.now()
+                const a = Math.abs(deltaY)
+                if (event.type === "wheel") {
+                    // A new gesture: after a pause, or a sharp push while the last one's momentum fades.
+                    const quiet = now - gesture.lastWheel > 180
+                    const fresh = now - gesture.lastStep > 650 && a > gesture.prevAbs + 6
+                    gesture.lastWheel = now
+                    gesture.prevAbs = a
+                    if ((quiet || fresh) && a >= 1) { gesture.lastStep = now; snapStep(Math.sign(deltaY)) }
+                } else if (event.type === "touchmove") {
+                    gesture.acc += deltaY
+                    if (!gesture.stepped && Math.abs(gesture.acc) > 18) { gesture.stepped = true; snapStep(Math.sign(gesture.acc)) }
+                }
                 return false
             },
         })
@@ -490,7 +562,23 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const onWheel = (e: WheelEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onTouchMove = (e: TouchEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onKey = (e: KeyboardEvent) => {
-            if (s.mode === "browse") return
+            if (s.mode === "browse") {
+                // Keys move a card at a time too.
+                const el = e.target as HTMLElement | null
+                if (e.metaKey || e.ctrlKey || e.altKey || el?.closest?.(`input, textarea, select, [contenteditable], ${PREVENT}`)) return
+                const down = ["ArrowDown", "PageDown"].includes(e.key) || (e.key === " " && !e.shiftKey && !el?.closest?.("a,button"))
+                const up = ["ArrowUp", "PageUp"].includes(e.key) || (e.key === " " && e.shiftKey && !el?.closest?.("a,button"))
+                if (down || up) { e.preventDefault(); snapStep(down ? 1 : -1) }
+                else if (e.key === "Home" || e.key === "End") {
+                    e.preventDefault()
+                    const list = stops()
+                    const to = e.key === "Home" ? list[0] : list[list.length - 1]
+                    s.snapTo = null
+                    if (s.lenis) s.lenis.scrollTo(to.y, { lerp: EASE, force: true })
+                    else window.scrollTo(0, to.y)
+                }
+                return
+            }
             if (e.key === "Escape") { e.preventDefault(); close() }
             else if ([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !(e.target as HTMLElement)?.closest?.("a,button")) e.preventDefault()
         }
@@ -523,6 +611,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         window.addEventListener("pointerdown", onPointer, { passive: true, capture: true })
         window.addEventListener("keydown", onKeyInput, { capture: true })
         window.addEventListener("scroll", onScroll, { passive: true })
+        window.addEventListener("touchstart", onTouchStart, { passive: true })
         window.addEventListener("keydown", onKey)
         window.addEventListener("resize", onWinResize)
         const ro = new ResizeObserver(onResize)
@@ -532,6 +621,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             if (s.raf) cancelAnimationFrame(s.raf)
             s.raf = 0
             window.removeEventListener("scroll", onScroll)
+            window.removeEventListener("touchstart", onTouchStart)
             s.lock(false)
             s.lock = () => {}
             lenis.destroy()
@@ -542,17 +632,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             window.removeEventListener("resize", onWinResize)
             ro.disconnect()
         }
-    }, [measure, cull, drawConnector, markMonth, reveal, kick, close])
+    }, [measure, cull, drawConnector, markMonth, reveal, kick, close, snapStep, stops])
 
     // Keyboard: a focused card is brought to the reading line.
     const onFocusCard = (i: number) => {
         const s = st.current
-        if (s.mode !== "browse" || s.centers[i] == null) return
-        const y = s.centers[i] - window.innerHeight * 0.42
-        if (Math.abs(y - window.scrollY) > window.innerHeight * 0.25) {
-            if (s.lenis) s.lenis.scrollTo(Math.max(0, y))
-            else window.scrollTo(0, Math.max(0, y))
-        }
+        if (s.mode !== "browse" || s.centers[i] == null || s.focus === i) return
+        snapStep(0, i)
     }
     const onCardClick = (e: React.MouseEvent<HTMLAnchorElement>, i: number) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // new tab etc. keep the link
@@ -563,6 +649,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         // was added at hydration, before the bar's, so stopping the rest of `document`'s listeners works.
         e.stopPropagation()
         e.nativeEvent.stopImmediatePropagation()
+        // A card away from the reading line comes there and faces the viewer first; the card that
+        // already faces the viewer opens (Azuma 2026-12-20).
+        if (st.current.focus !== i) { snapStep(0, i); return }
         open(i, e.currentTarget)
     }
 
