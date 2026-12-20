@@ -13,7 +13,7 @@
 
 ```tsx
 import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList"
-<JournalList section="Blog" title="Journal" basePath="/blog" posts={docs.map(fromPayloadDoc)} tags={tagCountsOf(docs)}>
+<JournalList section="General" switchTo={{ label: "Developer", href: "/dev" }} title="Journal" basePath="/blog" posts={docs.map(fromPayloadDoc)} tags={tagCountsOf(docs)}>
   <Footer variant="blog" />
 </JournalList>
 ```

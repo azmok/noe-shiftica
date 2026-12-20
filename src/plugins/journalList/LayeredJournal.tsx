@@ -20,13 +20,15 @@ import {
  * Close (×, Escape, background): the same timeline plays backwards from wherever it is.
  */
 export interface LayeredJournalProps {
-    /** Breadcrumb section, e.g. "Blog" / "Dev". */
+    /** This list's name in the breadcrumb: "General" (/blog) or "Developer" (/dev). */
     section: string
+    /** The other list: the section label becomes a switch that goes there (General ⇄ Developer). */
+    switchTo?: { label: string; href: string }
     /** Word under the count, e.g. "Journal". */
     title: string
     basePath: string
-    /** "Archive" in the breadcrumb (default: /blog). */
-    archiveHref?: string
+    /** "Blog" at the start of the breadcrumb (default: /blog). */
+    blogHref?: string
     posts: JournalPost[]
     tags?: { name: string; count: number }[]
     activeTag?: string
@@ -43,7 +45,7 @@ const SKEW = edgeAngle() // the captions run along the card's lower-right edge (
 const DUO_L = duoTable("#37308E", "#FBFAFF", "#111111")
 const DUO_D = duoTable("#37308E", "#14132A", "#DCDBF0")
 
-export function LayeredJournal({ section, title, basePath, archiveHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, children }: LayeredJournalProps) {
+export function LayeredJournal({ section, switchTo, title, basePath, blogHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, children }: LayeredJournalProps) {
     const total = posts.length
     const months = useMemo(() => posts.map((p) => monthKey(p.publishedAt)), [posts])
 
@@ -341,7 +343,13 @@ export function LayeredJournal({ section, title, basePath, archiveHref = "/blog"
                                 <p className="lj-brand"><Link href="/">Noe Shiftica</Link></p>
                                 <nav className="lj-bar" aria-label="Breadcrumb">
                                     <span className="lj-crumb">
-                                        <a href={archiveHref}>Archive</a><span aria-hidden="true">/</span><a href={basePath}>{section}</a>
+                                        <a href={blogHref}>Blog</a><span aria-hidden="true">/</span>
+                                        {switchTo ? (
+                                            <a className="lj-switch" href={switchTo.href} title={`${switchTo.label} に切り替え`} aria-label={`${section}（${switchTo.label} に切り替え）`}>
+                                                <span>{section}</span>
+                                                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 5h10l-3-3M14 11H4l3 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" /></svg>
+                                            </a>
+                                        ) : <a href={basePath}>{section}</a>}
                                         {activeTag && (<><span aria-hidden="true">/</span><span>#{activeTag}</span></>)}
                                     </span>
                                     <span className="lj-bar-r">

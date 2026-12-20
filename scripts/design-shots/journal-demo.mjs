@@ -66,10 +66,7 @@ const css = [
   `@font-face{font-family:"JetBrains Mono";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 800;font-display:block}`,
   P("siteTheme/theme.css"), P("journalList/layered-journal.css"),
   `body{margin:0}.demo-foot{padding:48px 20px 120px;text-align:center;font:500 12px/1.6 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
-   .demo-switch{position:fixed;right:14px;bottom:14px;z-index:140;display:flex;border:1px solid currentColor;background:var(--paper,#fff);color:var(--ink,#111);font:600 12px/1 "JetBrains Mono",monospace}
-   html[data-theme=light] .demo-switch{background:#F4F3FB;color:#111}html:not([data-theme=light]) .demo-switch{background:#0B0A18;color:#E3E3E3}
-   .demo-switch button{appearance:none;border:0;background:none;color:inherit;font:inherit;letter-spacing:.08em;text-transform:uppercase;padding:10px 14px;cursor:pointer}
-   .demo-switch button[aria-pressed=true]{background:#F7D700;color:#111}`,
+   `,
 ].join("\n")
 const data = JSON.stringify({ posts, tech, art, site: SITE }).replace(/</g, "\\u003c")
 const stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Tokyo" }).slice(0, 16)
