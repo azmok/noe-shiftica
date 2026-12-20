@@ -230,8 +230,7 @@ html.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 /* The type is a link to the article too (READ ARTICLE was removed, Azuma 2026-12-20). */
-a.lj-fcap { color: inherit; text-decoration: none; cursor: pointer; pointer-events: none; }
-a.lj-fcap:hover .lj-f-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 6px; }
+a.lj-fcap { color: inherit; text-decoration: none; cursor: pointer; pointer-events: none; } /* no hover underline (Azuma 2026-12-20) */
 .lj:not([data-lj-input="pointer"]) :is(.lj-fcap, .lj-front-link, .lj-close):focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
 .lj[data-lj-input="pointer"] :is(.lj-hit, .lj-fcap, .lj-front-link, .lj-close, .lj-switch, .lj-index-btn):focus { outline: none; }
 .lj-close {
