@@ -1,0 +1,511 @@
+"use client"
+
+import Link from "next/link"
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { ThemeToggle } from "@/plugins/siteTheme"
+import { duoTable, tableValues, type Duo } from "@/plugins/chapterReader/duotone"
+import { formatDate, pickImage, type JournalPost } from "./format"
+import {
+    PLANE, RATIO_FRONT, cardBrowseCss, cardTransform, capTransform, clamp01, edgeAngle, layers,
+    activeIndex, mixCap, mixCard, monthKey, smoothStep, type CapPose, type CardPose,
+} from "./motion"
+
+/**
+ * Layered Journal (noe-shiftica #002, approved by Azuma 2026-12-20).
+ * Browse: the archive is one continuous vertical stack of axonometric cards, newest first. The page
+ * keeps its native scroll length; a fixed view follows the scroll position through one smoothed
+ * coordinate, so cards, captions, months, ruler, guides and the yellow connector move together.
+ * Select (click / tap / Enter): the archive recedes in Z behind a veil, the card turns to face the
+ * viewer and its upright caption becomes a front-facing type group over the card's lower-left edge.
+ * Close (×, Escape, background): the same timeline plays backwards from wherever it is.
+ */
+export interface LayeredJournalProps {
+    /** Breadcrumb section, e.g. "Blog" / "Dev". */
+    section: string
+    /** Word under the count, e.g. "Journal". */
+    title: string
+    basePath: string
+    /** "Archive" in the breadcrumb (default: /blog). */
+    archiveHref?: string
+    posts: JournalPost[]
+    tags?: { name: string; count: number }[]
+    activeTag?: string
+    /** Artwork for posts without a picture (e.g. Poster Kit SVG data URLs), by slug. */
+    fallbackArt?: Record<string, string>
+    children?: React.ReactNode
+}
+
+type Mode = "browse" | "opening" | "open" | "closing"
+const DURATION = 850 // ms for the whole opening (closing runs the same curve backwards)
+const NARROW = 700 // px: below this the caption sits under the card (CSS uses the same breakpoint)
+const SKEW = edgeAngle() // the captions run along the card's lower-right edge (≈ −35°)
+// Primary duotone of the art: deep indigo → indigo → paper (light) / soft white (dark; never inverted).
+const DUO_L = duoTable("#37308E", "#FBFAFF", "#111111")
+const DUO_D = duoTable("#37308E", "#14132A", "#DCDBF0")
+
+export function LayeredJournal({ section, title, basePath, archiveHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, children }: LayeredJournalProps) {
+    const total = posts.length
+    const months = useMemo(() => posts.map((p) => monthKey(p.publishedAt)), [posts])
+
+    const rootRef = useRef<HTMLDivElement>(null)
+    const worldRef = useRef<HTMLDivElement>(null)
+    const stackRef = useRef<HTMLDivElement>(null)
+    const colRef = useRef<HTMLDivElement>(null)
+    const veilRef = useRef<HTMLDivElement>(null)
+    const frontRef = useRef<HTMLDivElement>(null)
+    const spacerRef = useRef<HTMLDivElement>(null)
+    const linkRef = useRef<SVGPathElement>(null)
+
+    const [picked, setPicked] = useState<number | null>(null)
+    const [indexOpen, setIndexOpen] = useState(false)
+    const [active, setActive] = useState(0)
+
+    // Everything the frame loop needs lives here (no React state per frame).
+    const st = useRef({
+        target: 0, display: 0, last: 0, touch: false, raf: 0,
+        mode: "browse" as Mode, t: 0, dir: 0,
+        centers: [] as number[], active: 0,
+        savedScroll: 0, savedFocus: null as HTMLElement | null,
+        card0: null as CardPose | null, card1: null as CardPose | null,
+        capB0: null as CapPose | null, capB1: null as CapPose | null,
+        capF0: null as CapPose | null, capF1: null as CapPose | null,
+        hB: 0, hF: 0,
+    })
+
+    /* ---------- layout ---------- */
+    const measure = useCallback(() => {
+        const stack = stackRef.current
+        if (!stack) return
+        const s = st.current
+        const slots = Array.from(stack.querySelectorAll<HTMLElement>("[data-lj-slot]"))
+        const col = colRef.current
+        const base = col ? col.offsetTop + (col.querySelector<HTMLElement>(".lj-archive")?.offsetTop ?? 0) : 0
+        s.centers = slots.map((el) => {
+            const card = el.querySelector<HTMLElement>(".lj-card")
+            return base + el.offsetTop + (card ? card.offsetTop + card.offsetHeight / 2 : el.offsetHeight / 2)
+        })
+        if (spacerRef.current) spacerRef.current.style.height = `${stack.offsetHeight}px`
+        // A resize can leave the display past the new end of the page.
+        const max = Math.max(0, stack.offsetHeight - window.innerHeight)
+        if (s.display > max) s.display = s.target = Math.min(window.scrollY, max)
+    }, [])
+
+    /** The yellow connector: from the active month's marker to a point on the active card's plane. */
+    const drawConnector = useCallback((i: number) => {
+        const col = colRef.current
+        const path = linkRef.current
+        if (!col || !path) return
+        if (i < 0) { path.setAttribute("d", ""); return }
+        let first = i
+        while (first > 0 && months[first - 1] === months[i]) first--
+        const firstSlot = col.querySelector<HTMLElement>(`[data-lj-slot="${first}"]`)
+        const label = firstSlot?.querySelector<HTMLElement>(".lj-month")
+        const slot = col.querySelector<HTMLElement>(`[data-lj-slot="${i}"]`)
+        const card = slot?.querySelector<HTMLElement>(".lj-card")
+        if (!firstSlot || !label || !slot || !card) return
+        // Layout coordinates inside the archive box (the stack's own translation cancels out).
+        const x0 = firstSlot.offsetLeft + label.offsetLeft + label.offsetWidth + 10
+        const y0 = firstSlot.offsetTop + label.offsetTop + label.offsetHeight / 2
+        const W = card.offsetWidth
+        const cx = slot.offsetLeft + card.offsetLeft + W / 2
+        const cy = slot.offsetTop + card.offsetTop + card.offsetHeight / 2
+        const x1 = cx - W * 0.43
+        const y1 = cy - W * 0.05
+        path.setAttribute("d", `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}`)
+    }, [months])
+
+    /* ---------- selection pose at timeline t ---------- */
+    const applySelection = useCallback((t: number) => {
+        const s = st.current
+        const L = layers(t)
+        const world = worldRef.current
+        const veil = veilRef.current
+        const front = frontRef.current
+        if (world) world.style.transform = t > 0 ? `perspective(900px) translate3d(0, 0, ${(-460 * L.bg).toFixed(1)}px)` : ""
+        if (veil) veil.style.opacity = (L.bg * 0.62).toFixed(3)
+        if (!front || !s.card0 || !s.card1 || !s.capB0 || !s.capB1 || !s.capF0 || !s.capF1) return
+        const card = front.querySelector<HTMLElement>(".lj-card")
+        const capB = front.querySelector<HTMLElement>(".lj-cap")
+        const capF = front.querySelector<HTMLElement>(".lj-fcap")
+        if (card) {
+            const p = mixCard(s.card0, s.card1, L.card)
+            p.z += Math.sin(Math.PI * L.card) * 60 // lift out of the slot on the way
+            card.style.width = `${p.w.toFixed(2)}px`
+            card.style.height = `${p.h.toFixed(2)}px`
+            card.style.transform = cardTransform(p)
+        }
+        const swing = Math.sin(Math.PI * L.text) * -14 // the type plane turns through 3D, not a flat slide
+        if (capB) {
+            const c = mixCap(s.capB0, s.capB1, L.text)
+            c.ry += swing
+            capB.style.transform = capTransform(c, s.hB)
+            capB.style.opacity = (1 - L.swap).toFixed(3)
+        }
+        if (capF) {
+            const c = mixCap(s.capF0, s.capF1, L.text)
+            c.ry += swing
+            capF.style.transform = capTransform(c, s.hF)
+            capF.style.opacity = L.swap.toFixed(3)
+        }
+        front.querySelectorAll<HTMLElement>("[data-lj-ui]").forEach((el) => {
+            el.style.opacity = L.ui.toFixed(3)
+            el.style.pointerEvents = L.ui > 0.6 ? "auto" : "none"
+        })
+    }, [])
+
+    const finishClose = useCallback(() => {
+        const s = st.current
+        s.mode = "browse"; s.dir = 0; s.t = 0
+        applySelection(0)
+        if (worldRef.current) worldRef.current.inert = false
+        rootRef.current?.removeAttribute("data-lj-mode")
+        window.scrollTo(0, s.savedScroll)
+        s.target = s.display = s.savedScroll
+        setPicked(null)
+        const f = s.savedFocus
+        s.savedFocus = null
+        if (f) requestAnimationFrame(() => f.focus({ preventScroll: true }))
+    }, [applySelection])
+
+    /* ---------- the frame loop (runs only while something moves) ---------- */
+    const frameRef = useRef<(now: number) => void>(() => {})
+    const frame = (now: number) => {
+        const s = st.current
+        const dt = s.last ? Math.min(0.064, (now - s.last) / 1000) : 1 / 60
+        s.last = now
+        let again = false
+        if (s.mode === "browse") {
+            s.display = smoothStep(s.display, s.target, dt, s.touch ? 0.08 : 0.13)
+            again = s.display !== s.target
+            if (stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
+            const a = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
+            if (a !== s.active) { s.active = a; setActive(a); drawConnector(a) }
+        } else if (s.dir !== 0) {
+            s.t = clamp01(s.t + (s.dir * dt * 1000) / DURATION)
+            applySelection(s.t)
+            if (s.dir > 0 && s.t >= 1) { s.mode = "open"; s.dir = 0 }
+            else if (s.dir < 0 && s.t <= 0) finishClose()
+            else again = true
+        }
+        s.raf = again ? requestAnimationFrame((n) => frameRef.current(n)) : 0
+        if (!again) s.last = 0
+    }
+    // The loop always runs the latest closure (it reads only refs, but this keeps it honest).
+    useLayoutEffect(() => { frameRef.current = frame })
+    const kick = useCallback(() => {
+        const s = st.current
+        if (!s.raf) s.raf = requestAnimationFrame((n) => frameRef.current(n))
+    }, [])
+
+    /* ---------- open / close ---------- */
+    const open = useCallback((i: number, from: HTMLElement | null) => {
+        const s = st.current
+        if (s.mode !== "browse") return
+        s.savedScroll = window.scrollY
+        s.savedFocus = from
+        s.target = s.display // freeze the rendered pose, not the raw scroll input
+        if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; s.last = 0 }
+        setPicked(i)
+    }, [])
+
+    const close = useCallback(() => {
+        const s = st.current
+        if (s.mode === "opening" || s.mode === "open") { s.mode = "closing"; s.dir = -1; kick() }
+    }, [kick])
+
+    // Once the front copy exists: measure the start and end poses, then play.
+    useLayoutEffect(() => {
+        if (picked == null) return
+        const s = st.current
+        const col = colRef.current
+        const front = frontRef.current
+        const slot = col?.querySelector<HTMLElement>(`[data-lj-slot="${picked}"]`)
+        const card = slot?.querySelector<HTMLElement>(".lj-card")
+        const cap = slot?.querySelector<HTMLElement>(".lj-cap")
+        const fCap = front?.querySelector<HTMLElement>(".lj-fcap")
+        const bCap = front?.querySelector<HTMLElement>(".lj-cap")
+        const fTitle = fCap?.querySelector<HTMLElement>(".lj-f-title")
+        const bTitle = cap?.querySelector<HTMLElement>(".lj-cap-title")
+        if (!col || !front || !slot || !card || !cap || !fCap || !bCap) return
+        const vw = window.innerWidth, vh = window.innerHeight
+        const narrow = vw < NARROW
+        const sr = slot.getBoundingClientRect() // the slot itself is not transformed
+        const W = card.offsetWidth, H = card.offsetHeight
+        // Start = the card exactly as it sits in the stack.
+        s.card0 = { cx: sr.left + card.offsetLeft + W / 2, cy: sr.top + card.offsetTop + H / 2, w: W, h: H, z: 0, rx: PLANE.rx, rz: PLANE.rz, persp: PLANE.persp }
+        // End = facing the viewer, 16:9, a little right of centre on wide screens (room for the type).
+        const portrait = vh > vw * 1.15 // tablets held upright: use the width, not the height
+        const wf = narrow ? vw * 0.92 : portrait ? Math.min(vw * 0.8, 900) : Math.min(vw * 0.62, 880, (vh * 0.62) / RATIO_FRONT)
+        const hf = wf * RATIO_FRONT
+        const cx1 = narrow ? vw / 2 : vw * 0.55
+        const cy1 = narrow ? Math.max(hf / 2 + 72, vh * 0.3) : vh * 0.5
+        s.card1 = { cx: cx1, cy: cy1, w: wf, h: hf, z: 0, rx: 0, rz: 0, persp: 1400 }
+        // Captions. Start anchor = the stack caption's bottom-left (its skew keeps that point fixed).
+        const sk0 = narrow ? 0 : SKEW
+        const ax0 = sr.left + cap.offsetLeft
+        const ay0 = sr.top + cap.offsetTop + cap.offsetHeight
+        const left1 = cx1 - wf / 2
+        const ax1 = narrow ? left1 + wf * 0.02 : left1 - wf * 0.08
+        const groupW = narrow ? wf * 0.96 : Math.min(wf * 0.8, vw - ax1 - 24)
+        fCap.style.width = `${groupW.toFixed(1)}px`
+        bCap.style.width = `${cap.offsetWidth}px`
+        s.hB = bCap.offsetHeight
+        s.hF = fCap.offsetHeight
+        const ay1 = narrow ? cy1 + hf / 2 + 22 + s.hF : cy1 + hf / 2 - hf * 0.1
+        // Size ratio: the front title starts at the stack title's size.
+        const fs0 = bTitle ? parseFloat(getComputedStyle(bTitle).fontSize) : 14
+        const fs1 = fTitle ? parseFloat(getComputedStyle(fTitle).fontSize) : 40
+        const k = fs1 / fs0
+        s.capB0 = { x: ax0, y: ay0, z: 0, sk: sk0, ry: 0, s: 1 }
+        s.capB1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: k * 0.9 }
+        s.capF0 = { x: ax0, y: ay0, z: 0, sk: sk0, ry: 0, s: 1 / k }
+        s.capF1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: 1 }
+        s.mode = "opening"; s.dir = 1; s.t = 0; s.last = 0
+        rootRef.current?.setAttribute("data-lj-mode", "select")
+        if (worldRef.current) worldRef.current.inert = true
+        applySelection(0)
+        kick()
+        front.querySelector<HTMLElement>("[data-lj-close]")?.focus({ preventScroll: true })
+    }, [picked, applySelection, kick])
+
+    /* ---------- scroll input, resize, keys ---------- */
+    useEffect(() => {
+        const s = st.current
+        rootRef.current?.setAttribute("data-lj-ready", "")
+        s.target = s.display = window.scrollY
+        measure()
+        if (stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
+        s.active = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
+        setActive(s.active)
+        drawConnector(s.active)
+        const onScroll = () => {
+            if (s.mode !== "browse") { if (window.scrollY !== s.savedScroll) window.scrollTo(0, s.savedScroll); return }
+            s.target = window.scrollY
+            kick()
+        }
+        const onTouch = () => { s.touch = true }
+        const onWheel = (e: WheelEvent) => { s.touch = false; if (s.mode !== "browse") e.preventDefault() }
+        const onTouchMove = (e: TouchEvent) => { if (s.mode !== "browse") e.preventDefault() }
+        const onKey = (e: KeyboardEvent) => {
+            if (s.mode === "browse") return
+            if (e.key === "Escape") { e.preventDefault(); close() }
+            else if ([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !(e.target as HTMLElement)?.closest?.("a,button")) e.preventDefault()
+        }
+        const onResize = () => { measure(); drawConnector(s.active); kick() }
+        window.addEventListener("scroll", onScroll, { passive: true })
+        window.addEventListener("touchstart", onTouch, { passive: true })
+        window.addEventListener("wheel", onWheel, { passive: false })
+        window.addEventListener("touchmove", onTouchMove, { passive: false })
+        window.addEventListener("keydown", onKey)
+        window.addEventListener("resize", onResize)
+        const ro = new ResizeObserver(onResize)
+        if (stackRef.current) ro.observe(stackRef.current)
+        document.fonts?.ready.then(onResize).catch(() => {})
+        return () => {
+            if (s.raf) cancelAnimationFrame(s.raf)
+            s.raf = 0
+            window.removeEventListener("scroll", onScroll)
+            window.removeEventListener("touchstart", onTouch)
+            window.removeEventListener("wheel", onWheel)
+            window.removeEventListener("touchmove", onTouchMove)
+            window.removeEventListener("keydown", onKey)
+            window.removeEventListener("resize", onResize)
+            ro.disconnect()
+        }
+    }, [measure, drawConnector, kick, close])
+
+    // Keyboard: a focused card is brought into view (the fixed view does not scroll by itself).
+    const onFocusCard = (i: number) => {
+        const s = st.current
+        if (s.mode !== "browse" || s.centers[i] == null) return
+        const y = s.centers[i] - window.innerHeight * 0.42
+        if (Math.abs(y - window.scrollY) > window.innerHeight * 0.25) window.scrollTo(0, Math.max(0, y))
+    }
+    const onCardClick = (e: React.MouseEvent<HTMLAnchorElement>, i: number) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // new tab etc. keep the link
+        e.preventDefault()
+        open(i, e.currentTarget)
+    }
+
+    const pickedPost = picked != null ? posts[picked] : null
+
+    return (
+        <div ref={rootRef} className="lj" style={{ ["--lj-sk" as string]: `${SKEW.toFixed(2)}deg` }}>
+            <div className="lj-view">
+                <div ref={worldRef} className="lj-world">
+                    <div ref={stackRef} className="lj-stack">
+                        <div ref={colRef} className="lj-col">
+                            <header className="lj-head">
+                                <p className="lj-count" aria-label={`${total} articles`}>{String(total).padStart(3, "0")}</p>
+                                <h1 className="lj-title">{activeTag ? `#${activeTag}` : title}</h1>
+                                <p className="lj-brand"><Link href="/">Noe Shiftica</Link></p>
+                                <nav className="lj-bar" aria-label="Breadcrumb">
+                                    <span className="lj-crumb">
+                                        <a href={archiveHref}>Archive</a><span aria-hidden="true">/</span><a href={basePath}>{section}</a>
+                                        {activeTag && (<><span aria-hidden="true">/</span><span>#{activeTag}</span></>)}
+                                    </span>
+                                    <span className="lj-bar-r">
+                                        <button type="button" className="lj-index-btn" aria-expanded={indexOpen} aria-controls="lj-index" onClick={() => setIndexOpen((v) => !v)}>
+                                            Index <span aria-hidden="true">{indexOpen ? "−" : "+"}</span>
+                                        </button>
+                                        <ThemeToggle />
+                                    </span>
+                                </nav>
+                                <i className="lj-plus" aria-hidden="true" />
+                            </header>
+
+                            {total > 0 ? (
+                                <div className="lj-archive">
+                                    <div className="lj-rail" aria-hidden="true" />
+                                    <div className="lj-guides" aria-hidden="true"><i /><i /><i /></div>
+                                    <svg className="lj-link" aria-hidden="true"><path ref={linkRef} d="" /></svg>
+                                    <ol className="lj-list">
+                                        {posts.map((p, i) => {
+                                            const firstOfMonth = i === 0 || months[i - 1] !== months[i]
+                                            const on = active >= 0 && months[active] === months[i]
+                                            return (
+                                                <li key={p.id} className="lj-slot" data-lj-slot={i} data-picked={picked === i ? "1" : undefined}>
+                                                    {firstOfMonth && months[i] && (
+                                                        <p className="lj-month" data-on={on ? "1" : undefined}><span className="lj-mk" aria-hidden="true" />{months[i]}</p>
+                                                    )}
+                                                    <a className="lj-hit" href={`${basePath}/${p.slug}`} onClick={(e) => onCardClick(e, i)} onFocus={() => onFocusCard(i)}>
+                                                        <CardPlane post={p} fallback={fallbackArt[p.slug]} browse />
+                                                        <Caption post={p} n={total - i} />
+                                                    </a>
+                                                </li>
+                                            )
+                                        })}
+                                    </ol>
+                                </div>
+                            ) : (
+                                <p className="lj-empty">No articles yet. 記事が公開されると、ここに並びます。</p>
+                            )}
+                        </div>
+                        <div className="lj-foot">{children}</div>
+                    </div>
+                </div>
+                <div ref={veilRef} className="lj-veil" onClick={close} aria-hidden="true" />
+                <div ref={frontRef} className="lj-front" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
+                    {pickedPost && picked != null && (
+                        <div role="dialog" aria-modal="true" aria-labelledby="lj-f-title" className="lj-front-in" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
+                            <CardPlane post={pickedPost} fallback={fallbackArt[pickedPost.slug]}>
+                                <button type="button" className="lj-close" aria-label="Close" data-lj-ui data-lj-close onClick={close}>
+                                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
+                                </button>
+                            </CardPlane>
+                            <Caption post={pickedPost} n={total - picked} />
+                            <div className="lj-fcap">
+                                <p className="lj-f-meta"><span className="lj-sq" aria-hidden="true" />{String(total - picked).padStart(3, "0")} / {formatDate(pickedPost.publishedAt)}</p>
+                                <h2 className="lj-f-title" id="lj-f-title">{pickedPost.title}</h2>
+                                {pickedPost.description && <p className="lj-f-desc">{pickedPost.description}</p>}
+                                <a className="lj-read" href={`${basePath}/${pickedPost.slug}`} data-lj-ui>Read article <span aria-hidden="true">↗</span></a>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+            <div ref={spacerRef} className="lj-spacer" aria-hidden="true" />
+            <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
+                <DuoFilter id="lj-duo-l" duo={DUO_L} />
+                <DuoFilter id="lj-duo-d" duo={DUO_D} />
+            </svg>
+            {indexOpen && <IndexPanel posts={posts} basePath={basePath} tags={tags} activeTag={activeTag} onClose={() => setIndexOpen(false)} />}
+        </div>
+    )
+}
+
+function DuoFilter({ id, duo }: { id: string; duo: Duo }) {
+    return (
+        <filter id={id} colorInterpolationFilters="sRGB">
+            <feColorMatrix type="saturate" values="0" />
+            <feComponentTransfer>
+                <feFuncR type="table" tableValues={tableValues(duo, 0)} />
+                <feFuncG type="table" tableValues={tableValues(duo, 1)} />
+                <feFuncB type="table" tableValues={tableValues(duo, 2)} />
+            </feComponentTransfer>
+        </filter>
+    )
+}
+
+/* ---------- the picture plane (grid, crosses, duotone art) ---------- */
+function CardPlane({ post, fallback, browse, children }: { post: JournalPost; fallback?: string; browse?: boolean; children?: React.ReactNode }) {
+    const img = pickImage(post, !browse)
+    const src = img?.url ?? fallback
+    return (
+        <div className="lj-card" style={browse ? { transform: cardBrowseCss() } : undefined}>
+            <div className="lj-art">
+                {src ? <img src={src} alt="" loading={browse ? "lazy" : "eager"} decoding="async" className={img ? "lj-photo" : "lj-poster"} /> : null}
+            </div>
+            <i className="lj-x lj-x1" aria-hidden="true" /><i className="lj-x lj-x2" aria-hidden="true" /><i className="lj-x lj-x3" aria-hidden="true" />
+            {children}
+        </div>
+    )
+}
+
+/* ---------- the upright caption beside a stack card ---------- */
+function Caption({ post, n }: { post: JournalPost; n: number }) {
+    return (
+        <span className="lj-cap">
+            <span className="lj-cap-title"><b>{String(n).padStart(3, "0")}</b> {post.title}</span>
+            {post.description && <span className="lj-cap-desc">{post.description}</span>}
+        </span>
+    )
+}
+
+/* ---------- INDEX: flat navigation (searchable tags with counts, all posts) ---------- */
+function IndexPanel({ posts, basePath, tags, activeTag, onClose }: {
+    posts: JournalPost[]; basePath: string; tags: { name: string; count: number }[]; activeTag?: string; onClose: () => void
+}) {
+    const [q, setQ] = useState("")
+    const ref = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        const prev = document.activeElement as HTMLElement | null
+        ref.current?.querySelector<HTMLInputElement>("input")?.focus()
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+        window.addEventListener("keydown", onKey)
+        return () => { window.removeEventListener("keydown", onKey); prev?.focus({ preventScroll: true }) }
+    }, [onClose])
+    const needle = q.trim().toLowerCase()
+    const isDate = (t: string) => /^\d{4}年\d{1,2}月$/.test(t) || /^\d{4}[-/.]\d{1,2}$/.test(t)
+    const shown = tags.filter((t) => !needle || t.name.toLowerCase().includes(needle))
+    const topics = shown.filter((t) => !isDate(t.name))
+    const dates = shown.filter((t) => isDate(t.name))
+    const list = needle ? posts.filter((p) => p.title.toLowerCase().includes(needle)) : posts
+    const activeKey = activeTag?.toLowerCase()
+    return (
+        <div className="lj-index" id="lj-index" ref={ref} role="dialog" aria-modal="true" aria-label="Index" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+            <div className="lj-index-in">
+                <div className="lj-index-top">
+                    <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tags and titles" aria-label="Search tags and titles" />
+                    <button type="button" onClick={onClose} className="lj-index-x" aria-label="Close index">×</button>
+                </div>
+                <section>
+                    <h2>Tags <span>{String(tags.length).padStart(2, "0")}</span></h2>
+                    <p className="lj-chips">
+                        <a href={basePath} aria-current={activeKey ? undefined : "page"}>All</a>
+                        {topics.map((t) => (
+                            <a key={t.name} href={`${basePath}/tag/${encodeURIComponent(t.name)}`} aria-current={t.name.toLowerCase() === activeKey ? "page" : undefined}>
+                                {t.name}<small>{t.count}</small>
+                            </a>
+                        ))}
+                    </p>
+                    {dates.length > 0 && (
+                        <p className="lj-chips lj-chips-date">
+                            {dates.map((t) => (
+                                <a key={t.name} href={`${basePath}/tag/${encodeURIComponent(t.name)}`} aria-current={t.name.toLowerCase() === activeKey ? "page" : undefined}>{t.name}<small>{t.count}</small></a>
+                            ))}
+                        </p>
+                    )}
+                </section>
+                <section>
+                    <h2>Articles <span>{String(list.length).padStart(2, "0")}</span></h2>
+                    <ol className="lj-flat">
+                        {list.map((p) => (
+                            <li key={p.id}><a href={`${basePath}/${p.slug}`}><time>{formatDate(p.publishedAt)}</time>{p.title}</a></li>
+                        ))}
+                    </ol>
+                </section>
+            </div>
+        </div>
+    )
+}

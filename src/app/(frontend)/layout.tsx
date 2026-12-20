@@ -81,6 +81,7 @@ export const metadata = {
 import { JsonLd } from "./components/JsonLd";
 import { MobileMenuProvider } from "@/context/MobileMenuContext";
 import { SiteNav } from "@/plugins/siteNav";
+import { ThemeScript } from "@/plugins/siteTheme/ThemeScript";
 
 import GoogleAnalytics from "./components/GoogleAnalytics";
 import { HearingResumeWidget } from "@/components/HearingResumeWidget";
@@ -95,6 +96,8 @@ export default async function RootLayout(props: { children: React.ReactNode }) {
       suppressHydrationWarning
     >
       <head>
+        {/* Light / dark for the blog pages (siteTheme plugin): set before the first paint, no flash. */}
+        <ThemeScript />
         <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
         <link rel="preconnect" href="https://storage.googleapis.com" />
         <link rel="dns-prefetch" href="https://firebasestorage.googleapis.com" />

@@ -1,0 +1,240 @@
+/* journalList — Layered Journal (noe-shiftica #002, 2026-12-20).
+ * Approved references: ai-brains projects/noe-shiftica/handoff/reports/2026-12-20-gpt-layered-journal/
+ * gpt-journal-browse.jpg (browse) and gpt-journal-selected.jpg (selected).
+ * Palette: Color Studio preset "indigo-yellow-duo" (#37308E × #F7D700). Type: JetBrains Mono.
+ * Dark is the default (the site is dark); html[data-theme="light"] switches (siteTheme plugin).
+ * Geometry: card W = 47% of the column, pitch 0.56 W, caption anchored 0.585 W right / 0.205 W below
+ * the card centre, all fitted to the browse reference (see motion.ts for the plane pose). */
+
+/* ---------- palette ---------- */
+.lj {
+    --paper: #0B0A18; --plane: #14132A; --ink: #E3E3E3; --ink2: #B9B8D4; --accent: #A4ABFF;
+    --grid: rgb(164 171 255 / .14); --edge: rgb(164 171 255 / .34); --tick: rgb(227 227 227 / .45);
+    --yellow: #F7D700; --veil: #000; --shadow: rgb(0 0 0 / .55); --halo: rgb(11 10 24 / .85);
+    --duo: url(#lj-duo-d);
+    color-scheme: dark;
+}
+html[data-theme="light"] .lj {
+    --paper: #F4F3FB; --plane: #FBFAFF; --ink: #111111; --ink2: #4B4A66; --accent: #37308E;
+    --grid: rgb(55 48 142 / .13); --edge: rgb(55 48 142 / .38); --tick: rgb(17 17 17 / .4);
+    --yellow: #F7D700; --veil: #2E2C5C; --shadow: rgb(30 28 80 / .28); --halo: rgb(251 250 255 / .9);
+    --duo: url(#lj-duo-l);
+    color-scheme: light;
+}
+html:has(.lj), html:has(.lj) body { background: #0B0A18; }
+html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { background: #F4F3FB; }
+
+/* ---------- type + geometry ---------- */
+.lj {
+    --mono: var(--font-jb-mono, "JetBrains Mono"), ui-monospace, "SFMono-Regular", Menlo,
+        "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, monospace;
+    --gut: max(20px, 3vw);
+    --col: min(1180px, calc(100vw - 2 * var(--gut)));
+    --W: calc(var(--col) * .47);
+    --cx: calc(var(--col) * .455);
+    --cyS: calc(var(--W) * .25);
+    --pitch: calc(var(--W) * .56);
+    position: relative; background: var(--paper); color: var(--ink);
+    font-family: var(--mono); font-size: 14px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+@media (max-width: 699px) {
+    .lj {
+        --W: calc(var(--col) * .78);
+        --cx: calc(var(--col) * .5);
+        --cyS: calc(var(--W) * .26);
+        --pitch: calc(var(--W) * .5 + 150px);
+    }
+}
+.lj a { color: inherit; text-decoration: none; }
+
+/* Without JS the page is an ordinary long page. With JS (data-lj-ready) the view is fixed and
+ * follows the smoothed scroll position; the spacer keeps the native scroll length. */
+.lj-view { position: relative; }
+.lj[data-lj-ready] .lj-view { position: fixed; inset: 0; overflow: clip; z-index: 1; }
+.lj[data-lj-mode] .lj-view { z-index: 150; } /* above the site nav while a card is open */
+.lj-world { position: relative; transform-origin: 50% 50%; }
+.lj[data-lj-ready] .lj-world { position: absolute; inset: 0; }
+.lj-stack { position: relative; }
+.lj[data-lj-ready] .lj-stack { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.lj-col { position: relative; width: var(--col); margin: 0 auto; }
+.lj-spacer { pointer-events: none; }
+
+/* ---------- header: 027 / Journal / NOE SHIFTICA + ARCHIVE / BLOG … INDEX + ---------- */
+.lj-head { position: relative; padding: 52px 0 0; min-height: 300px; }
+.lj-count { margin: 0; font: 800 clamp(72px, 12.5vw, 152px) / .8 var(--mono); letter-spacing: -.045em; }
+.lj-title { margin: 14px 0 0; font: 700 clamp(26px, 3.3vw, 40px) / 1.05 var(--mono); letter-spacing: -.01em; }
+.lj-brand { margin: 10px 0 0; font: 500 12px / 1 var(--mono); letter-spacing: .28em; text-transform: uppercase; }
+.lj-brand a { display: inline-block; padding-bottom: 8px; background: linear-gradient(var(--ink), var(--ink)) 0 100% / 2.6em 3px no-repeat; }
+.lj-bar {
+    position: absolute; left: 28%; right: 0; top: 56px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 6px; border-bottom: 1.5px solid var(--ink2);
+    font: 600 13px / 1 var(--mono); letter-spacing: .07em; text-transform: uppercase;
+}
+.lj-crumb { display: inline-flex; gap: 22px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lj-crumb a:hover, .lj-index-btn:hover { color: var(--accent); }
+.lj-bar-r { display: inline-flex; align-items: center; gap: 12px; }
+.lj-bar-r .nt-toggle { width: 32px; height: 32px; }
+.lj-index-btn { appearance: none; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 6px 0; }
+.lj-index-btn span { margin-left: 14px; }
+.lj-plus { position: absolute; left: 51%; top: 132px; width: 22px; height: 22px; }
+.lj-plus::before, .lj-plus::after, .lj-x::before, .lj-x::after { content: ""; position: absolute; background: currentColor; }
+.lj-plus::before { left: 0; right: 0; top: 50%; height: 1.5px; }
+.lj-plus::after { top: 0; bottom: 0; left: 50%; width: 1.5px; }
+@media (max-width: 699px) {
+    .lj-head { padding-top: 76px; min-height: 230px; }
+    .lj-bar { left: 0; top: 20px; }
+    .lj-plus { display: none; }
+}
+
+/* ---------- archive: rail, guides, connector, slots ---------- */
+.lj-archive { position: relative; padding-bottom: 160px; }
+.lj-list { list-style: none; margin: 0; padding: 0; }
+.lj-rail { position: absolute; left: 14px; top: 8px; bottom: 160px; width: 30px; pointer-events: none;
+    border-left: 1.5px solid var(--ink); }
+.lj-rail::before, .lj-rail::after { content: ""; position: absolute; top: 24px; bottom: 0; left: 15px; }
+.lj-rail::before { width: 7px; background: repeating-linear-gradient(to bottom, var(--tick) 0 1px, transparent 1px 12px); }
+.lj-rail::after { width: 18px; background: repeating-linear-gradient(to bottom, var(--ink) 0 1.5px, transparent 1.5px 96px); background-position: 0 40px; }
+.lj-guides i { position: absolute; top: calc(var(--cyS)); bottom: 160px; width: 0; border-left: 1px dashed var(--edge); opacity: .7; }
+.lj-guides i:nth-child(1) { left: calc(var(--cx) - var(--W) * .47); }
+.lj-guides i:nth-child(2) { left: calc(var(--cx) + var(--W) * .22); }
+.lj-guides i:nth-child(3) { left: calc(var(--cx) + var(--W) * .585); }
+.lj-link { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.lj-link path { fill: none; stroke: var(--yellow); stroke-width: 2; }
+
+.lj-slot { position: relative; height: var(--pitch); }
+.lj-month {
+    position: absolute; left: 9px; top: 0; z-index: 2; margin: 0;
+    display: inline-flex; align-items: center; gap: 14px; padding-right: 6px;
+    font: 600 14px / 1 var(--mono); letter-spacing: .06em; background: var(--paper);
+}
+.lj-mk { width: 12px; height: 12px; background: var(--ink); }
+.lj-month[data-on] .lj-mk { background: var(--yellow); }
+
+/* the picture plane */
+.lj-hit { display: block; cursor: pointer; outline: none; }
+.lj-card {
+    position: absolute; left: calc(var(--cx) - var(--W) / 2); top: calc(var(--cyS) - var(--W) * .39);
+    width: var(--W); height: calc(var(--W) * .78); transform-origin: 50% 50%;
+    background-color: var(--plane);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 8.333% 10.6838%; background-position: -1px -1px;
+    border: 1px solid var(--edge);
+    box-shadow: 0 28px 42px -18px var(--shadow);
+    color: var(--ink);
+}
+.lj-art { position: absolute; inset: 5% 4%; overflow: hidden; }
+.lj-art img { display: block; width: 100%; height: 100%; object-fit: contain; filter: var(--duo); }
+.lj-art img.lj-poster { object-fit: cover; filter: none; }
+.lj-art::after { /* halftone screen over the art */
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .38;
+    background: radial-gradient(circle, transparent 0 .9px, var(--plane) 1.25px) 0 0 / 3px 3px;
+}
+.lj-x { position: absolute; width: 9px; height: 9px; }
+.lj-x::before { left: 0; right: 0; top: 4px; height: 1px; }
+.lj-x::after { top: 0; bottom: 0; left: 4px; width: 1px; }
+.lj-x1 { left: 5%; top: 5%; }
+.lj-x2 { right: 5%; top: 5%; }
+.lj-x3 { left: 5%; bottom: 5%; }
+.lj-hit:hover .lj-card { border-color: var(--accent); }
+.lj-hit:focus-visible .lj-card { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.lj-hit:focus-visible .lj-cap-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
+.lj-slot[data-picked] .lj-card, .lj-slot[data-picked] .lj-cap { visibility: hidden; }
+
+/* the upright caption along the card's lower-right edge */
+.lj-cap {
+    position: absolute; left: calc(var(--cx) + var(--W) * .585);
+    bottom: calc(var(--pitch) - var(--cyS) - var(--W) * .205);
+    width: calc(var(--W) * .5); display: flex; flex-direction: column; gap: calc(var(--W) * .012);
+    transform-origin: 0 100%; transform: skewY(var(--lj-sk, -35deg));
+    color: var(--accent);
+}
+.lj-cap-title {
+    font: 800 calc(var(--W) * .038) / 1.18 var(--mono); letter-spacing: .05em; text-transform: uppercase;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.lj-cap-title b { font-weight: 800; margin-right: .35em; }
+.lj-cap-desc {
+    font: 500 calc(var(--W) * .024) / 1.5 var(--mono); letter-spacing: .11em; text-transform: uppercase;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+@media (max-width: 699px) {
+    .lj-rail { width: 22px; left: 6px; }
+    .lj-rail::before, .lj-rail::after, .lj-guides { display: none; }
+    .lj-month { left: 1px; font-size: 12px; gap: 10px; }
+    .lj-mk { width: 10px; height: 10px; }
+    .lj-cap {
+        left: calc(var(--cx) - var(--W) * .5); bottom: auto; top: calc(var(--cyS) + var(--W) * .25);
+        width: calc(var(--W) * 1); transform: none; gap: 4px;
+    }
+    .lj-cap-title { font-size: 15px; }
+    .lj-cap-desc { font-size: 11px; letter-spacing: .06em; -webkit-line-clamp: 2; }
+}
+
+.lj-empty { padding: 40px 0 200px; color: var(--ink2); }
+.lj-foot { position: relative; }
+
+/* ---------- selection: veil + front layer ---------- */
+.lj-veil { position: absolute; inset: 0; background: var(--veil); opacity: 0; pointer-events: none; }
+.lj-front { position: absolute; inset: 0; pointer-events: none; }
+.lj-front-in { position: absolute; inset: 0; }
+.lj[data-lj-mode] .lj-veil, .lj[data-lj-mode] .lj-front { pointer-events: auto; }
+.lj-front .lj-card { left: 0; top: 0; box-shadow: 0 50px 90px -30px var(--shadow), 0 2px 6px rgb(0 0 0 / .12); will-change: transform; }
+.lj-front .lj-art { inset: 0; }
+.lj-front .lj-x { display: none; }
+.lj-front .lj-cap { left: 0; top: 0; bottom: auto; transform: none; will-change: transform, opacity; }
+.lj-fcap {
+    position: absolute; left: 0; top: 0; transform-origin: 0 100%; will-change: transform, opacity;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+    filter: drop-shadow(0 14px 22px var(--shadow));
+}
+.lj-f-meta { margin: 0; display: inline-flex; align-items: center; gap: 12px; font: 600 15px / 1 var(--mono); letter-spacing: .04em; color: var(--ink); text-shadow: 0 0 8px var(--halo); }
+.lj-sq { width: 16px; height: 16px; background: var(--yellow); }
+.lj-f-title {
+    margin: 0; font: 800 clamp(30px, 4.1vw, 58px) / 1.06 var(--mono); letter-spacing: -.01em; color: var(--ink);
+    text-shadow: 0 1px 0 var(--halo), 0 0 18px var(--halo);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.lj-f-desc {
+    margin: 0; max-width: 46em; font: 600 clamp(13px, 1.25vw, 17px) / 1.55 var(--mono); color: var(--accent);
+    text-shadow: 0 0 6px var(--halo), 0 0 2px var(--halo);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.lj-read {
+    margin-top: 6px; display: inline-flex; gap: 10px; padding-bottom: 6px;
+    font: 600 15px / 1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink);
+    border-bottom: 4px solid var(--yellow); text-shadow: 0 0 8px var(--halo);
+}
+.lj-read:hover { color: var(--accent); }
+.lj-read:focus-visible, .lj-close:focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.lj-close {
+    position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center;
+    appearance: none; border: 0; background: none; color: var(--ink); cursor: pointer;
+}
+@media (max-width: 699px) {
+    .lj-f-title { font-size: clamp(22px, 6.6vw, 30px); }
+    .lj-f-desc { font-size: 13px; }
+    .lj-fcap { gap: 10px; }
+}
+
+/* ---------- INDEX panel ---------- */
+.lj-index { position: fixed; inset: 0; z-index: 170; overflow: auto; background: color-mix(in srgb, var(--paper) 96%, transparent); }
+.lj-index-in { width: min(860px, calc(100vw - 2 * var(--gut))); margin: 0 auto; padding: 48px 0 120px; }
+.lj-index-top { display: flex; gap: 12px; align-items: center; border-bottom: 1.5px solid var(--ink); padding-bottom: 10px; }
+.lj-index-top input { flex: 1; min-width: 0; appearance: none; border: 0; background: none; color: var(--ink); font: 500 18px / 1.4 var(--mono); outline: none; }
+.lj-index-x { appearance: none; border: 0; background: none; color: var(--ink); font: 400 32px / 1 var(--mono); cursor: pointer; width: 44px; height: 44px; }
+.lj-index h2 { margin: 36px 0 14px; display: flex; justify-content: space-between; font: 700 13px / 1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.lj-index h2 span { color: var(--ink2); }
+.lj-chips { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lj-chips a { display: inline-flex; gap: 8px; align-items: baseline; padding: 7px 10px; border: 1px solid var(--edge); font: 500 13px / 1 var(--mono); }
+.lj-chips a small { color: var(--ink2); font-size: 11px; }
+.lj-chips a:hover { border-color: var(--accent); color: var(--accent); }
+.lj-chips a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.lj-chips a[aria-current] small { color: inherit; }
+.lj-chips-date { margin-top: 10px; }
+.lj-chips-date a { border-style: dashed; }
+.lj-flat { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--edge); }
+.lj-flat a { display: grid; grid-template-columns: 7.5em 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--edge); font: 500 14px / 1.5 var(--mono); }
+.lj-flat a:hover { color: var(--accent); }
+.lj-flat time { color: var(--ink2); }
