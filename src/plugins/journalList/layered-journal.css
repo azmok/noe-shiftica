@@ -155,8 +155,9 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
 .lj-x2 { right: 5%; top: 5%; }
 .lj-x3 { left: 5%; bottom: 5%; }
 .lj-hit:hover .lj-card { border-color: var(--accent); }
-.lj-hit:focus-visible .lj-card { outline: 3px solid var(--yellow); outline-offset: 4px; }
-.lj-hit:focus-visible .lj-cap-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
+/* Focus rings: keyboard only (data-lj-input="pointer" after a tap / click hides them). */
+.lj:not([data-lj-input="pointer"]) .lj-hit:focus-visible .lj-card { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.lj:not([data-lj-input="pointer"]) .lj-hit:focus-visible .lj-cap-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
 .lj-slot[data-picked] .lj-card, .lj-slot[data-picked] .lj-cap { visibility: hidden; }
 
 /* the upright caption along the card's lower-right edge */
@@ -224,7 +225,8 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
     border-bottom: 4px solid var(--yellow); text-shadow: 0 0 8px var(--halo);
 }
 .lj-read:hover { color: var(--accent); }
-.lj-read:focus-visible, .lj-close:focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.lj:not([data-lj-input="pointer"]) :is(.lj-read, .lj-close):focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.lj[data-lj-input="pointer"] :is(.lj-hit, .lj-read, .lj-close, .lj-switch, .lj-index-btn):focus { outline: none; }
 .lj-close {
     position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center;
     appearance: none; border: 0; background: none; color: var(--ink); cursor: pointer;

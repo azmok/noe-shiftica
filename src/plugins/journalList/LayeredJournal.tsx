@@ -365,6 +365,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                 window.removeEventListener("touchmove", onTouchMove)
             }
         }
+        // Focus rings only for keyboard users: a tap or click marks the input as "pointer"
+        // (the × got a yellow box and the card a yellow frame after a tap — Azuma 2026-12-20).
+        const root = rootRef.current
+        const onPointer = () => root?.setAttribute("data-lj-input", "pointer")
+        const onKeyInput = (e: KeyboardEvent) => { if (!e.metaKey && !e.ctrlKey && !e.altKey) root?.setAttribute("data-lj-input", "key") }
+        window.addEventListener("pointerdown", onPointer, { passive: true, capture: true })
+        window.addEventListener("keydown", onKeyInput, { capture: true })
         window.addEventListener("scroll", onScroll, { passive: true })
         window.addEventListener("touchstart", onTouch, { passive: true })
         window.addEventListener("wheel", onWheelPassive, { passive: true })
@@ -381,6 +388,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             s.lock(false)
             s.lock = () => {}
             window.removeEventListener("wheel", onWheelPassive)
+            window.removeEventListener("pointerdown", onPointer, { capture: true })
+            window.removeEventListener("keydown", onKeyInput, { capture: true })
             window.removeEventListener("keydown", onKey)
             window.removeEventListener("resize", onWinResize)
             ro.disconnect()
@@ -398,8 +407,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // new tab etc. keep the link
         e.preventDefault()
         // Keep the click from the site's page-load bar (nextjs-toploader starts on any link click,
-        // even a prevented one, and only stops on a navigation that never comes here).
+        // even a prevented one, and only stops on a navigation that never comes here). In the App
+        // Router React listens on `document` too, so stopPropagation is not enough: React's listener
+        // was added at hydration, before the bar's, so stopping the rest of `document`'s listeners works.
         e.stopPropagation()
+        e.nativeEvent.stopImmediatePropagation()
         open(i, e.currentTarget)
     }
 
