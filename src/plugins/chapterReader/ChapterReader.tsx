@@ -14,10 +14,13 @@ import {
 } from "./pages"
 import { ReaderCoach, detectDevice, type CoachDevice } from "./ReaderCoach"
 import { swissType, swissTypeVars } from "./swissType"
+import { attachEditorialLayout } from "./editorialLayout"
+import { loadJapaneseFont } from "./fonts.client"
 import { ThemeToggle } from "../siteTheme/ThemeToggle"
 import { gestureTakenBy } from "../shared/gestureOwner"
 import "./reader.css"
 import "./editorial.css"
+import "./prose.css"
 
 // Chapter reader: turns the article into pages (cover → intro → one page per h2) that
 // flip like an e-book, plus an "all" mode that shows everything. The body is server-rendered;
@@ -472,6 +475,30 @@ export function ChapterReader({ headings, hasIntro: hasIntroGuess }: { headings:
             window.removeEventListener("resize", onResize)
         }
     }, [])
+
+    // ---- Noto Sans JP after the first paint (fonts.client.ts), as in Editorial Studio ----
+    useEffect(() => {
+        const root = rootRef.current
+        if (!root) return
+        return loadJapaneseFont(root)
+    }, [])
+
+    // ---- Article Editor layout: wide boxes (tables, code, pictures) and headings on the line grid ----
+    const layoutRef = useRef<ReturnType<typeof attachEditorialLayout> | null>(null)
+    useEffect(() => {
+        const root = rootRef.current
+        if (!root) return
+        const l = attachEditorialLayout(root)
+        layoutRef.current = l
+        return () => {
+            l.dispose()
+            layoutRef.current = null
+        }
+    }, [])
+    // A page turn shows other chapters: measure them once they are on screen.
+    useEffect(() => {
+        layoutRef.current?.run()
+    }, [ready, mode, page, pages])
 
     // ---- Bar height → sticky offsets; progress line; stuck headings; spy in "all" mode ----
     useEffect(() => {

@@ -147,50 +147,16 @@ const customConverters: JSXConvertersFunction = ({ defaultConverters }) => ({
         const grammar = Prism.languages[language] || Prism.languages.plaintext;
         const highlightedHtml = Prism.highlight(codeText, grammar, language);
 
+        // The Article Editor's code block (見本帳「整形済み」, chapterReader/prose.css).
         return (
-            <div className="relative my-8 group">
-                <div className="overflow-hidden border border-white/[0.08] rounded-2xl bg-[#0d0f14] shadow-2xl transition-all duration-300 group-hover:border-white/[0.15] group-hover:shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
-                    {/* Titlebar mimicking a real IDE / editor window */}
-                    <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.05] bg-[#090b0e] select-none">
-                        {/* Mac window dots */}
-                        <div className="flex space-x-2">
-                            <div className="w-3.5 h-3.5 rounded-full bg-[#ff5f56]/80 transition-colors duration-200 hover:bg-[#ff5f56]" />
-                            <div className="w-3.5 h-3.5 rounded-full bg-[#ffbd2e]/80 transition-colors duration-200 hover:bg-[#ffbd2e]" />
-                            <div className="w-3.5 h-3.5 rounded-full bg-[#27c93f]/80 transition-colors duration-200 hover:bg-[#27c93f]" />
-                        </div>
-                        
-                        {/* Language Badge */}
-                        <div className="text-[10px] font-semibold text-[#E2FF3D] bg-[#E2FF3D]/10 border border-[#E2FF3D]/20 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                            Standard Code
-                        </div>
-                    </div>
-                    
-                    {/* Code container */}
-                    <pre tabIndex={0} className="p-6 overflow-x-auto text-[13px] leading-relaxed font-mono text-slate-100 bg-[#0d0f14] selection:bg-[#E2FF3D]/20 scrollbar-thin scrollbar-thumb-white/10">
-                        <code 
-                            className={`block whitespace-pre language-${language}`}
-                            dangerouslySetInnerHTML={{ __html: highlightedHtml }}
-                        />
-                    </pre>
-                </div>
-            </div>
+            <pre tabIndex={0} className="cr-code" data-lang={language}>
+                <code className={`language-${language}`} dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+            </pre>
         );
     },
     blocks: {
         'code-block': ({ node }: { node: any }) => {
             const fields = node.fields || {}
-            const langNames: Record<string, string> = {
-                javascript: 'JavaScript',
-                typescript: 'TypeScript',
-                html: 'HTML',
-                css: 'CSS',
-                python: 'Python',
-                bash: 'Bash',
-                json: 'JSON',
-                sql: 'SQL',
-                plaintext: 'Plain Text',
-            }
-
             const rawCode = fields.code || '';
             const rawLang = fields.language || 'javascript';
 
@@ -200,39 +166,18 @@ const customConverters: JSXConvertersFunction = ({ defaultConverters }) => ({
                 // desktop RichText trees, which would duplicate every
                 // symbol/gradient id.
                 if (isSvgDefsBlock(rawCode)) return null
-                return <div dangerouslySetInnerHTML={{ __html: rawCode }} />
+                // Raw HTML keeps its own look: prose.css leaves .cr-embed alone.
+                return <div className="cr-embed" dangerouslySetInnerHTML={{ __html: rawCode }} />
             }
 
             const grammar = Prism.languages[rawLang] || Prism.languages.plaintext;
             const highlightedHtml = Prism.highlight(rawCode, grammar, rawLang);
 
+            // The Article Editor's code block (見本帳「整形済み」, chapterReader/prose.css).
             return (
-                <div className="relative my-8 group">
-                    <div className="overflow-hidden border border-white/[0.08] rounded-2xl bg-[#0d0f14] shadow-2xl transition-all duration-300 group-hover:border-white/[0.15] group-hover:shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
-                        {/* Titlebar mimicking a real IDE / editor window */}
-                        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.05] bg-[#090b0e] select-none">
-                            {/* Mac window dots */}
-                            <div className="flex space-x-2">
-                                <div className="w-3 h-3 rounded-full bg-[#ff5f56]/80 transition-colors duration-200 hover:bg-[#ff5f56]" />
-                                <div className="w-3 h-3 rounded-full bg-[#ffbd2e]/80 transition-colors duration-200 hover:bg-[#ffbd2e]" />
-                                <div className="w-3 h-3 rounded-full bg-[#27c93f]/80 transition-colors duration-200 hover:bg-[#27c93f]" />
-                            </div>
-                            
-                            {/* Language Badge */}
-                            <div className="text-[10px] font-semibold text-[#E2FF3D] bg-[#E2FF3D]/10 border border-[#E2FF3D]/20 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                                {langNames[rawLang] || rawLang}
-                            </div>
-                        </div>
-                        
-                        {/* Code container */}
-                        <pre tabIndex={0} className="p-6 overflow-x-auto text-[13px] leading-relaxed font-mono text-slate-100 bg-[#0d0f14] selection:bg-[#E2FF3D]/20 scrollbar-thin scrollbar-thumb-white/10">
-                            <code 
-                                className={`block whitespace-pre language-${rawLang}`}
-                                dangerouslySetInnerHTML={{ __html: highlightedHtml }}
-                            />
-                        </pre>
-                    </div>
-                </div>
+                <pre tabIndex={0} className="cr-code" data-lang={rawLang}>
+                    <code className={`language-${rawLang}`} dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+                </pre>
             )
         },
     },
@@ -286,7 +231,7 @@ export const PostArticle: React.FC<{
     const waveOn = basePath === '/blog' && !isPreview
 
     return (
-        <main id="article-page" className="article-page grow w-full md:max-w-7xl mx-auto md:px-4 sm:px-6 lg:px-8 pt-0 md:pt-6 pb-20 md:pb-32 relative z-10">
+        <main id="article-page" className="article-page grow w-full pt-0 pb-20 md:pb-32 relative z-10">
             {/* Card ⇄ article morph from the Layered Journal (cardTransition plugin). First, so it runs before the hero paints. */}
             <ArticleTransition />
             {/* Article → next article through one line (journalWave plugin, General /blog only). */}
