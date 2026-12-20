@@ -9,6 +9,7 @@ import { duoTable, tableValues, type Duo } from "@/plugins/chapterReader/duotone
 import { formatDate, pickImage, type JournalPost } from "./format"
 import { canReadPixels } from "./duoBake"
 import { useBakedArt } from "./useBakedArt"
+import { noiseStrip, wobbleCss } from "./fx"
 import {
     PLANE, RATIO_FRONT, cardBrowseCss, cardTransform, capTransform, clamp01, edgeAngle, layers,
     activeIndex, frontFace, mixCap, mixCard, monthKey, wireScale, type CapPose, type CardPose,
@@ -58,6 +59,10 @@ const EAGER = 3 // the first cards come with the page
 /** The card at the reading line turns to face the viewer in place, at this size (Azuma 2026-12-20). */
 const FOCUS_SCALE = 0.84, FOCUS_SCALE_NARROW = 0.9
 const AHEAD = 4, BEHIND = 2 // around the active card
+// Experimental looks (fx.ts): the cards' wave keyframes and the ruler's two tick strips.
+const FX_CSS = wobbleCss()
+const NOISE_A = { "--m": noiseStrip(7, 173, 26, "#000"), "--mh": "173px" } as React.CSSProperties
+const NOISE_B = { "--m": noiseStrip(31, 89, 7, "#000"), "--mh": "89px" } as React.CSSProperties
 
 export function LayeredJournal({ section, switchTo, title, basePath, blogHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, fontClass, children }: LayeredJournalProps) {
     const total = posts.length
@@ -659,6 +664,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
 
     return (
         <div ref={rootRef} className="lj" style={{ ["--lj-sk" as string]: `${SKEW.toFixed(2)}deg` }}>
+            <style dangerouslySetInnerHTML={{ __html: FX_CSS }} />
             <div className="lj-view">
                 <div ref={worldRef} className="lj-world">
                     <div ref={stackRef} className="lj-stack">
@@ -690,7 +696,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
 
                             {total > 0 ? (
                                 <div className="lj-archive">
-                                    <div className="lj-rail" aria-hidden="true" />
+                                    <div className="lj-rail" aria-hidden="true">
+                                        <div className="lj-rail-fx"><i className="lj-noise lj-noise-a" style={NOISE_A} /><i className="lj-noise lj-noise-b" style={NOISE_B} /></div>
+                                    </div>
                                     <div className="lj-guides" aria-hidden="true"><i /><i /><i /></div>
                                     <div ref={wireHRef} className="lj-wire lj-wire-h" aria-hidden="true" />
                                     <div ref={wireVRef} className="lj-wire lj-wire-v" aria-hidden="true" />

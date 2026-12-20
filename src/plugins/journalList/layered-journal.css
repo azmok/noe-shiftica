@@ -341,3 +341,65 @@ html[data-theme="light"]:has(.lj) .sn-orb {
     background: radial-gradient(120% 120% at 32% 26%, rgb(255 255 255 / .9), rgb(255 255 255 / 0) 46%), #FBFAFF;
     border-color: #111111; box-shadow: 0 10px 30px rgb(17 17 17 / .16);
 }
+
+/* ---------- experimental looks (Azuma 2026-12-20 "試験的"; revert = this block + fx.ts) ---------- */
+
+/* The yellow connector carries a current: its colour runs along it, a bright spark travels down /
+ * across, and the glow flickers. Only transforms and opacity move (the GPU does it). */
+.lj-wire { overflow: hidden; box-shadow: 0 0 6px rgb(247 215 0 / .75), 0 0 18px rgb(247 215 0 / .35); }
+.lj-wire::before, .lj-wire::after { content: ""; position: absolute; pointer-events: none; }
+.lj-wire-v::before {
+    left: 0; right: 0; top: -100%; height: 200%;
+    background: repeating-linear-gradient(to bottom, #F7D700 0, #FFF4A3 7%, #FFB000 15%, #F7D700 22%, #FFFBE0 26%, #F7D700 33.333%);
+    animation: lj-flow-v 1.8s linear infinite;
+}
+.lj-wire-h::before {
+    top: 0; bottom: 0; left: -100%; width: 200%;
+    background: repeating-linear-gradient(to right, #F7D700 0, #FFF4A3 7%, #FFB000 15%, #F7D700 22%, #FFFBE0 26%, #F7D700 33.333%);
+    animation: lj-flow-h 1.4s linear infinite;
+}
+.lj-wire-v::after {
+    left: -1px; right: -1px; top: 0; height: 90px;
+    background: linear-gradient(to bottom, transparent, #fff 45%, #FFF7B8 55%, transparent);
+    animation: lj-spark-v 2.6s cubic-bezier(.55, 0, .35, 1) infinite, lj-flicker 1.3s steps(1) infinite;
+}
+.lj-wire-h::after {
+    top: -1px; bottom: -1px; left: 0; width: 60px;
+    background: linear-gradient(to right, transparent, #fff 45%, #FFF7B8 55%, transparent);
+    animation: lj-spark-h 2.1s cubic-bezier(.55, 0, .35, 1) infinite, lj-flicker 1.1s steps(1) infinite;
+}
+@keyframes lj-flow-v { to { transform: translateY(16.6667%); } }
+@keyframes lj-flow-h { to { transform: translateX(16.6667%); } }
+@keyframes lj-spark-v { 0% { top: -90px; } 70%, 100% { top: 100%; } }
+@keyframes lj-spark-h { 0% { left: -60px; } 60%, 100% { left: 100%; } }
+@keyframes lj-flicker { 0% { opacity: 1; } 12% { opacity: .35; } 18% { opacity: 1; } 47% { opacity: .7; } 52% { opacity: 1; } 81% { opacity: .2; } 85% { opacity: 1; } }
+.lj-month[data-on] .lj-mk { box-shadow: 0 0 8px rgb(247 215 0 / .8); animation: lj-mk-hum 2.2s ease-in-out infinite; }
+@keyframes lj-mk-hum { 50% { box-shadow: 0 0 14px rgb(247 215 0 / .95), 0 0 2px #fff; } }
+
+/* The ruler: two strips of uneven ticks drift past each other at different speeds and flicker,
+ * so it never looks printed. The ticks are masks over the tick colour (light / dark follow). */
+.lj-rail-fx { position: absolute; left: 0; top: 24px; bottom: 0; width: 24px; overflow: hidden; }
+.lj-noise {
+    position: absolute; left: 2px; top: 0; width: 22px; height: calc(100% + 400px);
+    background: var(--tick);
+    -webkit-mask: var(--m) repeat-y 0 0 / 22px var(--mh); mask: var(--m) repeat-y 0 0 / 22px var(--mh);
+    will-change: transform;
+}
+.lj-noise-a { animation: lj-drift-a 11s linear infinite, lj-jitter 1.7s steps(1) infinite; }
+.lj-noise-b { background: var(--accent); opacity: .55; animation: lj-drift-b 6.5s linear infinite reverse, lj-jitter 0.9s steps(1) infinite; }
+@keyframes lj-drift-a { to { transform: translateY(calc(-1 * var(--mh))); } }
+@keyframes lj-drift-b { to { transform: translateY(calc(-1 * var(--mh))); } }
+@keyframes lj-jitter { 0% { translate: 0 0; } 20% { translate: 1px 0; } 40% { translate: 0 -1px; } 60% { translate: -1px 0; } 80% { translate: 0 1px; } }
+@media (max-width: 699px) { .lj-rail-fx { width: 18px; } .lj-noise { left: 0; } }
+
+/* The cards: unsteady, gently waving sheets (clip-path keyframes from fx.ts, each card its own
+ * variant and phase); the card at the reading line settles into a clean card as it turns to face
+ * the viewer (its clip opens out past the box, so its shadow shows again). */
+.lj-slot .lj-card { animation: lj-wob-0 7.2s ease-in-out infinite; transition: transform .9s cubic-bezier(.45, .05, .2, 1), clip-path .9s cubic-bezier(.45, .05, .2, 1), border-color .3s; }
+.lj-slot:nth-child(3n+2) .lj-card { animation-name: lj-wob-1; animation-duration: 8.4s; }
+.lj-slot:nth-child(3n+3) .lj-card { animation-name: lj-wob-2; animation-duration: 6.6s; }
+.lj-slot:nth-child(4n+1) .lj-card { animation-delay: -1.3s; }
+.lj-slot:nth-child(4n+2) .lj-card { animation-delay: -3.9s; }
+.lj-slot:nth-child(4n+3) .lj-card { animation-delay: -5.2s; }
+.lj-slot[data-focus] .lj-card { animation: none; clip-path: var(--lj-rect); }
+.lj-front .lj-card { animation: none; clip-path: none; }
