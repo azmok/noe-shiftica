@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useListTransition } from "@/plugins/cardTransition/useListTransition"
 import Lenis from "lenis"
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ThemeToggle } from "@/plugins/siteTheme"
@@ -74,6 +75,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const [pickedUnder, setPickedUnder] = useState<Under | null>(null)
     /** Large pictures asked for ahead of a tap (kept so the cache holds them). */
     const prefetched = useRef(new Map<string, HTMLImageElement>())
+    // The card ⇄ article morph's handles (set below, once the hook exists).
+    const morph = useRef<{ opened: (slug: string, href: string) => void; closed: () => void } | null>(null)
     const [indexOpen, setIndexOpen] = useState(false)
 
     useBakedArt(colRef, DUOS)
@@ -295,6 +298,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         applySelection(0)
         if (worldRef.current) { worldRef.current.inert = false; worldRef.current.style.transformOrigin = "" }
         rootRef.current?.removeAttribute("data-lj-mode")
+        morph.current?.closed()
         s.lock(false)
         if (s.lenis) { s.lenis.scrollTo(s.savedScroll, { immediate: true, force: true }); s.lenis.start() }
         else window.scrollTo(0, s.savedScroll)
@@ -356,6 +360,29 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (s.mode === "opening" || s.mode === "open") { s.mode = "closing"; s.dir = -1; kick() }
     }, [kick])
 
+    // Card ⇄ article morph (cardTransition plugin, noe-shiftica #003): the open card's picture and
+    // title turn into the article's hero and title, and back.
+    const transition = useListTransition({
+        parts: () => {
+            const front = frontRef.current
+            return { pic: front?.querySelector<HTMLElement>(".lj-card .lj-art") ?? null, title: front?.querySelector<HTMLElement>(".lj-f-title") ?? null }
+        },
+        close,
+        reveal: (slug) => {
+            const i = posts.findIndex((p) => p.slug === slug)
+            const s = st.current
+            if (i < 0) return
+            requestAnimationFrame(() => {
+                if (s.centers[i] == null || s.mode !== "browse") return
+                const y = Math.max(0, s.centers[i] - window.innerHeight * 0.42)
+                if (Math.abs(y - window.scrollY) < window.innerHeight * 0.25) return
+                if (s.lenis) s.lenis.scrollTo(y, { immediate: true, force: true })
+                else window.scrollTo(0, y)
+            })
+        },
+    })
+    useEffect(() => { morph.current = transition })
+
     // Once the front copy exists: measure the start and end poses, then play.
     useLayoutEffect(() => {
         if (picked == null) return
@@ -413,7 +440,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         applySelection(0)
         kick()
         front.querySelector<HTMLElement>("[data-lj-close]")?.focus({ preventScroll: true })
-    }, [picked, applySelection, kick])
+        const href = front.querySelector<HTMLAnchorElement>("a.lj-front-link")?.href
+        if (href) morph.current?.opened(posts[picked].slug, href)
+    }, [picked, applySelection, kick, posts])
 
     /* ---------- scroll input, resize, keys ---------- */
     useEffect(() => {
@@ -606,13 +635,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                         <div role="dialog" aria-modal="true" aria-labelledby="lj-f-title" className="lj-front-in" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
                             <CardPlane post={pickedPost} fallback={fallbackArt[pickedPost.slug]} under={pickedUnder}>
                                 {/* The whole picture opens the article (Azuma 2026-12-20); the dark around it closes. */}
-                                <a className="lj-front-link" href={`${basePath}/${pickedPost.slug}`} data-lj-link aria-label={`${pickedPost.title} を読む`} />
+                                <a className="lj-front-link" href={`${basePath}/${pickedPost.slug}`} onClick={transition.leaving} data-lj-link aria-label={`${pickedPost.title} を読む`} />
                                 <button type="button" className="lj-close" aria-label="Close" data-lj-ui data-lj-close onClick={close}>
                                     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
                                 </button>
                             </CardPlane>
                             <Caption post={pickedPost} n={total - picked} />
-                            <a className="lj-fcap" href={`${basePath}/${pickedPost.slug}`}>
+                            <a className="lj-fcap" href={`${basePath}/${pickedPost.slug}`} onClick={transition.leaving}>
                                 <p className="lj-f-meta" data-lj-link><span className="lj-sq" aria-hidden="true" />{String(total - picked).padStart(3, "0")} / {formatDate(pickedPost.publishedAt)}</p>
                                 <h2 className="lj-f-title" id="lj-f-title" data-lj-link>{pickedPost.title}</h2>
                                 {pickedPost.description && <p className="lj-f-desc" data-lj-link>{pickedPost.description}</p>}
