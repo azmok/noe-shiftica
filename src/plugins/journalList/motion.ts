@@ -77,6 +77,18 @@ export function activeIndex(centers: number[], display: number, line: number) {
  * Screen-space corners of a W × H card box at the browse pose (orthographic approximation,
  * relative to the box centre), named by where they appear on screen.
  */
+/**
+ * How far a caption has turned to face the viewer (0 = along its card's edge, 1 = facing), from its
+ * card's distance to the reading line. It follows the scroll position, so a card that stops a little
+ * off the line leaves its caption part way round (Azuma 2026-12-21). `reach` is the distance at which
+ * it has turned back fully (one card's pitch); an S-curve in between.
+ */
+export function faceAmount(distance: number, reach: number) {
+    if (!(reach > 0)) return 0
+    const k = clamp01(1 - Math.abs(distance) / reach)
+    return k * k * (3 - 2 * k)
+}
+
 export function planeCorners(W: number, H: number, rx = PLANE.rx, rz = PLANE.rz) {
     const c = Math.cos((rz * Math.PI) / 180)
     const s = Math.sin((rz * Math.PI) / 180)
