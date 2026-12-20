@@ -151,6 +151,9 @@ html.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .lj-art img.lj-poster { object-fit: cover; filter: none; }
 /* The duotone baked into the pixels (useBakedArt): no CSS filter on a moving card. */
 .lj-art img[data-baked] { filter: none; }
+/* The opened card's sharp picture fades in over the stack card's own (FrontArt). */
+.lj-art img.lj-hi { position: absolute; inset: 0; opacity: 0; transition: opacity .5s cubic-bezier(.25,.1,.25,1); }
+.lj-art img.lj-hi[data-ready] { opacity: 1; }
 .lj-art img[data-lj-defer] { visibility: hidden; } /* waits until the card nears the reading line */
 .lj-art::after { /* halftone screen over the art */
     content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .38;
