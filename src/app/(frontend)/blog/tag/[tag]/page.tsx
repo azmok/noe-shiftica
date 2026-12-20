@@ -80,7 +80,8 @@ export default async function TagPage({
 
     return (
         <JournalList
-            section="Blog"
+            section="General"
+            switchTo={{ label: "Developer", href: "/dev" }}
             title="Journal"
             basePath="/blog"
             posts={posts.map(fromPayloadDoc)}

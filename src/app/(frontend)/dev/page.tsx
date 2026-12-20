@@ -56,7 +56,7 @@ export default async function DevBlogPage() {
   }
 
   return (
-    <JournalList section="Dev" title="Dev Journal" basePath="/dev" posts={posts.map(fromPayloadDoc)} tags={tagCountsOf(posts)}>
+    <JournalList section="Developer" switchTo={{ label: "General", href: "/blog" }} title="Dev Journal" basePath="/dev" posts={posts.map(fromPayloadDoc)} tags={tagCountsOf(posts)}>
       <Footer variant="blog" />
     </JournalList>
   );
