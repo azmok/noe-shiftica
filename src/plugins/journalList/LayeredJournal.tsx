@@ -61,6 +61,8 @@ const EAGER = 3 // the first cards come with the page
 const AHEAD = 4, BEHIND = 2 // around the active card
 /** The snap glide: the usual eased delay, and the quickest when scrolls come in quick succession. */
 const SNAP_EASE = 0.068, SNAP_FAST = 0.17
+/** The glide of a tapped card on its way to the reading line, before it opens. */
+const SNAP_TAP = 0.12
 // Experimental looks (fx.ts): the ruler's two tick strips (the cards' waves run in a frame loop).
 const NOISE_A = { "--m": noiseStrip(7, 173, 26, "#000"), "--mh": "173px" } as React.CSSProperties
 const NOISE_B = { "--m": noiseStrip(31, 89, 7, "#000"), "--mh": "89px" } as React.CSSProperties
@@ -112,6 +114,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         focus: -1, snapTo: null as number | null,
         /** When the last snap started (the pace of the reader's scrolling sets the glide's speed). */
         lastSnap: 0,
+        /** Counts snaps: what a tap does after its glide (open the card) only if no newer one came. */
+        snapToken: 0,
         /** Where the snap glide is heading (null: no glide). Lenis's targetScroll follows the glide
          *  itself, so a scroll during a glide must count on from here, not from where the page is. */
         snapDest: null as number | null,
@@ -289,9 +293,10 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (list[list.length - 1].y < max - 40) list.push({ y: max, card: -1 })
         return list
     }, [])
-    const snapStep = useCallback((dir: number, toCard?: number) => {
+    const snapStep = useCallback((dir: number, toCard?: number, then?: () => void) => {
         const s = st.current
         if (s.mode !== "browse") return
+        const token = ++s.snapToken // a newer scroll or tap drops what this one would do after its glide
         const list = stops()
         const gliding = s.snapDest != null && !!s.lenis?.isScrolling
         const now = gliding ? s.snapDest! : s.lenis ? s.lenis.animatedScroll : window.scrollY
@@ -310,9 +315,30 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const t = performance.now()
         const gap = t - s.lastSnap
         s.lastSnap = t
-        const lerp = toCard != null ? SNAP_EASE : SNAP_EASE + (SNAP_FAST - SNAP_EASE) * Math.min(1, Math.max(0, (900 - gap) / 650))
-        if (s.lenis) s.lenis.scrollTo(to.y, { lerp, force: true, onComplete: () => { s.snapTo = null; s.snapDest = null } })
+        // A tap that also opens the card glides quicker (the card then comes forward).
+        const lerp = then ? SNAP_TAP : toCard != null ? SNAP_EASE : SNAP_EASE + (SNAP_FAST - SNAP_EASE) * Math.min(1, Math.max(0, (900 - gap) / 650))
+        const after = () => { if (then && token === s.snapToken && s.mode === "browse") then() }
+        if (s.lenis) s.lenis.scrollTo(to.y, { lerp, force: true, onComplete: () => { s.snapTo = null; s.snapDest = null; after() } })
         else { window.scrollTo({ top: to.y, behavior: "smooth" }); s.snapTo = null; s.snapDest = null }
+        if (!then) return
+        // Open as soon as the card has arrived (not after the glide's long soft tail); not at all
+        // if the reader scrolled somewhere else meanwhile.
+        const t0 = performance.now()
+        let last = window.scrollY, still = 0
+        const look = () => {
+            if (token !== s.snapToken || s.mode !== "browse") return
+            const y = s.lenis ? s.lenis.animatedScroll : window.scrollY
+            still = Math.abs(y - last) < 0.5 ? still + 1 : 0
+            last = y
+            const off = Math.abs(y - to.y)
+            if (off < 2) {
+                if (s.lenis) s.lenis.scrollTo(to.y, { immediate: true, force: true })
+                s.snapTo = null; s.snapDest = null
+                after()
+            } else if ((still >= 6 || performance.now() - t0 > 2000) && off < 40) after()
+            else if (still < 6 && performance.now() - t0 <= 2000) requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
     }, [stops, setFocus])
 
     /** Give the pictures around card i their source (the rest wait in data-lj-defer). */
@@ -755,10 +781,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         // was added at hydration, before the bar's, so stopping the rest of `document`'s listeners works.
         e.stopPropagation()
         e.nativeEvent.stopImmediatePropagation()
-        // A card away from the reading line comes there and faces the viewer first; the card that
-        // already faces the viewer opens (Azuma 2026-12-20).
-        if (st.current.focus !== i) { snapStep(0, i); return }
-        open(i, e.currentTarget)
+        // A card away from the reading line comes there and then opens, in one tap (Azuma 2026-12-21);
+        // the card at the line opens at once.
+        const from = e.currentTarget
+        if (st.current.focus !== i) { snapStep(0, i, () => open(i, from)); return }
+        open(i, from)
     }
 
     const pickedPost = picked != null ? posts[picked] : null
