@@ -211,7 +211,7 @@ export default async function DevPostPage({
                         const forceImages = () => {
                             document.querySelectorAll('img').forEach(img => {
                             try {
-                                if (img.closest('.hidden')) return;
+                                if (img.closest('.hidden') || img.closest('[data-lj-hero]')) return; // the hero fades in by itself (cardTransition)
                                 const inlineStyle = img.style.opacity;
                                 const computedStyle = window.getComputedStyle(img);
                                 if (inlineStyle === '0' || computedStyle.opacity === '0') {
