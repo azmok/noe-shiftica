@@ -1,4 +1,4 @@
-import { BACK_TTL, KEY, OPEN_TTL } from "./shared"
+import { BACK_TTL, KEY, OPEN_TTL, PIC_KEY } from "./shared"
 
 /**
  * Runs in the article page before its first frame (inline, so it is there when `pagereveal` fires,
@@ -6,24 +6,40 @@ import { BACK_TTL, KEY, OPEN_TTL } from "./shared"
  *
  * - pagereveal: arriving from the list's open card → the hero and title take the shared names
  *   (html[data-lj-vt] in transition.css), so the browser morphs the card into them. Anything else:
- *   no transition (plain navigation).
+ *   no transition (plain navigation). The card's picture (a small copy, PIC_KEY) sits under the hero
+ *   until the hero's own picture has loaded, which then fades in over it (no blank box).
  * - pageswap: going back to that list → the same names, so the article shrinks into the card;
  *   the list then lays the card back into the stack. Any other way out: no transition.
  */
 export const ARTICLE_SCRIPT = `(function(){
-var K=${JSON.stringify(KEY)},OPEN=${OPEN_TTL},BACK=${BACK_TTL},H=document.documentElement,link=false;
+var K=${JSON.stringify(KEY)},PK=${JSON.stringify(PIC_KEY)},OPEN=${OPEN_TTL},BACK=${BACK_TTL},H=document.documentElement,link=false;
 function p(u){try{return new URL(u,location.href).pathname.replace(/\\/+$/,"")||"/"}catch(e){return null}}
 function rd(){try{return JSON.parse(sessionStorage.getItem(K)||"null")}catch(e){return null}}
 function wr(h){try{sessionStorage.setItem(K,JSON.stringify(h))}catch(e){}}
 function mine(h){return h&&typeof h.at==="number"&&Date.now()-h.at<OPEN&&p(h.to)===p(location.href)}
 function seen(el){if(!el)return false;var r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.width>0}
 function clear(){H.removeAttribute("data-lj-vt")}
+function under(h){
+  var c=null;try{c=JSON.parse(sessionStorage.getItem(PK)||"null")}catch(e){}
+  if(!c||c.slug!==h.slug||typeof c.src!=="string"||/["\\\\\\n]/.test(c.src))return;
+  var st=document.createElement("style");st.id="lj-under";
+  st.textContent='#article-page [data-lj-hero]::before{content:"";position:absolute;inset:0;background:url("'+c.src+'") center/contain no-repeat'+(c.baked?'':';filter:var(--cr-duo)')+'}'
+    +'#article-page [data-lj-hero] img{transition:opacity .6s cubic-bezier(.25,.1,.25,1)}html[data-lj-wait] #article-page [data-lj-hero] img{opacity:0}';
+  document.head.appendChild(st);H.setAttribute("data-lj-wait","");
+  var t0=Date.now(),end=function(){H.removeAttribute("data-lj-wait");setTimeout(function(){st.remove()},800)};
+  (function look(){
+    var im=document.querySelector("#article-page [data-lj-hero] img");
+    if(!im){if(document.readyState==="loading"&&Date.now()-t0<8000)return setTimeout(look,50);return end()}
+    var ok=function(){(im.decode?im.decode():Promise.resolve()).catch(function(){}).then(function(){requestAnimationFrame(end)})};
+    if(im.complete&&im.naturalWidth>0)ok();else{im.addEventListener("load",ok,{once:true});im.addEventListener("error",end,{once:true});setTimeout(end,8000)}
+  })();
+}
 addEventListener("pagereveal",function(e){
   var vt=e.viewTransition;clear();link=false;if(!vt)return;
   var h=rd(),a=window.navigation&&navigation.activation,from=a&&a.from?a.from.url:(document.referrer||null);
   var t=a&&a.navigationType;
   if(mine(h)&&(t?t==="push"||t==="replace":true)&&(!from||p(from)===p(h.list))){
-    H.setAttribute("data-lj-vt","pic title");vt.finished.finally(clear);
+    H.setAttribute("data-lj-vt","pic title");vt.finished.finally(clear);under(h);
   }else vt.skipTransition();
 });
 document.addEventListener("click",function(e){var t=e.target;if(t&&t.closest&&t.closest("a[href],area[href]"))link=true},true);

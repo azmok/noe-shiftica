@@ -42,3 +42,22 @@ describe("cardTransition hand-over", () => {
         expect(ARTICLE_SCRIPT).toContain('"lj-vt-v1"')
     })
 })
+
+describe("the picture hand-over", () => {
+    it("reads only a usable copy", async () => {
+        const { parsePic } = await import("../shared")
+        expect(parsePic(JSON.stringify({ slug: "a", src: "data:image/jpeg;base64,AAA", baked: true }))).toEqual({ slug: "a", src: "data:image/jpeg;base64,AAA", baked: true })
+        expect(parsePic(JSON.stringify({ slug: "a", src: "" }))).toBeNull()
+        expect(parsePic("nope")).toBeNull()
+    })
+
+    it("refuses a picture URL that would break out of the CSS string", () => {
+        const m = ARTICLE_SCRIPT.match(/\/\["[^\]]*\]\//)
+        expect(m).not.toBeNull()
+        const re = new Function(`return ${m![0]}`)() as RegExp
+        expect(re.test('x")}body{display:none')).toBe(true)
+        expect(re.test("a\\b")).toBe(true)
+        expect(re.test("a\nb")).toBe(true)
+        expect(re.test("data:image/jpeg;base64,/9j/4AAQ+=")).toBe(false)
+    })
+})
