@@ -30,6 +30,7 @@ import "prismjs/components/prism-json"
 import "prismjs/components/prism-sql"
 import "prismjs/components/prism-python"
 import { ArticleTransition } from "@/plugins/cardTransition"
+import { JournalWave } from "@/plugins/journalWave"
 
 // Hero renders up to the 7xl container (~1216px; 2x on Retina), so it must not use the
 // 800px `medium` variant. Must be listed in next.config.ts `images.qualities`.
@@ -281,11 +282,21 @@ export const PostArticle: React.FC<{
     const firstH2 = readerHeadings.find((h) => h.level === 2)
     const startHref = hasIntroGuess || !firstH2 ? '#intro' : `#${firstH2.id}`
     const sectionLabel = basePath === '/dev' ? 'Dev' : 'Journal'
+    // Journal wave (#005): the General reader only, never the live preview.
+    const waveOn = basePath === '/blog' && !isPreview
 
     return (
         <main id="article-page" className="article-page grow w-full md:max-w-7xl mx-auto md:px-4 sm:px-6 lg:px-8 pt-0 md:pt-6 pb-20 md:pb-32 relative z-10">
             {/* Card ⇄ article morph from the Layered Journal (cardTransition plugin). First, so it runs before the hero paints. */}
             <ArticleTransition />
+            {/* Article → next article through one line (journalWave plugin, General /blog only). */}
+            {waveOn && (
+                <JournalWave
+                    slug={post.slug ?? ''}
+                    basePath={basePath}
+                    next={nextPost?.slug ? { href: `${basePath}/${nextPost.slug}`, title: nextPost.title ?? '' } : null}
+                />
+            )}
             {svgDefs.map((html, i) => (
                 <div key={i} dangerouslySetInnerHTML={{ __html: html }} />
             ))}
@@ -429,7 +440,7 @@ export const PostArticle: React.FC<{
                                     </Link>
                                 )}
                                 {nextPost ? (
-                                    <Link href={`${basePath}/${nextPost.slug}`} className="cr-more-next">
+                                    <Link href={`${basePath}/${nextPost.slug}`} className="cr-more-next" data-jw-next={waveOn ? "" : undefined}>
                                         <small>次の記事 →</small>
                                         <span>{nextPost.title}</span>
                                     </Link>

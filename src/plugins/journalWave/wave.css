@@ -1,0 +1,77 @@
+/*
+ * Journal wave (noe-shiftica #005). The overlay lives on <body> (outside the route) and takes its
+ * colours from the site theme (html[data-theme]) on every frame through CSS variables, so a theme
+ * change during the journey updates it in place. Dark: soft off-white strands, half the halo.
+ */
+.jw-overlay {
+    --jw-paper: #000000;
+    --jw-ink: #E3E3E3;
+    --jw-hair: rgb(227 227 227 / 0.3);
+    --jw-y: #F7D700;
+    --jw-halo: 0.5;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    pointer-events: none;
+    contain: strict;
+}
+html[data-theme="light"] .jw-overlay {
+    --jw-paper: #FFFFFF;
+    --jw-ink: #000000;
+    --jw-hair: rgb(0 0 0 / 0.42);
+    --jw-halo: 1;
+}
+.jw-overlay.jw-lock { pointer-events: auto; touch-action: none; overscroll-behavior: contain; }
+.jw-paper { position: absolute; inset: 0; background: var(--jw-paper); opacity: 0; }
+.jw-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jw-svg path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.jw-rule, .jw-bow-main { stroke: var(--jw-ink); stroke-width: 2; }
+.jw-bow-faint { stroke: var(--jw-hair); stroke-width: 0.9; }
+.jw-strand { stroke: var(--jw-hair); stroke-width: 0.75; }
+.jw-sweep, .jw-lead { stroke: var(--jw-y); stroke-width: 2; }
+.jw-dot, .jw-square { fill: var(--jw-y); }
+.jw-halo { fill: url(#jw-halo-g); mix-blend-mode: normal; }
+.jw-overlay .jw-halo { fill-opacity: var(--jw-halo); }
+.jw-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: min(70vw, 520px);
+    display: grid;
+    gap: 4px;
+    text-align: right;
+    color: var(--jw-ink);
+    font: 700 11px/1.4 var(--font-inter-tight, ui-sans-serif, system-ui, sans-serif);
+    letter-spacing: 0.18em;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.jw-label span { display: none; font-size: 14px; letter-spacing: 0; font-weight: 600; }
+.jw-label.jw-hold span { display: block; }
+
+/* The Next column's own top border hands over to the overlay's path while pulling. */
+#article-page .cr-more a[data-jw-pull],
+#article-page .cr-more a[data-jw-pull]:hover { box-shadow: none; }
+
+/* Focus lands on the new headline without a scroll or a ring (it is a reading position, not a control). */
+#article-page .cr-title[data-jw-focus]:focus { outline: none; }
+
+/* ---------- destination: the headline rises in behind a shallow mask, then deck/meta, then hero ---------- */
+#article-page .cr[data-jw-enter] :is(.cr-kicker, .cr-title, .cr-lead, .cr-meta, .cr-hero, .cr-start) { opacity: 0; }
+#article-page .cr[data-jw-enter="go"] :is(.cr-kicker, .cr-title) {
+    animation: jw-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+#article-page .cr[data-jw-enter="go"] :is(.cr-lead, .cr-meta, .cr-start) {
+    animation: jw-rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both;
+}
+#article-page .cr[data-jw-enter="go"] .cr-hero {
+    animation: jw-fade 360ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+}
+@keyframes jw-rise {
+    from { opacity: 1; transform: translateY(12px); clip-path: inset(0 0 100% 0); }
+    to { opacity: 1; transform: none; clip-path: inset(-0.3em -0.3em -0.3em -0.3em); }
+}
+@keyframes jw-fade {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
