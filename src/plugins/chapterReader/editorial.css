@@ -48,15 +48,6 @@ html[data-theme="light"] #article-page .cr {
     --cr-duo: url(#noe-duo-light);
 }
 #article-page .cr { background: transparent; color: var(--ans-fg); }
-/* Editorial Studio's page grain ("film", 8%): a small static tile, no blending or fixed layers */
-/* (grain moved to the page frame below) */
-.nt-scope:has(#article-page .cr) {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.10'/%3E%3C/svg%3E");
-    background-size: 160px 160px;
-}
-html[data-theme="dark"] .nt-scope:has(#article-page .cr) {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.09'/%3E%3C/svg%3E");
-}
 @media (max-width: 700px) { #article-page .cr { --cr-G: 16px; } }
 
 /* ---------- grid ---------- */
@@ -65,8 +56,8 @@ html[data-theme="dark"] .nt-scope:has(#article-page .cr) {
 @media (max-width: 700px) { #article-page .cr-g12 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- cover (Article Editor .hero, Azuma's Editorial Studio 2026-12-20) ----------
-   Site mark, title (1-9), lead, meta row (公開・著者・読了・分類), then the hero picture across the whole
-   frame at its own aspect ratio, never cropped. Measured from Editorial Studio: title 40 → 84px on a 14px
+   Site mark, title (1-9), lead, meta row (公開・著者・読了・分類), then (after a wide gap) the hero picture across the whole
+   content width at its own aspect ratio, never cropped. Measured from Editorial Studio: title 40 → 84px on a 14px
    line grid, lead 20/28, meta 13/21 + 14 bold, B between the blocks. */
 #article-page .cr-cover {
     display: block; min-height: 0; margin: 0; animation: none;
@@ -101,7 +92,7 @@ html[data-theme="dark"] .nt-scope:has(#article-page .cr) {
 #article-page .cr-cover .cr-meta dd { margin: 0; font-weight: 700; font-size: var(--fz14); font-variant-numeric: tabular-nums; }
 /* the hero: whole frame wide, height from the picture's own ratio (inline aspect-ratio) */
 #article-page .cr-poster.cr-hero {
-    grid-column: 1 / -1; grid-row: auto; margin: calc(var(--B) * 1.5) 0 0; position: relative; overflow: hidden;
+    grid-column: 1 / -1; grid-row: auto; margin: calc(var(--B) * 3) 0 0; position: relative; overflow: hidden;
     max-width: none; border-radius: 0; background: transparent; animation: none; aspect-ratio: 16 / 9;
 }
 #article-page .cr-poster > * { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -151,7 +142,7 @@ html[data-theme="dark"] .nt-scope:has(#article-page .cr) {
 #article-page .cr-rail { grid-column: 1 / 4; position: sticky; top: calc(var(--cr-stick, 0px) + var(--cr-bar-h, 0px) + var(--B)); }
 #article-page .cr-prose { grid-column: 4 / -1; max-width: calc(35 * var(--fs)); min-width: 0; }
 @media (max-width: 1100px) {
-    #article-page .cr-rail { grid-column: 1 / -1; position: static; margin-bottom: calc(var(--B) * 2); }
+    #article-page .cr-rail { grid-column: 1 / -1; position: static; margin: 0 auto calc(var(--B) * 2); width: 100%; max-width: calc(35 * var(--fs)); }
     #article-page .cr-prose { grid-column: 1 / -1; margin-inline: auto; width: 100%; }
 }
 /* page mode: the rail is the cover's TOC (shown under the hero); chapters show only the prose */
@@ -167,6 +158,11 @@ html[data-theme="dark"] .nt-scope:has(#article-page .cr) {
 #article-page .cr-railtoc { font: 500 var(--fz13)/21px var(--lat); }
 #article-page .cr-railtoc h2 { margin: 0 0 var(--b); font: 700 var(--fz13)/21px var(--lat); color: var(--ans-muted); letter-spacing: 0; }
 #article-page .cr-railtoc ol { list-style: none; margin: 0; padding: 0; }
+/* iPad portrait: the TOC sits over the text in two columns, as in the Article Editor */
+@media (min-width: 701px) and (max-width: 1100px) {
+    #article-page .cr-railtoc ol { columns: 2; column-gap: var(--cr-G); }
+    #article-page .cr-railtoc li { break-inside: avoid; }
+}
 #article-page .cr-railtoc button {
     display: grid; grid-template-columns: 2.2em 1fr; width: 100%; text-align: left; border: 0; background: none; cursor: pointer;
     padding: 7px 0; color: var(--ans-muted); font: inherit; font-family: var(--jp); box-shadow: inset 0 1px 0 var(--ans-line);
@@ -178,7 +174,7 @@ html[data-theme="dark"] .nt-scope:has(#article-page .cr) {
 
 /* ---------- prose details ---------- */
 #article-page .cr-body a:not([class]) { color: var(--cr-link); text-decoration-color: currentColor; }
-/* Headings scroll with the text as in the Article Editor (no stuck band over the paper grain) */
+/* Headings scroll with the text as in the Article Editor */
 #article-page .cr-body h2 { position: static; background: none; padding: 0; border-bottom: 0; }
 #article-page .cr-body img:not(.icons), #article-page .cr-body :is(iframe, video) { border-radius: 0; }
 #article-page .cr-body blockquote { border-left: 3px solid var(--cr-or); }
