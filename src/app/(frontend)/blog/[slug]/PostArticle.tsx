@@ -11,6 +11,8 @@ import { HtmlEmbedBlock } from "@/plugins/html-file-manager/components/HtmlEmbed
 import { ArticleCustomAssets } from "@/plugins/customAssets/ArticleCustomAssets"
 import { displayedUpdate } from "@/plugins/revisedDate"
 import { ChapterReader } from "@/plugins/chapterReader"
+import { interTight } from "@/plugins/chapterReader/fonts"
+import { HeroDuotoneFilters } from "@/plugins/chapterReader/HeroDuotone"
 import { headingWithAnchor } from "@/plugins/articleToc/headingConverter"
 import { extractHeadings } from "@/plugins/articleToc/headings"
 import { isMarkdownMode } from "@/plugins/markdownPostManager"
@@ -296,63 +298,72 @@ export const PostArticle: React.FC<{
                 </div>
             )}
 
-            <div id={scopeId} className="cr" data-cr-mode="all">
+            <div id={scopeId} className={`cr ${interTight.variable}`} data-cr-mode="all">
                 {/* Page 1 (cover): hero + title + meta + lead. The chapter reader (chapterReader plugin)
                     turns the rest into pages, one per h2; without JS everything is shown in order. */}
+                {/* Page 1 (cover): the hero band (Editorial Studio / Article Editor): title, lead, meta and
+                    the hero photo as "アップロード画像のみ" (duotone in the primary). The chapter reader
+                    (chapterReader plugin) turns the rest into pages, one per h2; without JS everything is shown. */}
+                <HeroDuotoneFilters />
                 <header className="cr-cover">
-                    <div data-slot="hero" className="article-hero cr-hero">
-                        {(() => {
-                            try {
-                                const img = (post.heroImage || post.coverImage);
-                                if (img && typeof img === 'object' && 'url' in img && img.url) {
-                                    // Original through next/image (not the 800px `medium`): the
-                                    // optimizer serves a width matched to the screen/DPR as WebP.
-                                    return (
-                                        <GcsImage
-                                            src={img.url}
-                                            alt={post.title}
-                                            priority
-                                            quality={HERO_QUALITY}
-                                            sizes={HERO_SIZES}
-                                            objectFit="contain"
-                                            className="w-full h-full"
-                                        />
-                                    );
-                                }
-                            } catch (e) {
-                                // no-op
-                            }
-                            return <BlogFallbackHero />;
-                        })()}
-                    </div>
-                    <div className="cr-col">
+                    <div className="cr-wrap cr-g12">
                         <p className="cr-kicker">
                             <Link href={basePath}>{sectionLabel}</Link>
                             <span aria-hidden="true">／</span>
                             <span>Noe Shiftica</span>
                         </p>
-                        <h1 data-slot="title" className="article-title cr-title">{post.title}</h1>
-                        <div data-slot="meta" className="article-meta cr-meta">
-                            {post.publishedAt && <span>{fmtDateTimeJst(post.publishedAt)}</span>}
-                            {lastUpdate && (
-                                <span>最終更新 {lastUpdate.dateOnly ? fmtDateJst(lastUpdate.value) : fmtDateTimeJst(lastUpdate.value)}</span>
+                        <hgroup className="cr-hg">
+                            <h1 data-slot="title" className="article-title cr-title">{post.title}</h1>
+                            {post.description && (
+                                <p data-slot="description" className="cr-lead">{post.description}</p>
                             )}
-                            {readingTime > 0 && <span>読了目安 {readingTime}分</span>}
-                            {chapterCount > 0 && <span>{chapterCount}章</span>}
-                        </div>
-                        {post.description && (
-                            <p data-slot="description" className="cr-lead">{post.description}</p>
-                        )}
+                        </hgroup>
+                        <figure data-slot="hero" className="article-hero cr-hero cr-poster">
+                            {(() => {
+                                try {
+                                    const img = (post.heroImage || post.coverImage);
+                                    if (img && typeof img === 'object' && 'url' in img && img.url) {
+                                        // Original through next/image (not the 800px `medium`): the
+                                        // optimizer serves a width matched to the screen/DPR as WebP.
+                                        return (
+                                            <GcsImage
+                                                src={img.url}
+                                                alt={post.title}
+                                                priority
+                                                quality={HERO_QUALITY}
+                                                sizes={HERO_SIZES}
+                                                objectFit="contain"
+                                                className="w-full h-full"
+                                            />
+                                        );
+                                    }
+                                } catch (e) {
+                                    // no-op
+                                }
+                                return <BlogFallbackHero />;
+                            })()}
+                        </figure>
+                        <dl data-slot="meta" className="article-meta cr-meta">
+                            {post.publishedAt && <div><dt>公開</dt><dd>{fmtDateTimeJst(post.publishedAt)}</dd></div>}
+                            {lastUpdate && (
+                                <div><dt>最終更新</dt><dd>{lastUpdate.dateOnly ? fmtDateJst(lastUpdate.value) : fmtDateTimeJst(lastUpdate.value)}</dd></div>
+                            )}
+                            {readingTime > 0 && <div><dt>読了</dt><dd>約{readingTime}分</dd></div>}
+                            {chapterCount > 0 && <div><dt>章</dt><dd>{chapterCount}章</dd></div>}
+                        </dl>
                         <div className="cr-start">
-                            <a className="cr-btn" href={startHref} data-cr-go="next">読みはじめる →</a>
-                            <a className="cr-btn cr-ghost" href="#all" data-cr-go="all">すべて表示</a>
+                            <a className="cr-btn" href={startHref} data-cr-go="next">ページごとに読む →</a>
+                            <a className="cr-btn cr-ghost" href="#all" data-cr-go="all">全文を表示</a>
                         </div>
                     </div>
                 </header>
 
                 <ChapterReader headings={readerHeadings} hasIntro={hasIntroGuess} />
 
-                <div className="cr-main cr-col">
+                <div className="cr-main cr-wrap cr-g12">
+                    {/* Left rail TOC (Article Editor): filled by the chapter reader */}
+                    <div className="cr-rail" data-cr-rail-slot />
+                    <div className="cr-prose">
                     <div data-slot="body" data-cr-body className="article-body cr-body native-link-cursor">
                         {(() => {
                             if (mdBody) return <MarkdownBody html={mdBody.html} />;
@@ -425,6 +436,7 @@ export const PostArticle: React.FC<{
                     </div>
 
                     <div data-cr-pager-slot />
+                    </div>
                 </div>
             </div>
         </main>

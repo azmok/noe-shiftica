@@ -54,3 +54,9 @@ const readerHeadings = headings.filter((h) => h.level === 2 || h.level === 3)
 
 ## テスト
 `pnpm vitest run src/plugins/chapterReader`
+
+## スイス型の見た目（2026-12-20・Article Editor 型）
+- `editorial.css`（`reader.css` の後に読む）：配色は Color Studio の indigo-yellow-duo。藍の帯にタイトル・リード・公開日などとヒーロー画像、その下は 12 段のグリッド（左に目次のレール、右に本文）。
+- 読み方は2つ：**全文**（左のレールの目次から飛ぶ）と**ページ送り**（上のタブと下の「i / n」）。バーの本／巻物のボタンで切り替え、最後に選んだ方を覚える（`cr-view-v1`）。
+- ヒーロー画像は「アップロード画像のみ」＝主色のデュオトーン（`HeroDuotone.tsx` の SVG フィルター、値は `duotone.ts`）。明るい端は「地と墨の明るい方」なので、ダークでも写真の明暗が逆にならない（design-catalog の poster-kit と同じ直し）。
+- 一覧ページは別のプラグイン `journalList`。
