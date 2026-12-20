@@ -78,6 +78,14 @@ w.__mountPage = () => mount()
         if (w.__navFail) return
         setTimeout(() => { swapTo(href).catch((e) => console.error("nav failed", e)) }, delay)
     },
+    // Inside the in-page reader's frame (reader-wave-demo.mjs) the frame moves without a history entry.
+    replace(href: string) {
+        w.__pushes = (w.__pushes ?? 0) + 1
+        history.replaceState({ demo: true }, "", href)
+        const delay = w.__navDelay ?? 120
+        if (w.__navFail) return
+        setTimeout(() => { swapTo(new URL(href, location.href).pathname).catch((e) => console.error("nav failed", e)) }, delay)
+    },
     prefetch(href: string) { load(href).catch(() => {}) },
 }
 window.addEventListener("popstate", () => { swapTo(location.pathname).catch((e) => console.error("back failed", e)) })

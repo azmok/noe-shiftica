@@ -1,3 +1,4 @@
+import { FOLLOW_ATTR, isToReader, type ToFrame } from "../shared/readerBridge"
 import { pathOf } from "./shared"
 
 /**
@@ -10,6 +11,9 @@ import { pathOf } from "./shared"
  * The frame is the real article page (same origin, `frame-ancestors 'self'`), so everything in it
  * works as it does on its own. Its links leave the list for real (the whole tab goes there), except
  * the link back to the list (the same as Back) and links within the article itself.
+ * The journal wave (#005) moves the frame on to the next article in place: the list then adds the
+ * one history entry and keeps the address bar, and Back / Forward between those articles move the
+ * frame (shared/readerBridge.ts). Back from the first article still lays the card down.
  * A reload, or anything that fails here, falls back to the article as a page of its own.
  */
 
@@ -129,7 +133,10 @@ export class InPageReader {
     private frame: HTMLIFrameElement
     private stage: Stage = "loading"
     private readyP: Promise<boolean>
-    private readonly article: string
+    /** The article shown now; `visited` are the ones read in this frame, in history order. */
+    private article: string
+    private visited: string[] = []
+    private at = 0
     private readonly listUrl: string
     private savedTitle = ""
     private watch = 0
@@ -138,8 +145,10 @@ export class InPageReader {
     constructor(href: string, private readonly host: ReaderHost) {
         this.article = new URL(href, location.href).href
         this.listUrl = location.href
+        this.visited = [this.article]
         const f = document.createElement("iframe")
         f.className = "lj-reader"
+        f.setAttribute(FOLLOW_ATTR, "")
         f.title = ""
         f.setAttribute("aria-hidden", "true")
         f.tabIndex = -1
@@ -172,6 +181,7 @@ export class InPageReader {
         this.stage = "entering"
         history.pushState({ ljReader: pathOf(this.article) }, "", this.article)
         addEventListener("popstate", this.onPop)
+        addEventListener("message", this.onMessage)
         const ready = await Promise.race([this.readyP, wait(READY_WAIT).then(() => false)])
         if (!ready || this.stage !== "entering") {
             // Not ready in time: the article as a page of its own, in place of the entry just added.
@@ -185,6 +195,7 @@ export class InPageReader {
     dispose() {
         this.stage = "gone"
         removeEventListener("popstate", this.onPop)
+        removeEventListener("message", this.onMessage)
         clearInterval(this.watch)
         this.flyers.forEach((el) => el.remove())
         this.flyers = []
@@ -223,11 +234,12 @@ export class InPageReader {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
         const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
         if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return
+        if (a.hasAttribute("data-jw-next")) return // the journal wave takes it (and tells us: onMessage)
         const act = linkAction(a.getAttribute("href"), this.frameHref(), this.listUrl)
         if (act === "stay" || act === "native") return
         e.preventDefault()
         e.stopImmediatePropagation()
-        if (act === "back") history.back()
+        if (act === "back") history.go(-(this.at + 1)) // past the articles read here, to the list
         else location.assign(a.href)
     }
 
@@ -240,13 +252,39 @@ export class InPageReader {
         if (this.stage !== "shown" && this.stage !== "entering") return
         const here = this.frameHref()
         if (pathOf(here) !== pathOf(this.article)) location.assign(here)
+        else if (this.stage === "shown" && this.doc?.title && document.title !== this.doc.title) document.title = this.doc.title
+    }
+
+    /** The journal wave in the frame moves on to the next article: the one history entry is ours. */
+    private onMessage = (e: MessageEvent) => {
+        if (e.source !== this.frame.contentWindow || e.origin !== location.origin || !isToReader(e.data)) return
+        if (this.stage !== "shown") return
+        let url: URL
+        try { url = new URL(e.data.href, this.article) } catch { return }
+        if (url.origin !== location.origin) return
+        this.visited = this.visited.slice(0, this.at + 1)
+        this.visited.push(url.href)
+        this.at = this.visited.length - 1
+        this.article = url.href
+        history.pushState({ ljReader: pathOf(url.href) }, "", url.href)
     }
 
     private onPop = (e: PopStateEvent) => {
-        if (pathOf(location.href) === pathOf(this.article)) return // forward again onto the article: it is still shown
+        const here = pathOf(location.href)
+        if (here === pathOf(this.article)) return // forward again onto the article: it is still shown
         if (this.stage !== "shown" && this.stage !== "entering") return
-        // Safari's swipe-back has already slid the list in: no second animation.
-        const instant = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true || this.stage === "entering"
+        // Back / Forward between articles read here: the frame shows that one.
+        const i = this.visited.findIndex((v) => pathOf(v) === here)
+        if (i >= 0 && this.stage === "shown") {
+            const back = i < this.at
+            this.at = i
+            this.article = this.visited[i]
+            this.frame.contentWindow?.postMessage({ jw: "goto", href: this.article, back } satisfies ToFrame, location.origin)
+            return
+        }
+        // Safari's swipe-back has already slid the list in: no second animation. From an article read
+        // after the first one, the open card is not the one shown: no shrink into it either.
+        const instant = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true || this.stage === "entering" || this.at > 0
         void this.playOut(instant)
     }
 
@@ -376,6 +414,7 @@ export class InPageReader {
     private done() {
         this.stage = "gone"
         removeEventListener("popstate", this.onPop)
+        removeEventListener("message", this.onMessage)
         this.host.returned()
     }
 }

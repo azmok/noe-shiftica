@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
-import { arrive, autoPull, backPosition, beginPull, busy, OWNER, type Pull } from "./controller"
+import { isToFrame, whereShown, type ToReader } from "../shared/readerBridge"
+import { abort, arrive, autoPull, backPosition, beginPull, busy, OWNER, type Pull } from "./controller"
 import { armed, intent, shouldCommit, startsAwayFromEdge, velocity } from "./gesture"
 import "./wave.css"
 
@@ -96,26 +97,40 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         return stop
     }, [slug, basePath])
 
+    // ---- Inside the list's in-page reader: Back / Forward at the list move this frame ----
+    useEffect(() => {
+        if (whereShown() !== "reader") return
+        const onMessage = (e: MessageEvent) => {
+            if (e.source !== window.parent || e.origin !== window.location.origin || !isToFrame(e.data)) return
+            abort()
+            if (e.data.back) lastPop = Date.now() // the page we left: back where the reader was
+            router.replace(e.data.href, { scroll: false })
+        }
+        window.addEventListener("message", onMessage)
+        return () => window.removeEventListener("message", onMessage)
+    }, [router])
+
     // ---- Source side: arm at the end, pull, commit ----
     const nextHref = next?.href ?? null
     const nextTitle = next?.title ?? ""
     useEffect(() => {
         if (!nextHref) return
-        // Inside the list's in-page reader (cardTransition #122, an iframe) its own link handling takes
-        // the whole tab to the next article: no wave there, or only the frame would move.
-        let framed = true
-        try {
-            framed = window.self !== window.top
-        } catch {
-            framed = true
-        }
-        if (framed) return
+        // Inside the list's in-page reader (cardTransition #122, an iframe) the frame moves on in place and
+        // the list keeps the address bar and history (one push there). Any other frame: no wave.
+        const shown = whereShown()
+        if (shown === "frame") return
         const page = anchor.current?.closest<HTMLElement>("#article-page")
         const root = page?.querySelector<HTMLElement>(".cr")
         const link = page?.querySelector<HTMLAnchorElement>("a[data-jw-next]")
         if (!page || !root || !link) return
         const href = nextHref
-        const navigate = () => router.push(href, { scroll: false })
+        const navigate =
+            shown === "reader"
+                ? () => {
+                      window.parent.postMessage({ jw: "follow", href } satisfies ToReader, window.location.origin)
+                      router.replace(href, { scroll: false })
+                  }
+                : () => router.push(href, { scroll: false })
 
         // Armed state, kept fresh on scroll / resize.
         let isArmed = false

@@ -33,4 +33,5 @@ node scripts/design-shots/wave-demo.mjs /tmp/wave-demo --video --only none  # �
 ```
 
 - 本番の 026（failed-sage-never-gave-up）を開き、本番の JS を止めて、このブランチの ChapterReader と JournalWave を差し込む。ページの切り替えは `wave-entry.tsx` がまねる（履歴に1回 push → 本番の 027 の HTML を取って差し替え）。
+- 一覧の中で読むとき（窓の中）は `reader-wave-demo.mjs`：一覧の代わりのページにこのブランチの inPageReader を置き、窓の本番 026 にこのブランチの JournalWave を差し込む。全文の終わりで左スワイプ→窓の中で 027・アドレスも 027・履歴は1つ・戻る→026 の終わり・進む→027・戻る2回→一覧、ページ送りの最後のページでの左スワイプ、リンクを押したとき、記事の一覧リンクで一覧まで戻る、を見る（`node scripts/design-shots/reader-wave-demo.mjs /tmp/rwd`）。
 - チェック：短い引っぱりは戻る・縦の動きと端からは始まらない・1回だけ push・新しい記事は一番上・H1 にフォーカス・進み具合は 100% でない・最新の記事は一覧のリンクのまま・戻ると元の位置。Enter と遅い回線（1本の線で待つ）は 1440 で。
