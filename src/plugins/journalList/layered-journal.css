@@ -57,6 +57,14 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
 .lj[data-lj-ready] .lj-world { position: absolute; inset: 0; }
 .lj-stack { position: relative; }
 .lj[data-lj-ready] .lj-stack { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+/* Touch screens (data-lj-native): the view stays in the page and the browser scrolls it on the GPU,
+ * so a busy main thread can no longer hold the list back. Only the dimmer and the opened card are fixed. */
+.lj[data-lj-native] .lj-view { position: relative; inset: auto; }
+.lj[data-lj-native] .lj-world { position: relative; inset: auto; }
+.lj[data-lj-native] .lj-stack { position: relative; will-change: auto; }
+.lj[data-lj-native] .lj-veil, .lj[data-lj-native] .lj-front { position: fixed; }
+/* Cards far from the reading line are not drawn (each 3D-turned card is a GPU layer). */
+.lj-slot[data-far] .lj-card, .lj-slot[data-far] .lj-cap { display: none; }
 .lj-col { position: relative; width: var(--col); margin: 0 auto; }
 .lj-spacer { pointer-events: none; }
 

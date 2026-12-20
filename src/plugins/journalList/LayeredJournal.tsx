@@ -82,6 +82,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     // Everything the frame loop needs lives here (no React state per frame).
     const st = useRef({
         target: 0, display: 0, last: 0, touch: false, raf: 0,
+        /** Touch screens: the list scrolls as a normal page (the browser moves it on the GPU, without
+         *  waiting for JS). Mouse / trackpad: the fixed view follows the scroll with easing. */
+        native: false,
+        /** Cards this many slots away from the active one are not drawn (fewer GPU layers). */
+        span: 6,
         mode: "browse" as Mode, t: 0, dir: 0,
         centers: [] as number[], active: 0,
         savedScroll: 0, savedFocus: null as HTMLElement | null,
@@ -94,6 +99,25 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         lock: (() => {}) as (on: boolean) => void,
     })
 
+    /** Cards far from the active one are not drawn: every 3D-turned card is its own GPU layer,
+     *  and the iPad stuttered while it moved all of them (Azuma 2026-12-20). */
+    const cull = useCallback((i: number, all = false) => {
+        const col = colRef.current
+        if (!col) return
+        const span = st.current.span
+        col.querySelectorAll<HTMLElement>("[data-lj-slot]").forEach((el) => {
+            const j = Number(el.getAttribute("data-lj-slot"))
+            const far = j < i - span || j > i + span
+            if (all || far !== el.hasAttribute("data-far")) el.toggleAttribute("data-far", far)
+        })
+    }, [])
+
+    /** Fixed view: move the stack to the display position. Normal page scroll: nothing to do. */
+    const place = useCallback(() => {
+        const s = st.current
+        if (!s.native && stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
+    }, [])
+
     /* ---------- layout ---------- */
     const measure = useCallback(() => {
         const stack = stackRef.current
@@ -101,16 +125,26 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const s = st.current
         const slots = Array.from(stack.querySelectorAll<HTMLElement>("[data-lj-slot]"))
         const col = colRef.current
-        const base = col ? col.offsetTop + (col.querySelector<HTMLElement>(".lj-archive")?.offsetTop ?? 0) : 0
+        // Culled cards have no box: draw them all for the measurement (only on a width change).
+        slots.forEach((el) => el.removeAttribute("data-far"))
+        // Normal page scroll: the stack starts wherever the page puts it. Fixed view: at 0.
+        const top0 = s.native ? stack.getBoundingClientRect().top + window.scrollY : 0
+        const base = top0 + (col ? col.offsetTop + (col.querySelector<HTMLElement>(".lj-archive")?.offsetTop ?? 0) : 0)
         s.centers = slots.map((el) => {
             const card = el.querySelector<HTMLElement>(".lj-card")
             return base + el.offsetTop + (card ? card.offsetTop + card.offsetHeight / 2 : el.offsetHeight / 2)
         })
-        if (spacerRef.current) spacerRef.current.style.height = `${stack.offsetHeight}px`
-        // A resize can leave the display past the new end of the page.
-        const max = Math.max(0, stack.offsetHeight - window.innerHeight)
-        if (s.display > max) s.display = s.target = Math.min(window.scrollY, max)
-    }, [])
+        const pitch = slots.length > 1 ? slots[1].offsetTop - slots[0].offsetTop : 0
+        s.span = pitch > 0 ? Math.ceil(window.innerHeight / pitch) + 2 : 6
+        if (s.native) { if (spacerRef.current) spacerRef.current.style.height = "0px" }
+        else {
+            if (spacerRef.current) spacerRef.current.style.height = `${stack.offsetHeight}px`
+            // A resize can leave the display past the new end of the page.
+            const max = Math.max(0, stack.offsetHeight - window.innerHeight)
+            if (s.display > max) s.display = s.target = Math.min(window.scrollY, max)
+        }
+        cull(s.active, true)
+    }, [cull])
 
     /** The yellow connector: from the active month's marker to a point on the active card's plane. */
     const drawConnector = useCallback((i: number) => {
@@ -204,7 +238,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const s = st.current
         s.mode = "browse"; s.dir = 0; s.t = 0
         applySelection(0)
-        if (worldRef.current) worldRef.current.inert = false
+        if (worldRef.current) { worldRef.current.inert = false; worldRef.current.style.transformOrigin = "" }
         rootRef.current?.removeAttribute("data-lj-mode")
         s.lock(false)
         window.scrollTo(0, s.savedScroll)
@@ -225,11 +259,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (s.mode === "browse") {
             // Touch: follow the finger 1:1 (iOS momentum is already smooth; easing on top lagged).
             // Wheel / trackpad / keys: the soft GSAP-like follow.
-            s.display = s.touch ? s.target : smoothStep(s.display, s.target, dt, 0.13)
+            s.display = s.touch || s.native ? s.target : smoothStep(s.display, s.target, dt, 0.13)
             again = s.display !== s.target
-            if (stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
+            place()
             const a = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
-            if (a !== s.active) { s.active = a; markMonth(a); reveal(a); drawConnector(a) }
+            if (a !== s.active) { s.active = a; markMonth(a); reveal(a); drawConnector(a); cull(a) }
         } else if (s.dir !== 0) {
             s.t = clamp01(s.t + (s.dir * dt * 1000) / DURATION)
             applySelection(s.t)
@@ -310,6 +344,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         s.capB1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: k * 0.9 }
         s.capF0 = { x: ax0, y: ay0, z: 0, sk: sk0, ry: 0, s: 1 / k }
         s.capF1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: 1 }
+        // Normal page scroll: the world is as tall as the page, so it backs away around the
+        // middle of the screen, not the middle of the page.
+        if (s.native && worldRef.current) worldRef.current.style.transformOrigin = `50% ${(vh / 2 - worldRef.current.getBoundingClientRect().top).toFixed(1)}px`
         s.mode = "opening"; s.dir = 1; s.t = 0; s.last = 0
         rootRef.current?.setAttribute("data-lj-mode", "select")
         s.lock(true)
@@ -322,14 +359,17 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     /* ---------- scroll input, resize, keys ---------- */
     useEffect(() => {
         const s = st.current
+        s.native = window.matchMedia("(hover: none) and (pointer: coarse)").matches
+        rootRef.current?.toggleAttribute("data-lj-native", s.native)
         rootRef.current?.setAttribute("data-lj-ready", "")
         s.target = s.display = window.scrollY
         measure()
-        if (stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
+        place()
         s.active = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
         markMonth(s.active)
         reveal(s.active)
         drawConnector(s.active)
+        cull(s.active, true)
         const onScroll = () => {
             if (s.mode !== "browse") { if (window.scrollY !== s.savedScroll) window.scrollTo(0, s.savedScroll); return }
             s.target = window.scrollY
@@ -394,7 +434,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             window.removeEventListener("resize", onWinResize)
             ro.disconnect()
         }
-    }, [measure, drawConnector, markMonth, reveal, kick, close])
+    }, [measure, place, cull, drawConnector, markMonth, reveal, kick, close])
 
     // Keyboard: a focused card is brought into view (the fixed view does not scroll by itself).
     const onFocusCard = (i: number) => {
