@@ -101,6 +101,15 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
     const nextTitle = next?.title ?? ""
     useEffect(() => {
         if (!nextHref) return
+        // Inside the list's in-page reader (cardTransition #122, an iframe) its own link handling takes
+        // the whole tab to the next article: no wave there, or only the frame would move.
+        let framed = true
+        try {
+            framed = window.self !== window.top
+        } catch {
+            framed = true
+        }
+        if (framed) return
         const page = anchor.current?.closest<HTMLElement>("#article-page")
         const root = page?.querySelector<HTMLElement>(".cr")
         const link = page?.querySelector<HTMLAnchorElement>("a[data-jw-next]")

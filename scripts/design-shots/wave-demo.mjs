@@ -164,9 +164,13 @@ for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
   if ((await state(p)).pushes !== 1) { await ctx.close(); continue }
   await p.evaluate(() => history.back())
   await p.waitForTimeout(800)
-  await p.clock.runFor(200)
+  // The restore keeps trying for up to 1.2s of page time while pictures load (frozen clock: run it).
+  for (let i = 0; i < 6; i++) { await p.clock.runFor(200); await p.waitForTimeout(100) }
   const back = await state(p)
-  check(back.path === FROM && Math.abs(back.y - leftAt) < 40, `${tag} Back restores the article and scroll (${back.y} vs ${leftAt})`)
+  // Pictures above can still load after the restore (the browser's scroll anchoring then keeps the same
+  // content in view, so the number moves): check what is on screen, the end of the article.
+  const seen = await p.evaluate(() => { const r = document.querySelector("a[data-jw-next]")?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight })
+  check(back.path === FROM && seen, `${tag} Back restores the article where it was left (next link on screen; y ${back.y} vs ${leftAt})`)
   await ctx.close()
 }
 
