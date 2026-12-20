@@ -1,5 +1,5 @@
-// Experimental looks for the Layered Journal (Azuma 2026-12-20, "試験的"): the cards as unsteady,
-// slightly wavy sheets that settle into a clean card when focused, and a noisy, moving ruler.
+// Experimental looks for the Layered Journal (Azuma 2026-12-20, "試験的"): the cards as fluid,
+// waving sheets whose waves calm down when the card faces the viewer, and a noisy, moving ruler.
 // Pure string builders (deterministic: the same output on the server and in the browser).
 
 /** Small seeded PRNG (mulberry32). */
@@ -14,19 +14,19 @@ export function rng(seed: number) {
     }
 }
 
-/** Points per card edge: every polygon below has 4 × SEG points, so they interpolate smoothly. */
-export const SEG = 8
+/** Points per card edge: every outline below has 4 × SEG points. */
+export const SEG = 24
 
 /**
  * The card's outline as a CSS polygon, walking round the box (top → right → bottom → left).
  * `wave(edge, u)` gives how far (in % of the box) the edge is pulled in at position u ∈ [0, 1).
  */
-export function outline(wave: (edge: number, u: number) => number) {
+export function outline(wave: (edge: number, u: number) => number, seg = SEG) {
     const pts: string[] = []
     const f = (v: number) => `${v.toFixed(2)}%`
     for (let e = 0; e < 4; e++) {
-        for (let k = 0; k < SEG; k++) {
-            const u = k / SEG
+        for (let k = 0; k < seg; k++) {
+            const u = k / seg
             const d = wave(e, u)
             const along = u * 100
             if (e === 0) pts.push(`${f(along)} ${f(d)}`)
@@ -38,31 +38,35 @@ export function outline(wave: (edge: number, u: number) => number) {
     return `polygon(${pts.join(", ")})`
 }
 
-/** The straight card (focus): the same points pushed well outside the box, so nothing is cut (its
- *  shadow included) once the wave has opened out. */
-export const RECT = outline(() => -30)
+/** How strongly the cards wave (% of the box): a card in the stack, and the one that faces the viewer. */
+export const AMP = 5.5
+export const AMP_FOCUS = 1.3
 
-/** One wavy pose: two soft sine waves per edge with random phases, pulled in by up to `amp` %. */
-export function wavyPose(seed: number, amp = 3.2) {
+/** Each card's own waves: per edge, two travelling sine waves with their own phases and speeds. */
+export type Fluid = { p: number[][]; c: number[] }
+export function fluidSeed(seed: number): Fluid {
     const r = rng(seed)
-    const ph = Array.from({ length: 4 }, () => [r() * Math.PI * 2, r() * Math.PI * 2, 0.6 + r() * 0.8])
-    return outline((e, u) => {
-        const [p1, p2, k] = ph[e]
-        const w = 0.5 + 0.32 * Math.sin(Math.PI * 2 * u * k + p1) + 0.18 * Math.sin(Math.PI * 2 * u * 2.3 + p2)
-        return Math.max(0, amp * w)
-    })
+    return {
+        p: Array.from({ length: 4 }, () => [r() * Math.PI * 2, r() * Math.PI * 2, 0.8 + r() * 0.7, 0.35 + r() * 0.3, 0.25 + r() * 0.25]),
+        c: Array.from({ length: 4 }, () => 0.7 + r() * 0.6),
+    }
 }
 
-/** Keyframes for a few wobble variants (the cards pick one each, with their own delay). */
-export const WOBBLES = 3
-export function wobbleCss() {
-    let css = ""
-    for (let v = 0; v < WOBBLES; v++) {
-        const poses = [0, 1, 2, 3].map((k) => wavyPose(1000 * (v + 1) + k * 17))
-        css += `@keyframes lj-wob-${v}{0%,100%{clip-path:${poses[0]}}25%{clip-path:${poses[1]}}50%{clip-path:${poses[2]}}75%{clip-path:${poses[3]}}}`
-    }
-    css += `.lj{--lj-rect:${RECT}}`
-    return css
+/**
+ * The card's fluid outline at time `t` (seconds of its own clock) and amplitude `amp` (%):
+ * soft travelling waves along each edge, and rounder corners that breathe with them. Always inside
+ * the box (0–100 %), and 0 amplitude gives the straight card.
+ */
+export function fluidOutline(fl: Fluid, t: number, amp: number, seg = SEG) {
+    if (amp <= 0.01) return outline(() => 0, seg)
+    return outline((e, u) => {
+        const [p1, p2, k, w1, w2] = fl.p[e]
+        const wave = 0.5 + 0.3 * Math.sin(Math.PI * 2 * u * k + p1 + t * w1 * Math.PI * 2) + 0.2 * Math.sin(Math.PI * 2 * u * 2.2 - p2 - t * w2 * Math.PI * 2)
+        // Corners: pulled in more, so the sheet reads as a soft, liquid shape rather than a cut box.
+        const a = Math.max(0, 1 - u / 0.14), b = Math.max(0, 1 - (1 - u) / 0.14)
+        const corner = fl.c[e] * (a * a + b * b) * (0.8 + 0.2 * Math.sin(t * 0.9 + p1))
+        return Math.min(48, Math.max(0, amp * (wave + corner)))
+    }, seg)
 }
 
 /**

@@ -139,9 +139,7 @@ html.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .lj-card {
     position: absolute; left: calc(var(--cx) - var(--W) / 2); top: calc(var(--cyS) - var(--W) * .39);
     width: var(--W); height: calc(var(--W) * .78); transform-origin: 50% 50%;
-    background-color: var(--plane);
-    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 8.333% 10.6838%; background-position: -1px -1px;
+    background-color: var(--plane); /* plain sheet: no grid (Azuma 2026-12-20); the three × stay */
     border: 1px solid var(--edge);
     box-shadow: 0 28px 42px -18px var(--shadow);
     color: var(--ink);
@@ -392,14 +390,20 @@ html[data-theme="light"]:has(.lj) .sn-orb {
 @keyframes lj-jitter { 0% { translate: 0 0; } 20% { translate: 1px 0; } 40% { translate: 0 -1px; } 60% { translate: -1px 0; } 80% { translate: 0 1px; } }
 @media (max-width: 699px) { .lj-rail-fx { width: 18px; } .lj-noise { left: 0; } }
 
-/* The cards: unsteady, gently waving sheets (clip-path keyframes from fx.ts, each card its own
- * variant and phase); the card at the reading line settles into a clean card as it turns to face
- * the viewer (its clip opens out past the box, so its shadow shows again). */
-.lj-slot .lj-card { animation: lj-wob-0 7.2s ease-in-out infinite; transition: transform .9s cubic-bezier(.45, .05, .2, 1), clip-path .9s cubic-bezier(.45, .05, .2, 1), border-color .3s; }
-.lj-slot:nth-child(3n+2) .lj-card { animation-name: lj-wob-1; animation-duration: 8.4s; }
-.lj-slot:nth-child(3n+3) .lj-card { animation-name: lj-wob-2; animation-duration: 6.6s; }
-.lj-slot:nth-child(4n+1) .lj-card { animation-delay: -1.3s; }
-.lj-slot:nth-child(4n+2) .lj-card { animation-delay: -3.9s; }
-.lj-slot:nth-child(4n+3) .lj-card { animation-delay: -5.2s; }
-.lj-slot[data-focus] .lj-card { animation: none; clip-path: var(--lj-rect); }
-.lj-front .lj-card { animation: none; clip-path: none; }
+/* The cards: fluid, waving sheets. Their outline (clip-path) is set per frame by the wave loop in
+ * LayeredJournal.tsx (fx.ts fluidOutline): big waves in the stack, small slow ones on the card that
+ * faces the viewer. The clip cuts the card's own shadow, so the facing card gets a soft shadow
+ * plate behind it instead. */
+.lj-slot[data-focus] .lj-card { box-shadow: none; }
+.lj-front .lj-card { clip-path: none; }
+.lj-hit::before {
+    content: ""; position: absolute; pointer-events: none;
+    left: calc(var(--cx) - var(--W) / 2); top: calc(var(--cyS) - var(--W) * .39);
+    width: var(--W); height: calc(var(--W) * .78);
+    background: var(--shadow); filter: blur(28px); opacity: 0;
+    transform: translateY(calc(var(--W) * .07)) scale(.76);
+    transition: opacity .9s cubic-bezier(.45, .05, .2, 1);
+}
+.lj-slot[data-focus] .lj-hit::before { opacity: .85; }
+.lj-slot[data-picked] .lj-hit::before { opacity: 0; transition: none; }
+@media (max-width: 699px) { .lj-hit::before { transform: translateY(calc(var(--W) * .07)) scale(.84); } }
