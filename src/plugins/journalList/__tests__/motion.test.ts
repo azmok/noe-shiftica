@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
     wireScale, frontFace,
-    activeIndex, capTransform, cardTransform, clamp01, cubicBezier, easeOut, easeSelect, edgeAngle, layers,
+    activeIndex, faceAmount, capTransform, cardTransform, clamp01, cubicBezier, easeOut, easeSelect, edgeAngle, layers,
     lerp, mixCap, mixCard, monthKey, planeCorners, smoothStep, PLANE, RATIO_BROWSE,
 } from "../motion"
 
@@ -118,4 +118,21 @@ describe("frontFace (no jump between the stack card and the moving card)", () =>
         expect(f.marks).toBe("0.000")
     })
     it("out of range is clamped", () => expect(frontFace(2).inset).toBe(frontFace(1).inset))
+})
+
+describe("faceAmount", () => {
+    it("faces fully on the line, not at all a pitch away", () => {
+        expect(faceAmount(0, 300)).toBe(1)
+        expect(faceAmount(300, 300)).toBe(0)
+        expect(faceAmount(-450, 300)).toBe(0)
+    })
+    it("stops part way in between, the same either side", () => {
+        expect(faceAmount(150, 300)).toBeCloseTo(0.5)
+        expect(faceAmount(-60, 300)).toBeCloseTo(faceAmount(60, 300))
+        expect(faceAmount(60, 300)).toBeGreaterThan(faceAmount(120, 300))
+    })
+    it("a bad reach turns nothing", () => {
+        expect(faceAmount(0, 0)).toBe(0)
+        expect(faceAmount(0, NaN)).toBe(0)
+    })
 })

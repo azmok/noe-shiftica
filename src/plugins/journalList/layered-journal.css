@@ -169,23 +169,15 @@ html.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .lj:not([data-lj-input="pointer"]) .lj-hit:focus-visible .lj-cap-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
 .lj-slot[data-picked] .lj-card, .lj-slot[data-picked] .lj-cap { visibility: hidden; }
 
-/* The card at the reading line turns to face the viewer in place, and its caption with it
- * (Azuma 2026-12-20). The same curve as the selection; a tap on it then opens it. The stack card's
- * transform is inline (server HTML), hence !important. Sizes: FOCUS_SCALE in LayeredJournal.tsx. */
-.lj-card { transition: transform .9s cubic-bezier(.45, .05, .2, 1), box-shadow .9s cubic-bezier(.45, .05, .2, 1), border-color .3s; }
-.lj-cap { transition: transform .9s cubic-bezier(.45, .05, .2, 1), color .4s; }
+/* Scrolling turns no card (Azuma 2026-12-21: the cards keep the stack's pose until one is opened).
+ * Only the captions turn toward the viewer as their card nears the reading line: faceCaps in
+ * LayeredJournal.tsx sets their skew frame by frame from the scroll position (no CSS transition,
+ * so a card that stops off the line leaves its caption part way round). */
+.lj-card { transition: border-color .3s; }
+.lj-cap { transition: color .4s; }
 .lj-front .lj-card, .lj-front .lj-cap { transition: none; } /* the opened copy is moved per frame */
 .lj-slot[data-focus] { z-index: 3; }
-.lj-slot[data-focus] .lj-card {
-    transform: perspective(3000px) rotateX(0deg) rotateZ(0deg) scale(.84) !important;
-    box-shadow: 0 46px 80px -34px var(--shadow), 0 2px 6px rgb(0 0 0 / .12);
-}
-.lj-slot[data-focus] .lj-cap { transform: skewY(0deg); color: var(--ink); }
-@media (max-width: 699px) {
-    .lj-slot[data-focus] .lj-card { transform: perspective(3000px) rotateX(0deg) rotateZ(0deg) scale(.9) !important; }
-    /* the flat card is taller than the plane: the caption moves down under it */
-    .lj-slot[data-focus] .lj-cap { transform: translateY(calc(var(--W) * .12)); }
-}
+.lj-slot[data-focus] .lj-cap { color: var(--ink); }
 
 /* the upright caption along the card's lower-right edge */
 .lj-cap {
@@ -391,19 +383,6 @@ html[data-theme="light"]:has(.lj) .sn-orb {
 @media (max-width: 699px) { .lj-rail-fx { width: 18px; } .lj-noise { left: 0; } }
 
 /* The cards: fluid, waving sheets. Their outline (clip-path) is set per frame by the wave loop in
- * LayeredJournal.tsx (fx.ts fluidOutline): big waves in the stack, small slow ones on the card that
- * faces the viewer. The clip cuts the card's own shadow, so the facing card gets a soft shadow
- * plate behind it instead. */
-.lj-slot[data-focus] .lj-card { box-shadow: none; }
+ * LayeredJournal.tsx (fx.ts fluidOutline): big waves in the stack, small slow ones on the card at
+ * the reading line (Azuma 2026-12-21: no shadow plate, now that the card no longer turns). */
 .lj-front .lj-card { clip-path: none; }
-.lj-hit::before {
-    content: ""; position: absolute; pointer-events: none;
-    left: calc(var(--cx) - var(--W) / 2); top: calc(var(--cyS) - var(--W) * .39);
-    width: var(--W); height: calc(var(--W) * .78);
-    background: var(--shadow); filter: blur(28px); opacity: 0;
-    transform: translateY(calc(var(--W) * .07)) scale(.76);
-    transition: opacity .9s cubic-bezier(.45, .05, .2, 1);
-}
-.lj-slot[data-focus] .lj-hit::before { opacity: .85; }
-.lj-slot[data-picked] .lj-hit::before { opacity: 0; transition: none; }
-@media (max-width: 699px) { .lj-hit::before { transform: translateY(calc(var(--W) * .07)) scale(.84); } }

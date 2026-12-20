@@ -13,7 +13,7 @@ import { useBakedArt } from "./useBakedArt"
 import { AMP, AMP_FOCUS, fluidOutline, fluidSeed, noiseStrip } from "./fx"
 import {
     PLANE, RATIO_FRONT, cardBrowseCss, cardTransform, capTransform, clamp01, edgeAngle, layers,
-    activeIndex, frontFace, mixCap, mixCard, monthKey, wireScale, type CapPose, type CardPose,
+    activeIndex, faceAmount, frontFace, mixCap, mixCard, monthKey, wireScale, type CapPose, type CardPose,
 } from "./motion"
 
 /**
@@ -58,7 +58,6 @@ const DUOS = { light: DUO_L, dark: DUO_D }
 // browser's own lazy loading, which then fetched 10–18 pictures (5–12 MB) on the first view.
 const EAGER = 3 // the first cards come with the page
 /** The card at the reading line turns to face the viewer in place, at this size (Azuma 2026-12-20). */
-const FOCUS_SCALE = 0.84, FOCUS_SCALE_NARROW = 0.9
 const AHEAD = 4, BEHIND = 2 // around the active card
 /** The snap glide: the usual eased delay, and the quickest when scrolls come in quick succession. */
 const SNAP_EASE = 0.068, SNAP_FAST = 0.17
@@ -109,13 +108,15 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         span: 6,
         mode: "browse" as Mode, t: 0, dir: 0,
         centers: [] as number[], active: 0,
-        /** The card facing the viewer (-1: none), and the stop a snap is gliding to (null: none). */
+        /** The card at the reading line (-1: none; a tap on it opens it), and the stop a snap is gliding to (null: none). */
         focus: -1, snapTo: null as number | null,
         /** When the last snap started (the pace of the reader's scrolling sets the glide's speed). */
         lastSnap: 0,
         /** Where the snap glide is heading (null: no glide). Lenis's targetScroll follows the glide
          *  itself, so a scroll during a glide must count on from here, not from where the page is. */
         snapDest: null as number | null,
+        /** The captions turned toward the viewer, by card: their skew now (deg). */
+        capSk: new Map<number, number>(),
         savedScroll: 0, savedFocus: null as HTMLElement | null,
         card0: null as CardPose | null, card1: null as CardPose | null,
         capB0: null as CapPose | null, capB1: null as CapPose | null,
@@ -232,7 +233,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         col.querySelector(`[data-lj-slot="${first}"] .lj-month`)?.setAttribute("data-on", "1")
     }, [months])
 
-    /** The card at the reading line faces the viewer, its caption too (CSS: data-focus). */
+    /** The card at the reading line (CSS: data-focus; its wave calms down, a tap opens it). */
     const setFocus = useCallback((i: number) => {
         const s = st.current
         if (s.focus === i) return
@@ -241,6 +242,36 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         col.querySelector("[data-lj-slot][data-focus]")?.removeAttribute("data-focus")
         s.focus = i
         if (i >= 0) col.querySelector(`[data-lj-slot="${i}"]`)?.setAttribute("data-focus", "")
+    }, [])
+
+    /**
+     * Only the captions turn toward the viewer as their card nears the reading line; the cards keep
+     * the stack's pose (Azuma 2026-12-21). The turn follows the scroll position frame by frame, so a
+     * card that stops a little off the line leaves its caption part way round. Not on phones (their
+     * captions lie flat under the card).
+     */
+    const faceCaps = useCallback(() => {
+        const s = st.current
+        const col = colRef.current
+        if (!col) return
+        const n = s.centers.length
+        const next = new Map<number, number>()
+        if (window.innerWidth >= NARROW && n > 0) {
+            const line = s.display + window.innerHeight * 0.42
+            const reach = n > 1 ? (s.centers[n - 1] - s.centers[0]) / (n - 1) : window.innerHeight
+            for (let i = Math.max(0, s.active - 2); i <= Math.min(n - 1, s.active + 2); i++) {
+                next.set(i, SKEW * (1 - faceAmount(s.centers[i] - line, reach)))
+            }
+        }
+        const cap = (i: number) => col.querySelector<HTMLElement>(`[data-lj-slot="${i}"] .lj-cap`)
+        s.capSk.forEach((_, i) => { if (!next.has(i)) { const el = cap(i); if (el) el.style.transform = "" } })
+        next.forEach((sk, i) => {
+            const was = s.capSk.get(i)
+            if (was != null && Math.abs(was - sk) < 0.02) return
+            const el = cap(i)
+            if (el) el.style.transform = `skewY(${sk.toFixed(2)}deg)`
+        })
+        s.capSk = next
     }, [])
 
     /**
@@ -393,6 +424,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             if (a !== s.active) { s.active = a; markMonth(a); reveal(a); drawConnector(a); cull(a) }
             else trackWire()
             if (s.snapTo == null && a !== s.focus) setFocus(a)
+            faceCaps()
         } else if (s.dir !== 0) {
             s.t = clamp01(s.t + (s.dir * dt * 1000) / DURATION)
             applySelection(s.t)
@@ -473,10 +505,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const sr = slot.getBoundingClientRect() // the slot itself is not transformed
         const W = card.offsetWidth, H = card.offsetHeight
         // Start = the card exactly as it sits in the stack.
-        // (A card facing the viewer starts flat, at its focus size.)
-        const focused = slot.hasAttribute("data-focus")
-        const F = focused ? (narrow ? FOCUS_SCALE_NARROW : FOCUS_SCALE) : 1
-        s.card0 = { cx: sr.left + card.offsetLeft + W / 2, cy: sr.top + card.offsetTop + H / 2, w: W * F, h: H * F, z: 0, rx: focused ? 0 : PLANE.rx, rz: focused ? 0 : PLANE.rz, persp: PLANE.persp }
+        s.card0 = { cx: sr.left + card.offsetLeft + W / 2, cy: sr.top + card.offsetTop + H / 2, w: W, h: H, z: 0, rx: PLANE.rx, rz: PLANE.rz, persp: PLANE.persp }
         // End = facing the viewer, 16:9, a little right of centre on wide screens (room for the type).
         const portrait = vh > vw * 1.15 // tablets held upright: use the width, not the height
         const wf = narrow ? vw * 0.92 : portrait ? Math.min(vw * 0.8, 900) : Math.min(vw * 0.62, 880, (vh * 0.62) / RATIO_FRONT)
@@ -484,11 +513,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const cx1 = narrow ? vw / 2 : vw * 0.55
         const cy1 = narrow ? Math.max(hf / 2 + 72, vh * 0.3) : vh * 0.5
         s.card1 = { cx: cx1, cy: cy1, w: wf, h: hf, z: 0, rx: 0, rz: 0, persp: 1400 }
-        // Captions. Start anchor = the stack caption's bottom-left (its skew keeps that point fixed).
-        const sk0 = narrow || focused ? 0 : SKEW
-        const capR = cap.getBoundingClientRect() // a focused caption faces the viewer: its box is its pose
-        const ax0 = focused ? capR.left : sr.left + cap.offsetLeft
-        const ay0 = focused ? capR.bottom : sr.top + cap.offsetTop + cap.offsetHeight
+        // Captions. Start anchor = the stack caption's bottom-left (its skew keeps that point fixed);
+        // start skew = where faceCaps has turned it.
+        const sk0 = narrow ? 0 : s.capSk.get(picked) ?? SKEW
+        const ax0 = sr.left + cap.offsetLeft
+        const ay0 = sr.top + cap.offsetTop + cap.offsetHeight
         const left1 = cx1 - wf / 2
         const ax1 = narrow ? left1 + wf * 0.02 : left1 - wf * 0.08
         const groupW = narrow ? wf * 0.96 : Math.min(wf * 0.8, vw - ax1 - 24)

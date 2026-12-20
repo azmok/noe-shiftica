@@ -97,6 +97,10 @@ html[data-theme="light"] #article-page .cr {
 }
 #article-page .cr-poster > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 #article-page .cr-poster img { object-fit: contain; filter: var(--cr-duo); }
+/* No loading shimmer on the hero: next/image puts it on the <img> itself (inline background-image),
+ * and through the duotone it showed as a pale box until the picture came (Azuma 2026-12-21). While it
+ * loads the box stays empty, or shows the card's picture (cardTransition's under-picture). */
+#article-page .cr-poster img { background-image: none !important; }
 #article-page .cr-poster.cr-poster-art img { object-fit: cover; filter: none; }
 /* "ページごとに読む / 全文を表示": only on the paged reader's cover (the bar has the switch otherwise) */
 #article-page .cr-cover .cr-start { grid-column: 1 / -1; margin: calc(var(--B) * 1.5) 0 0; display: none; flex-wrap: wrap; gap: 12px; }
