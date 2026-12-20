@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef } from "react"
 import { KEY, NAME_PIC, NAME_TITLE, PIC_KEY, parseHand, pathOf, returnedFromArticle, type Hand, type HandPic } from "./shared"
+import { InPageReader, canReadInPage } from "./inPageReader"
 
 /* The browser's types are newer than this project's lib.dom: only what is used here. */
 interface VT { finished: Promise<void>; skipTransition(): void }
@@ -66,6 +67,8 @@ export function useListTransition(api: ListTransition) {
     useEffect(() => { apiRef.current = api })
     const leavingRef = useRef(false)
     const rulesRef = useRef<HTMLScriptElement | null>(null)
+    /** The open card's article, read in place over the list (inPageReader.ts). */
+    const readerRef = useRef<InPageReader | null>(null)
 
     const name = useCallback((on: boolean, which: { pic?: boolean; title?: boolean } = { pic: true, title: true }) => {
         const { pic, title } = apiRef.current.parts()
@@ -83,6 +86,14 @@ export function useListTransition(api: ListTransition) {
         if (!to) return
         write({ list: pathOf(location.href) ?? location.pathname, to, slug, at: Date.now() })
         dropRules()
+        readerRef.current?.dispose()
+        readerRef.current = null
+        // Read in place (Azuma 2026-12-21): the article loads now, behind the list, and Back plays the
+        // way in backwards. Otherwise (and for a reload of the article) the cross-document morph below.
+        if (canReadInPage()) {
+            readerRef.current = new InPageReader(href, { parts: () => apiRef.current.parts(), returned: () => apiRef.current.close() })
+            return
+        }
         // Chromium: render the article in the background, so the morph does not wait for the network.
         if (typeof HTMLScriptElement !== "undefined" && "supports" in HTMLScriptElement && HTMLScriptElement.supports("speculationrules")) {
             const s = document.createElement("script")
@@ -95,12 +106,22 @@ export function useListTransition(api: ListTransition) {
 
     const closed = useCallback(() => {
         dropRules()
+        readerRef.current?.dispose()
+        readerRef.current = null
         leavingRef.current = false
         name(false)
     }, [dropRules, name])
 
     const leaving = useCallback((e: React.MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+        const reader = readerRef.current
+        if (reader?.usable) {
+            e.preventDefault()
+            e.stopPropagation()
+            e.nativeEvent.stopImmediatePropagation()
+            void reader.enter()
+            return
+        }
         leavingRef.current = true
         name(true)
         const h = read()
@@ -144,6 +165,13 @@ export function useListTransition(api: ListTransition) {
             name(false)
             apiRef.current.close()
         }
+        // Forward again onto an article that was read in place: the list cannot show it any more,
+        // so load the article as a page of its own (its URL is already in the address bar).
+        const onPop = (ev: PopStateEvent) => {
+            const st = ev.state as { ljReader?: unknown } | null
+            if (st && typeof st.ljReader === "string" && !readerRef.current?.active && pathOf(location.href) === st.ljReader) location.reload()
+        }
+        addEventListener("popstate", onPop)
         addEventListener("pageswap", onSwap)
         addEventListener("pagereveal", onReveal)
         addEventListener("pageshow", onShow)
@@ -154,6 +182,9 @@ export function useListTransition(api: ListTransition) {
             apiRef.current.reveal(h.slug)
         }
         return () => {
+            removeEventListener("popstate", onPop)
+            readerRef.current?.dispose()
+            readerRef.current = null
             removeEventListener("pageswap", onSwap)
             removeEventListener("pagereveal", onReveal)
             removeEventListener("pageshow", onShow)
