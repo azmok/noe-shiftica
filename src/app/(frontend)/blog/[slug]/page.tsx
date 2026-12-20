@@ -11,6 +11,7 @@ import { BlogPostingJsonLd } from "../../components/BlogPostingJsonLd";
 import { findAdjacentPosts, findPublishedPost } from "@/lib/postQueries";
 import { resolveCanonical } from "@/lib/canonical";
 import { Metadata } from "next";
+import { posterArtForPost } from "@/plugins/posterArt";
 
 // CDN TTL. revalidatePath() refreshes the ISR cache but does NOT purge the App Hosting
 // CDN edge (verified 2026-10-04: Age kept growing after /api/revalidate). Without this the
@@ -198,12 +199,12 @@ export default async function BlogPostPage({
         : { prevPost: null, nextPost: null };
 
     return (
-        <div className="min-h-screen bg-background-void selection:bg-neu-primary/30 selection:text-background-void flex flex-col font-sans antialiased relative overflow-clip">
+        <div className="nt-scope min-h-screen bg-background-void selection:bg-neu-primary/30 selection:text-background-void flex flex-col font-sans antialiased relative overflow-clip">
             {/* Premium Depth Background: static radial gradients. The previous blurred,
                 pulsing blobs + full-screen SVG noise (mix-blend-overlay) left iPhone Safari
                 on a black screen while loading and while scrolling to in-page links. */}
             <div
-                className="fixed inset-0 z-0 pointer-events-none"
+                className="nt-glow fixed inset-0 z-0 pointer-events-none"
                 style={{
                     backgroundImage: [
                         "radial-gradient(circle at 10% 10%, rgb(204 221 0 / 0.07), transparent 35%)",
@@ -214,7 +215,7 @@ export default async function BlogPostPage({
             />
 
             <BlogPostingJsonLd post={post} basePath="/blog" />
-            <PostArticle post={post} prevPost={prevPost} nextPost={nextPost} />
+            <PostArticle post={post} prevPost={prevPost} nextPost={nextPost} fallbackArt={await posterArtForPost(post)} />
 
             {/* GLOBAL FAILSAFE: Force visibility for any images stuck at opacity: 0 */}
             <Script
