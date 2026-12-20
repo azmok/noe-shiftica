@@ -4,7 +4,7 @@ General（`/blog/<slug>`）の記事を最後まで読んだところで、「�
 
 - 向きは左（あずま 2026-12-21 ポップアップ「左へスワイプ」）。章のページめくりと同じ向き。最後のページの右スワイプは今までどおり「前のページ」。
 - 指示書：ai-brains `projects/noe-shiftica/handoff/prompts/2026-12-21-gpt-journal-wave.md`。見本の絵（03 Elastic・04 Wave）は構図の参考だけで、画面には出さない（線は毎フレーム描く）。
-- `/dev` とプレビューでは動かない（`PostArticle.tsx` の `waveOn`）。一覧の中で記事を読む枠（cardTransition の inPageReader、iframe）の中でも動かない：そこでは枠のリンクの扱いでタブごと次の記事へ行く。
+- `/dev` とプレビューでは動かない（`PostArticle.tsx` の `waveOn`）。一覧の中で記事を読む枠（cardTransition の inPageReader、iframe）の中では動く（2026-12-21 から）：枠の中で次の記事へ移り、履歴の1回とアドレスは一覧の側が持つ。戻る・進むは枠の中で 026↔027 を行き来し、最初の記事から戻ると一覧へ（約束は `src/plugins/shared/readerBridge.ts`）。ほかの枠の中では動かない。
 
 ## 流れ（時間は放した瞬間から。値は `wave.ts` の `TIMING`）
 | いつ | 何が起きる |
