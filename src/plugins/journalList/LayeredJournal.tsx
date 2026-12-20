@@ -70,6 +70,10 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const wireVRef = useRef<HTMLDivElement>(null)
 
     const [picked, setPicked] = useState<number | null>(null)
+    /** The picture the stack card already shows: the opened card starts with it under the sharp one. */
+    const [pickedUnder, setPickedUnder] = useState<Under | null>(null)
+    /** Large pictures asked for ahead of a tap (kept so the cache holds them). */
+    const prefetched = useRef(new Map<string, HTMLImageElement>())
     const [indexOpen, setIndexOpen] = useState(false)
 
     useBakedArt(colRef, DUOS)
@@ -220,6 +224,18 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                 img.removeAttribute("data-lj-defer")
             }
         })
+        // The sharp picture the opened card uses, fetched while its card is on screen (Azuma
+        // 2026-12-20), so a tap usually finds it ready.
+        col.querySelectorAll<HTMLImageElement>("img[data-lj-hi]").forEach((img) => {
+            const j = Number(img.closest("[data-lj-slot]")?.getAttribute("data-lj-slot"))
+            const url = img.getAttribute("data-lj-hi") || ""
+            if (!url || j < i - BEHIND || j > i + AHEAD || prefetched.current.has(url)) return
+            const im = new Image()
+            im.decoding = "async"
+            if (corsOk(url)) im.crossOrigin = "anonymous" // the same request mode as the opened card's
+            im.src = url
+            prefetched.current.set(url, im)
+        })
     }, [])
 
     /* ---------- selection pose at timeline t ---------- */
@@ -329,6 +345,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         s.savedFocus = from
         s.target = s.display // freeze the rendered pose, not the raw scroll input
         if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; s.last = 0 }
+        const shown = colRef.current?.querySelector<HTMLImageElement>(`[data-lj-slot="${i}"] img.lj-photo`)
+        const src = shown && !shown.hasAttribute("data-lj-defer") && shown.complete && shown.naturalWidth > 0 ? shown.currentSrc || shown.src : ""
+        setPickedUnder(src ? { src, baked: shown!.hasAttribute("data-baked") } : null)
         setPicked(i)
     }, [])
 
@@ -402,10 +421,25 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         rootRef.current?.setAttribute("data-lj-ready", "")
         // Smooth scrolling for wheel, trackpad and touch (Azuma 2026-12-20: "ぬるぬる"). The page
         // itself scrolls; the browser moves it on the GPU. Panels with their own scroll keep it.
-        const lenis = new Lenis({
-            autoRaf: true, lerp: 0.085, syncTouch: true, syncTouchLerp: 0.075, smoothKeyboard: true,
-            respectReducedMotion: true,
-            prevent: (node) => !!node.closest?.(".lj-index, .sn-panel, .sn-coach, [data-lenis-prevent]"),
+        const PREVENT = ".lj-index, .sn-panel, .sn-coach, [data-lenis-prevent]"
+        // Lenis follows a finger 1:1 while it is down (only the glide after it lifts is eased), so on a
+        // phone the page did not feel smooth (Azuma 2026-12-20, iPhone). Here a drag is eased too: the
+        // page trails the finger a little and settles, like the wheel. The glide stays Lenis's own.
+        // Reduced motion is not honoured on purpose (Azuma's rule: motion never stops).
+        const DRAG_LERP = 0.16
+        let lenis: Lenis | null = null
+        lenis = new Lenis({
+            autoRaf: true, lerp: 0.085, syncTouch: true, syncTouchLerp: 0.06, touchInertiaExponent: 1.75, smoothKeyboard: true,
+            respectReducedMotion: false,
+            prevent: (node) => !!node.closest?.(PREVENT),
+            virtualScroll: ({ deltaX, deltaY, event }) => {
+                if (event.type !== "touchmove" || !lenis || lenis.isStopped) return true
+                if (Math.abs(deltaX) > Math.abs(deltaY)) return true
+                if ((event.target as Element | null)?.closest?.(PREVENT)) return true
+                if (event.cancelable) event.preventDefault()
+                lenis.scrollTo(lenis.targetScroll + deltaY, { lerp: DRAG_LERP, programmatic: false })
+                return false
+            },
         })
         s.lenis = lenis
         s.target = s.display = window.scrollY
@@ -566,7 +600,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                 <div ref={frontRef} className="lj-front" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
                     {pickedPost && picked != null && (
                         <div role="dialog" aria-modal="true" aria-labelledby="lj-f-title" className="lj-front-in" onClick={(e) => { if (e.target === e.currentTarget) close() }}>
-                            <CardPlane post={pickedPost} fallback={fallbackArt[pickedPost.slug]}>
+                            <CardPlane post={pickedPost} fallback={fallbackArt[pickedPost.slug]} under={pickedUnder}>
                                 {/* The whole picture opens the article (Azuma 2026-12-20); the dark around it closes. */}
                                 <a className="lj-front-link" href={`${basePath}/${pickedPost.slug}`} data-lj-link aria-label={`${pickedPost.title} を読む`} />
                                 <button type="button" className="lj-close" aria-label="Close" data-lj-ui data-lj-close onClick={close}>
@@ -606,13 +640,23 @@ function DuoFilter({ id, duo }: { id: string; duo: Duo }) {
 }
 
 /* ---------- the picture plane (grid, crosses, duotone art) ---------- */
-function CardPlane({ post, fallback, browse, defer, children }: { post: JournalPost; fallback?: string; browse?: boolean; defer?: boolean; children?: React.ReactNode }) {
+type Under = { src: string; baked: boolean }
+
+/** Storage pictures are fetched in CORS mode everywhere (stack, prefetch, opened card), so a picture
+ *  already loaded for one is taken from the cache by the others instead of downloaded again. */
+const corsOk = (url: string) => canReadPixels(url, process.env.NEXT_PUBLIC_SERVER_URL || "https://noe-shiftica.com")
+
+function CardPlane({ post, fallback, browse, defer, under, children }: { post: JournalPost; fallback?: string; browse?: boolean; defer?: boolean; under?: Under | null; children?: React.ReactNode }) {
     const img = pickImage(post, !browse)
     // The stack's pictures get the duotone baked in (useBakedArt), which needs CORS-readable pixels.
-    const bakeable = browse && img && canReadPixels(img.url, process.env.NEXT_PUBLIC_SERVER_URL || "https://noe-shiftica.com")
+    const bakeable = browse && img && corsOk(img.url)
+    const hi = browse && img ? pickImage(post, true) : null
     const art = img ? (
-        <img src={defer ? undefined : img.url} data-lj-defer={defer ? img.url : undefined} alt="" decoding="async" className="lj-photo"
-            crossOrigin={bakeable ? "anonymous" : undefined} data-lj-bake={bakeable ? "" : undefined} />
+        browse ? (
+            <img src={defer ? undefined : img.url} data-lj-defer={defer ? img.url : undefined} alt="" decoding="async" className="lj-photo"
+                crossOrigin={bakeable ? "anonymous" : undefined} data-lj-bake={bakeable ? "" : undefined}
+                data-lj-hi={hi && hi.url !== img.url ? hi.url : undefined} />
+        ) : <FrontArt url={img.url} under={under} />
     ) : fallback ? <img src={fallback} alt="" loading={browse ? "lazy" : "eager"} decoding="async" className="lj-poster" /> : null
     return (
         <div className="lj-card" style={browse ? { transform: cardBrowseCss() } : undefined}>
@@ -688,5 +732,31 @@ function IndexPanel({ posts, basePath, tags, activeTag, onClose }: {
                 </section>
             </div>
         </div>
+    )
+}
+
+/**
+ * The opened card's picture: the stack card's own picture underneath from the first frame (so the
+ * card never stands up empty), and the sharp one fading in over it once it is loaded and decoded
+ * (Azuma 2026-12-20). Only the top one fades: two opposite fades would dim the card half-way.
+ */
+function FrontArt({ url, under }: { url: string; under?: Under | null }) {
+    const [ready, setReady] = useState(false)
+    const ref = useRef<HTMLImageElement>(null)
+    const done = useCallback(() => {
+        const im = ref.current
+        if (!im) return
+        ;(im.decode ? im.decode() : Promise.resolve()).catch(() => {}).then(() => setReady(true))
+    }, [])
+    useEffect(() => {
+        const im = ref.current
+        if (im?.complete && im.naturalWidth > 0) done()
+    }, [done])
+    return (
+        <>
+            {under && under.src !== url && <img src={under.src} alt="" className="lj-photo" data-baked={under.baked ? "" : undefined} />}
+            <img ref={ref} src={url} alt="" decoding="async" onLoad={done} crossOrigin={corsOk(url) ? "anonymous" : undefined}
+                className={under && under.src !== url ? "lj-photo lj-hi" : "lj-photo"} data-ready={ready ? "" : undefined} />
+        </>
     )
 }
