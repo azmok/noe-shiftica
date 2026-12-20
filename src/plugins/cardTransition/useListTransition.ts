@@ -72,6 +72,11 @@ export function useListTransition(api: ListTransition) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
         leavingRef.current = true
         name(true)
+        // No page-load bar over the morph (Azuma 2026-12-20: seamless without it). nextjs-toploader
+        // starts on any link click at `document`; React's listener there runs first, so stopping the
+        // rest of `document`'s listeners keeps it quiet. The link itself still navigates.
+        e.stopPropagation()
+        e.nativeEvent.stopImmediatePropagation()
     }, [name])
 
     useEffect(() => {
