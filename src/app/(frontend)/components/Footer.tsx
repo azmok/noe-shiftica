@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Twitter, Github, Linkedin, Mail } from "lucide-react";
 import { BrandMark } from "@/plugins/brandGraphics/BrandMark";
+import { HowToUseButton } from "@/plugins/siteNav/HowToUseButton";
 
 interface FooterProps {
   variant?: "landing" | "blog";
@@ -91,6 +92,15 @@ export function Footer({ variant = "landing" }: FooterProps) {
                   </Link>
                 </li>
               ))}
+              {/* Shows the first-visit guide for the hidden menu again (Azuma 2026-12-20). */}
+              <li>
+                <HowToUseButton
+                  className={`text-[12px] leading-[16px] transition-colors font-light rounded-full inline-block -ml-3 px-[13px] py-[5px] cursor-pointer bg-transparent border-0 ${isBlog
+                    ? "text-white/60 hover:text-(--color-neu-primary)"
+                    : "text-white/60 hover:text-white"
+                    }`}
+                />
+              </li>
             </ul>
           </div>
 

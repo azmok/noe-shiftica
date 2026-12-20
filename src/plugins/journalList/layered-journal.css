@@ -313,5 +313,12 @@ html:has(.lj) .sn-field { color: var(--sn-ink2); }
 html:has(.lj) .sn-kind { color: var(--sn-ink2); }
 html:has(.lj) .sn-root a:focus-visible, html:has(.lj) .sn-root button:focus-visible { outline-color: #F7D700; }
 /* The bookmark (しおり): a flat yellow tab. */
-html:has(.lj) .sn-bookmark { background: #F7D700; border-radius: 0; box-shadow: none; outline: 1.5px solid rgb(17 17 17 / .55); outline-offset: -1.5px; }
-html:has(.lj) .sn-bookmark::after { border-color: #111; }
+/* The sphere the nav grows from (siteNav navMorph, a child of body): the nav's paper and ink here. */
+html:has(.lj) .sn-orb {
+    background: radial-gradient(120% 120% at 32% 26%, rgb(255 255 255 / .16), rgb(255 255 255 / 0) 46%), #14132A;
+    border: 1.5px solid #E3E3E3; box-shadow: 0 10px 30px rgb(0 0 0 / .3);
+}
+html[data-theme="light"]:has(.lj) .sn-orb {
+    background: radial-gradient(120% 120% at 32% 26%, rgb(255 255 255 / .9), rgb(255 255 255 / 0) 46%), #FBFAFF;
+    border-color: #111111; box-shadow: 0 10px 30px rgb(17 17 17 / .16);
+}

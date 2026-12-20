@@ -4,7 +4,10 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BadgeJapaneseYen, Code2, FileText, Home, LayoutGrid, MessageCircle, PenLine, Search, User, X } from "lucide-react"
-import { activeTab, blogSection, docHref, hideNavOn, nextHidden, searchDocs, swipeX, type SearchDoc } from "./search"
+import { activeTab, blogSection, docHref, hideNavOn, searchDocs, type SearchDoc } from "./search"
+import { isBlankPoint, isDoubleTap, type Tap } from "./blankTap"
+import { playMorph, type Point } from "./navMorph"
+import { COACH_EVENT, COACH_KEY, NavCoach } from "./NavCoach"
 import "./siteNav.css"
 import { BrandMark } from "@/plugins/brandGraphics/BrandMark"
 
@@ -12,9 +15,10 @@ import { BrandMark } from "@/plugins/brandGraphics/BrandMark"
 // Phone and portrait screens (iPad upright too): a vertical rail at the bottom-left ("B. Left Rail").
 // Landscape screens of 768px or more (PC, iPad sideways): the same look as one bar at the bottom,
 // a little left of center on the page grid, with the bookmark at the bottom edge.
-// Both open and close the same way. Every page opens with the nav hidden: only a bookmark peeks
-// out of the edge. Only a tap on the bookmark opens it. Any scroll, a tap / click / swipe outside
-// the nav, or a left swipe on the rail closes it again.
+// Every page opens with the nav hidden (nothing shows). A double tap / double click on an empty part
+// of the page grows it out of a small sphere at that point; the same gesture again sends it back
+// into a sphere that shrinks away there (Azuma 2026-12-20). Esc and page changes hide it too.
+// First visit: a guide (NavCoach) shows the gesture and stays until the visitor really does it.
 // Both: Blog opens a small panel with General (/blog) and Dev (/dev).
 // Search turns the nav into an input at the bottom; results show above it.
 
@@ -52,6 +56,15 @@ function loadIndex(): Promise<SearchDoc[] | null> {
             return null
         })
     return indexPromise
+}
+
+/** The nav shape on screen now: the rail (phone, portrait) or the bar (landscape). */
+function shownNav(root: HTMLElement | null): HTMLElement | null {
+    return Array.from(root?.querySelectorAll<HTMLElement>(".sn-rail, .sn-deskbar") ?? []).find((el) => getComputedStyle(el).display !== "none") ?? null
+}
+function navCenter(root: HTMLElement | null): Point {
+    const r = shownNav(root)?.getBoundingClientRect()
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
 }
 
 const isTyping = (el: Element | null) =>
@@ -163,119 +176,107 @@ export function SiteNav() {
         return () => document.removeEventListener("pointerdown", onDown)
     }, [blogOpen])
 
-    // Phone rail closes on any scroll (up or down, 6px or more). Scrolling never opens it.
-    useEffect(() => {
-        let lastY = window.scrollY
-        let raf = 0
-        const onScroll = () => {
-            cancelAnimationFrame(raf)
-            raf = requestAnimationFrame(() => {
-                const y = Math.max(0, window.scrollY)
-                if (!nextHidden(lastY, y)) return
-                lastY = y
-                setHidden(true)
-                setBlogOpen(false)
-            })
-        }
-        window.addEventListener("scroll", onScroll, { passive: true })
-        return () => {
-            cancelAnimationFrame(raf)
-            window.removeEventListener("scroll", onScroll)
-        }
-    }, [])
-
     useEffect(() => {
         live.current = { isHidden: hidden && !open && !blogOpen, open }
     })
 
-    // A tap, click or swipe anywhere outside the nav closes the rail (the start of the touch is enough).
-    // The tap still reaches what it landed on. Not while searching: the search has its own close.
-    useEffect(() => {
-        const onDown = (e: PointerEvent) => {
-            if (live.current.open || live.current.isHidden) return
-            if (rootRef.current?.contains(e.target as Node)) return
-            setHidden(true)
+    /* ---------- show / hide: the sphere morph ---------- */
+    const busy = useRef(false)
+    const lastPoint = useRef<Point | null>(null)
+    const visibleNav = useCallback(() => shownNav(rootRef.current), [])
+    const [coach, setCoach] = useState<null | "try" | "done">(null)
+    const coachRef = useRef(coach)
+    useEffect(() => { coachRef.current = coach })
+    const showAt = useCallback((p: Point) => {
+        const nav = visibleNav()
+        if (busy.current) return
+        lastPoint.current = p
+        if (!nav) { setHidden(false); return }
+        busy.current = true
+        playMorph("in", p, nav, () => setHidden(false)).then(() => { busy.current = false })
+        if (coachRef.current === "try") {
+            try { localStorage.setItem(COACH_KEY, "done") } catch { /* private mode */ }
+            setCoach("done")
+            window.setTimeout(() => setCoach(null), 2600)
         }
-        document.addEventListener("pointerdown", onDown, { capture: true })
-        return () => document.removeEventListener("pointerdown", onDown, { capture: true })
-    }, [])
+    }, [visibleNav])
+    const hideAt = useCallback((p: Point) => {
+        const nav = visibleNav()
+        if (busy.current) return
+        const done = () => { setHidden(true); setBlogOpen(false) }
+        if (!nav) { done(); return }
+        busy.current = true
+        playMorph("out", p, nav, done).then(() => { busy.current = false })
+    }, [visibleNav])
+    const toggleAt = useCallback((p: Point) => {
+        if (live.current.open) return
+        if (live.current.isHidden) showAt(p)
+        else hideAt(p)
+    }, [showAt, hideAt])
 
-    // A left swipe on the rail itself also pushes it away; the rail follows the finger while dragging.
+    // Double tap (touch / pen) or double click (mouse) on an empty part of the page.
     useEffect(() => {
-        type Drag = { x0: number; y0: number; t0: number; axis: "x" | "y" | null }
-        let d: Drag | null = null
-        let swallowClickUntil = 0
-        const rail = () => rootRef.current?.querySelector<HTMLElement>(".sn-rail") ?? null
-        const travel = (el: HTMLElement) => el.offsetWidth + 28 // matches translateX(calc(-100% - 28px))
-        const release = (el: HTMLElement | null) => {
-            delete rootRef.current?.dataset.drag
-            if (!el) return
-            el.style.transform = ""
-            el.style.opacity = ""
+        let prev: Tap | null = null
+        let down: Tap | null = null
+        let lastTouch = -1e9
+        const onDown = (e: PointerEvent) => {
+            if (e.pointerType === "mouse") return
+            lastTouch = e.timeStamp
+            down = { t: e.timeStamp, x: e.clientX, y: e.clientY }
         }
-        const onStart = (e: TouchEvent) => {
-            d = null
-            if (e.touches.length !== 1 || live.current.isHidden || live.current.open) return
-            if (!(e.target as Element).closest(".sn-rail")) return
-            const t = e.touches[0]
-            d = { x0: t.clientX, y0: t.clientY, t0: Date.now(), axis: null }
+        const onUp = (e: PointerEvent) => {
+            if (e.pointerType === "mouse" || !down) return
+            const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10 || e.timeStamp - down.t > 400
+            down = null
+            const cur = { t: e.timeStamp, x: e.clientX, y: e.clientY }
+            if (moved || !isBlankPoint(e.target as Element, cur.x, cur.y)) { prev = null; return }
+            if (isDoubleTap(prev, cur)) { prev = null; toggleAt(cur) }
+            else prev = cur
         }
-        const onMove = (e: TouchEvent) => {
-            if (!d) return
-            const t = e.touches[0]
-            const dx = t.clientX - d.x0
-            const dy = t.clientY - d.y0
-            if (!d.axis) {
-                if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-                d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y"
-                if (d.axis === "x") rootRef.current?.setAttribute("data-drag", "")
-            }
-            const el = rail()
-            if (d.axis !== "x" || !el) return
-            // Past the resting place the rail only gives a little (rubber band).
-            const x = dx > 0 ? Math.min(14, dx * 0.2) : dx
-            el.style.transform = `translateX(${x}px)`
-            el.style.opacity = String(Math.max(0, Math.min(1, 1 + x / travel(el))))
+        const onCancel = () => { down = null; prev = null }
+        const onDbl = (e: MouseEvent) => {
+            if (e.timeStamp - lastTouch < 1000) return // a touch double tap was handled above
+            if (!isBlankPoint(e.target as Element, e.clientX, e.clientY)) return
+            window.getSelection()?.removeAllRanges()
+            toggleAt({ x: e.clientX, y: e.clientY })
         }
-        const onEnd = (e: TouchEvent) => {
-            if (!d) return
-            const g = d
-            d = null
-            const el = rail()
-            if (g.axis !== "x" || !el) return release(el)
-            const t = e.changedTouches[0]
-            const dx = t.clientX - g.x0
-            swallowClickUntil = Date.now() + 400 // a drag is not a tap on a tab
-            const w = travel(el)
-            release(el)
-            if (swipeX(dx, t.clientY - g.y0, Date.now() - g.t0) === -1 || dx < -w * 0.4) {
-                setHidden(true)
-                setBlogOpen(false)
-            }
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape" && !live.current.isHidden && !live.current.open) hideAt(lastPoint.current ?? navCenter(rootRef.current))
         }
-        const onCancel = () => {
-            d = null
-            release(rail())
-        }
-        const onClick = (e: MouseEvent) => {
-            if (Date.now() < swallowClickUntil) {
-                e.preventDefault()
-                e.stopPropagation()
-            }
-        }
-        const root = rootRef.current
-        window.addEventListener("touchstart", onStart, { passive: true })
-        window.addEventListener("touchmove", onMove, { passive: true })
-        window.addEventListener("touchend", onEnd, { passive: true })
-        window.addEventListener("touchcancel", onCancel, { passive: true })
-        root?.addEventListener("click", onClick, { capture: true })
+        document.addEventListener("pointerdown", onDown, { passive: true, capture: true })
+        document.addEventListener("pointerup", onUp, { passive: true, capture: true })
+        document.addEventListener("pointercancel", onCancel, { passive: true, capture: true })
+        document.addEventListener("dblclick", onDbl)
+        document.addEventListener("keydown", onKey)
         return () => {
-            window.removeEventListener("touchstart", onStart)
-            window.removeEventListener("touchmove", onMove)
-            window.removeEventListener("touchend", onEnd)
-            window.removeEventListener("touchcancel", onCancel)
-            root?.removeEventListener("click", onClick, { capture: true })
+            document.removeEventListener("pointerdown", onDown, { capture: true })
+            document.removeEventListener("pointerup", onUp, { capture: true })
+            document.removeEventListener("pointercancel", onCancel, { capture: true })
+            document.removeEventListener("dblclick", onDbl)
+            document.removeEventListener("keydown", onKey)
         }
+    }, [toggleAt, hideAt])
+
+    /* ---------- first-visit guide ---------- */
+    const [touch, setTouch] = useState(false)
+    useEffect(() => {
+        const isTouch = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches
+        const show = () => { setTouch(isTouch()); setHidden(true); setBlogOpen(false); setCoach("try") }
+        window.addEventListener(COACH_EVENT, show)
+        let seen = false
+        try { seen = localStorage.getItem(COACH_KEY) === "done" } catch { seen = true }
+        let timer = 0
+        if (!seen) {
+            // Wait for the chapter reader's own first-visit guide to go first.
+            const tryShow = () => {
+                if (hideNavOn(window.location.pathname)) return
+                if (document.querySelector(".cr-coach")) { timer = window.setTimeout(tryShow, 1500); return }
+                setTouch(isTouch())
+                setCoach((c) => c ?? "try")
+            }
+            timer = window.setTimeout(tryShow, 900)
+        }
+        return () => { window.removeEventListener(COACH_EVENT, show); window.clearTimeout(timer) }
     }, [])
 
     if (hideNavOn(pathname)) return null
@@ -444,17 +445,21 @@ export function SiteNav() {
                         {blogOpen && <BlogPanel section={section} onPick={closeBlog} />}
                     </>
                 )}
+                {/* Keyboard: a "show the menu" button that appears on focus (the gesture needs a pointer). */}
                 <button
                     type="button"
-                    className="sn-handle"
-                    aria-label="メニューを出す"
+                    className="sn-skip"
                     aria-hidden={!isHidden}
                     tabIndex={isHidden ? 0 : -1}
-                    onClick={() => setHidden(false)}
+                    onClick={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect()
+                        showAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+                    }}
                 >
-                    <span className="sn-bookmark" aria-hidden="true" />
+                    メニューを出す
                 </button>
             </div>
+            {coach && <NavCoach touch={touch} done={coach === "done"} onKeyboard={() => showAt({ x: window.innerWidth / 2, y: window.innerHeight / 2 })} />}
         </>
     )
 }

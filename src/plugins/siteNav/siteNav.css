@@ -1,7 +1,8 @@
 /* Site nav (glass). All classes start with .sn-
-   Phone and portrait screens: vertical rail at the bottom-left, bookmark on the left edge.
+   Phone and portrait screens: vertical rail at the bottom-left.
    Landscape screens of 768px or more (PC, iPad sideways): the same tabs as one bar at the bottom,
-   placed on the page grid a little left of center, bookmark on the bottom edge. */
+   placed on the page grid a little left of center.
+   Hidden on every page until a double tap / double click on an empty spot (SiteNav.tsx). */
 
 body:has(.sn-root) { --sn-h: 0px; }
 /* The chapter reader's first-visit guide sits above everything; hide the nav meanwhile. */
@@ -30,18 +31,18 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-root :where(button) { font-family: inherit; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- Phone: the rail ---------- */
-/* Every page opens with the rail hidden. In: a spring from the left (slight overshoot).
-   Out: it speeds up and leaves the frame to the left, tilting a little. The transition used is
-   the one on the state being entered, so each direction gets its own easing. */
+/* Every page opens with the nav hidden. It comes and goes through the sphere (.sn-orb, navMorph.ts):
+   the nav itself only fades in where the sphere has spread into its shape, and fades out when the
+   sphere takes its place. Hidden, it keeps its box (visibility) so its place can be measured. */
 .sn-rail {
-  display: flex; flex-direction: column; gap: 3px; padding: 6px; border-radius: 24px; transform-origin: 0% 100%;
-  transition: transform 0.62s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.25s ease-out;
+  display: flex; flex-direction: column; gap: 3px; padding: 6px; border-radius: 24px;
+  transition: opacity 0.26s ease-out, visibility 0s;
 }
 .sn-root[data-hidden] .sn-rail {
-  transform: translateX(calc(-100% - 28px)) rotate(-5deg) scale(0.96); opacity: 0; pointer-events: none;
-  transition: transform 0.46s cubic-bezier(0.6, 0, 0.84, 0.3), opacity 0.2s ease-in 0.26s;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.14s ease-in, visibility 0s linear 0.14s;
 }
-/* The items follow the rail in, one after another. */
+/* The items follow, one after another. */
 .sn-rail > * { transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.3s ease-out; }
 .sn-rail > :nth-child(2) { transition-delay: 30ms; }
 .sn-rail > :nth-child(3) { transition-delay: 60ms; }
@@ -49,7 +50,7 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-rail > :nth-child(5) { transition-delay: 110ms; }
 .sn-rail > :nth-child(6) { transition-delay: 130ms; }
 .sn-rail > :nth-child(7) { transition-delay: 150ms; }
-.sn-root[data-hidden] .sn-rail > * { transform: translateX(-14px); opacity: 0; transition: transform 0.3s ease-in, opacity 0.2s ease-in; }
+.sn-root[data-hidden] .sn-rail > * { transform: translateY(6px); opacity: 0; transition: transform 0.14s ease-in, opacity 0.12s ease-in; }
 .sn-tab {
   width: 54px; height: 52px; padding: 0; border: 0; border-radius: 16px; background: transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
@@ -63,35 +64,6 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 .sn-tab-cta:hover { background: #e8ff6a; color: #050505; }
 .sn-sep { height: 1px; margin: 2px 10px; background: rgba(255, 255, 255, 0.14); }
 
-/* The bookmark (しおり) peeking out of the left edge while the rail is away: a tall rectangle with
-   softly rounded corners, its left part tucked behind the screen edge. Tap it to open the rail.
-   It shows only 15px so it stays clear of text: the narrowest page padding on phones is 16px
-   (articles, services), which leaves 1px between the two. The tap area stops at 22px for the same reason. */
-.sn-handle {
-  position: absolute; left: -10px; bottom: 150px; width: 22px; height: 88px; padding: 0; border: 0; background: none;
-  opacity: 0; transform: translateX(-100%); pointer-events: none;
-  transition: transform 0.25s ease-in, opacity 0.15s ease-in;
-}
-.sn-bookmark {
-  position: absolute; left: -8px; top: 10px; width: 23px; height: 68px; border-radius: 8px;
-  background: linear-gradient(90deg, #b4c400, #ccdd00 55%, #dcee2a);
-  box-shadow: 1px 2px 6px rgba(0, 0, 0, 0.4), inset -1px 0 0 rgba(255, 255, 255, 0.35);
-}
-.sn-bookmark::after {
-  content: ""; position: absolute; left: 10px; top: 30px; width: 6px; height: 6px;
-  border-top: 2px solid #050505; border-right: 2px solid #050505; transform: rotate(45deg);
-}
-.sn-root[data-hidden] .sn-handle {
-  opacity: 1; transform: none; pointer-events: auto;
-  transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1) 0.3s, opacity 0.25s ease-out 0.3s;
-}
-/* A short brightening to catch the eye, without moving or glowing onto the text. */
-.sn-root[data-hidden] .sn-bookmark { animation: sn-peek 1.6s ease-in-out 1s 2; }
-@keyframes sn-peek { 0%, 60%, 100% { filter: none; } 30% { filter: brightness(1.3); } }
-/* While a finger drags the rail, it follows the finger (inline transform) with no transition. */
-.sn-rail { touch-action: pan-y; }
-.sn-root[data-drag] .sn-rail, .sn-root[data-drag] .sn-rail > * { transition: none; }
-.sn-root[data-drag] .sn-rail > * { transform: none; opacity: 1; }
 
 /* Blog → General / Dev. Phone: to the right of the Blog tab. */
 .sn-sub {
@@ -156,12 +128,12 @@ body:has(.cr-coach) .sn-scrim { display: none; }
   .sn-root .sn-deskbar { display: flex; }
 
   .sn-deskbar {
-    align-items: center; gap: 4px; padding: 6px; border-radius: 26px; transform-origin: 50% 100%;
-    transition: transform 0.62s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.25s ease-out;
+    align-items: center; gap: 4px; padding: 6px; border-radius: 26px;
+    transition: opacity 0.26s ease-out, visibility 0s;
   }
   .sn-root[data-hidden] .sn-deskbar {
-    transform: translateY(calc(100% + 40px)) scale(0.96); opacity: 0; pointer-events: none;
-    transition: transform 0.46s cubic-bezier(0.6, 0, 0.84, 0.3), opacity 0.2s ease-in 0.26s;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.14s ease-in, visibility 0s linear 0.14s;
   }
   .sn-deskbar > * { transition: transform 0.5s cubic-bezier(0.16, 1.28, 0.3, 1), opacity 0.3s ease-out; }
   .sn-deskbar > :nth-child(3) { transition-delay: 30ms; }
@@ -170,7 +142,7 @@ body:has(.cr-coach) .sn-scrim { display: none; }
   .sn-deskbar > :nth-child(6) { transition-delay: 110ms; }
   .sn-deskbar > :nth-child(8) { transition-delay: 130ms; }
   .sn-deskbar > :nth-child(9) { transition-delay: 150ms; }
-  .sn-root[data-hidden] .sn-deskbar > * { transform: translateY(14px); opacity: 0; transition: transform 0.3s ease-in, opacity 0.2s ease-in; }
+  .sn-root[data-hidden] .sn-deskbar > * { transform: translateY(6px); opacity: 0; transition: transform 0.14s ease-in, opacity 0.12s ease-in; }
   .sn-deskbar .sn-tab { width: 64px; height: 56px; font-size: 10.5px; gap: 4px; }
   .sn-deskbar .sn-tab:hover { color: #f2f2f2; background: rgba(255, 255, 255, 0.06); }
   .sn-deskbar .sn-tab[aria-current="page"] { background: rgba(255, 255, 255, 0.12); color: #ccdd00; }
@@ -182,13 +154,6 @@ body:has(.cr-coach) .sn-scrim { display: none; }
   .sn-brand span { color: #ccdd00; }
   .sn-brand[aria-current="page"] { color: #fff; }
 
-  /* The bookmark on the bottom edge: a wide rounded rectangle, 15px of it above the screen edge. */
-  .sn-handle {
-    position: relative; left: auto; bottom: auto; width: 88px; height: 22px;
-    margin-bottom: calc(-22px - env(safe-area-inset-bottom, 0px)); transform: translateY(100%);
-  }
-  .sn-bookmark { left: 10px; top: 7px; width: 68px; height: 23px; background: linear-gradient(180deg, #dcee2a, #ccdd00 45%, #b4c400); box-shadow: -1px -2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-  .sn-bookmark::after { left: 31px; top: 5px; transform: rotate(-45deg); }
 
   /* Search: results above, the field and close button below, both centered on the bar's column. */
   .sn-panel { grid-row: 1; margin-bottom: 10px; width: min(640px, calc(100vw - 48px)); box-sizing: border-box; }
@@ -207,7 +172,70 @@ body:has(.cr-coach) .sn-scrim { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .sn-rail, .sn-rail > *, .sn-root[data-hidden] .sn-rail, .sn-root[data-hidden] .sn-rail > *,
   .sn-deskbar, .sn-deskbar > *, .sn-root[data-hidden] .sn-deskbar, .sn-root[data-hidden] .sn-deskbar > *,
-  .sn-handle, .sn-root[data-hidden] .sn-handle, .sn-tab { transition: none; }
-  .sn-bookmark { animation: none !important; }
+  .sn-tab { transition: none; }
   .sn-sub, .sn-subitem, .sn-panel { animation: none; opacity: 1; }
 }
+
+/* ---------- The sphere that becomes the nav (navMorph.ts animates its box) ---------- */
+.sn-orb {
+  position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 130; pointer-events: none;
+  background:
+    radial-gradient(120% 120% at 32% 26%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 46%),
+    radial-gradient(140% 140% at 70% 80%, rgba(204, 221, 0, 0.16), rgba(204, 221, 0, 0) 55%),
+    #1a1a1d;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  will-change: left, top, width, height, border-radius, opacity;
+}
+
+/* Double tapping the page must not zoom it (pinch zoom stays). */
+html:has(.sn-root) { touch-action: manipulation; }
+
+/* Keyboard: the gesture needs a pointer, so a button appears on focus. */
+.sn-skip {
+  position: fixed; left: 12px; top: 12px; z-index: 101; padding: 10px 16px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: #1a1a1d; color: #f2f2f2; font-size: 14px;
+  transform: translateY(-160%); pointer-events: none;
+}
+.sn-skip:focus-visible { transform: none; pointer-events: auto; }
+
+/* ---------- First-visit guide (NavCoach.tsx) ---------- */
+.sn-coach {
+  position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px;
+  background: rgba(6, 6, 9, 0.58); outline: none; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  animation: sn-coach-in 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.6s ease 1.8s;
+  font-family: var(--font-sans, system-ui), system-ui, sans-serif; color: #f2f2f2;
+}
+/* Done: the menu (z 100) shows above the guide, which clears its veil and then fades. */
+.sn-coach[data-done] { z-index: 99; opacity: 0; pointer-events: none; background: rgba(6, 6, 9, 0); transition: background-color 0.3s ease, opacity 0.7s ease 1.2s; }
+.sn-coach-card {
+  width: min(380px, 100%); padding: 22px 22px 20px; border-radius: 26px; box-sizing: border-box;
+  background: rgba(20, 20, 22, 0.86); border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+.sn-coach-art { display: block; width: 100%; height: auto; margin: 0 0 16px; }
+.sn-ca-screen { fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.2; }
+.sn-ca-lines rect { fill: rgba(255, 255, 255, 0.16); }
+.sn-ca-ripple { fill: none; stroke: #ccdd00; stroke-width: 1.6; }
+.sn-ca-orb { fill: #2a2a2e; stroke: rgba(204, 221, 0, 0.7); stroke-width: 1.2; }
+.sn-ca-items circle { fill: #ccdd00; }
+.sn-ca-tip { fill: rgba(255, 255, 255, 0.9); }
+.sn-ca-finger { fill: rgba(255, 255, 255, 0.18); }
+.sn-ca-cursor { fill: #f2f2f2; stroke: #111; stroke-width: 1.2; stroke-linejoin: round; }
+.sn-coach-kicker { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #ccdd00; }
+.sn-coach-title { margin: 0 0 10px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.sn-coach-text { margin: 0 0 12px; font-size: 14.5px; line-height: 1.7; color: #d6d6d6; }
+.sn-coach-text b { color: #fff; }
+.sn-coach-try {
+  margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: rgba(204, 221, 0, 0.12);
+  color: #e8ff6a; font-size: 13.5px; font-weight: 600; line-height: 1.5;
+  animation: sn-coach-pulse 2.4s ease-in-out 1.2s infinite;
+}
+.sn-coach-note { margin: 0; font-size: 12px; line-height: 1.6; color: #9a9a9a; }
+@keyframes sn-coach-in { from { opacity: 0; } }
+@keyframes sn-coach-pulse { 0%, 100% { background: rgba(204, 221, 0, 0.12); } 50% { background: rgba(204, 221, 0, 0.22); } }
+/* The guide is shown in every motion setting (Azuma 2026-12-06): only the pulse rests. */
+@media (prefers-reduced-motion: reduce) { .sn-coach-try { animation: none; } }
+
