@@ -23,6 +23,27 @@ const sanitizeBaseName = (raw: string): string =>
     .replace(/^\.+/, '')
     .trim()
 
+const EXT_BY_MIME: Record<string, string> = {
+  'image/webp': '.webp',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/avif': '.avif',
+}
+
+/**
+ * Object name for a re-made size. When the new file's format differs from the old one
+ * (e.g. a PNG `medium` from before 2026-10 replaced by WebP), the extension follows the
+ * format, so the new file is ADDED next to the old one instead of overwriting it under a
+ * wrong extension. The old object is left in place (it can be removed later).
+ */
+export function sizeFilename(existing: string | null | undefined, mimeType: string, baseName: string, sizeName: string): string {
+  const ext = EXT_BY_MIME[mimeType] ?? '.webp'
+  if (!existing) return `${baseName}-${sizeName}${ext}`
+  const cur = existing.match(/\.[^./]+$/)?.[0]?.toLowerCase() ?? ''
+  const same = cur === ext || (ext === '.jpg' && cur === '.jpeg')
+  return same ? existing : existing.slice(0, existing.length - cur.length) + ext
+}
+
 export const mediaSizeEndpoints: Endpoint[] = [
   {
     // Rename a media file: moves the original AND every generated size variant in
@@ -213,6 +234,14 @@ export const mediaSizeEndpoints: Endpoint[] = [
           return Response.json({ error: 'Not found' }, { status: 404 })
         }
 
+        // Dry run (no file, nothing written): which object name a WebP upload would get.
+        // Used by scripts/webp-media-sizes.ts before it writes; an older deploy answers 400.
+        if (req.headers.get('x-noe-dry-run') === 'size-filename') {
+          const cur = ((doc.sizes as Record<string, any>) || {})[sizeName]
+          const base = doc.filename!.split('.').slice(0, -1).join('.')
+          return Response.json({ dryRun: true, current: cur?.filename ?? null, next: sizeFilename(cur?.filename, 'image/webp', base, sizeName) })
+        }
+
         let fileBuffer: Buffer | null = null;
         let mimeType = 'image/webp';
         
@@ -238,7 +267,7 @@ export const mediaSizeEndpoints: Endpoint[] = [
         originalNameParts.pop()
         const nameWithoutExt = originalNameParts.join('.')
         
-        const filename = sizeData?.filename || `${nameWithoutExt}-${sizeName}.webp`
+        const filename = sizeFilename(sizeData?.filename, mimeType, nameWithoutExt, sizeName)
 
         const { storage, bucketName } = getStorageInstance()
 
