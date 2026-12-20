@@ -51,11 +51,12 @@ const esbuild = require(path.join(pnpm, fs.readdirSync(pnpm).filter((d) => /^esb
 const stub = (p) => path.join(HERE, "stubs", p)
 await esbuild.build({
   entryPoints: [path.join(HERE, "demo-entry.tsx")], bundle: true, minify: true, jsx: "automatic", platform: "browser", format: "iife",
-  outfile: path.join(OUT, "demo.js"), loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' },
+  outfile: path.join(OUT, "demo.js"), loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_SERVER_URL": JSON.stringify(SITE) },
   nodePaths: [path.join(ROOT, "node_modules")], logLevel: "error",
   plugins: [{ name: "stub", setup(b) {
     b.onResolve({ filter: /^next\/script$/ }, () => ({ path: stub("script.tsx") }))
     b.onResolve({ filter: /^next\/link$/ }, () => ({ path: stub("link.tsx") }))
+    b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: stub("navigation.ts") }))
     b.onResolve({ filter: /^\.\/fonts$/ }, (a) => a.importer.includes("journalList") ? { path: stub("jb-font.ts") } : undefined)
   } }],
 })
@@ -64,7 +65,7 @@ const P = (f) => fs.readFileSync(path.join(ROOT, "src/plugins", f), "utf8")
 const font = fs.readFileSync(path.join(ROOT, "src/plugins/journalList/fonts/jetbrains-mono-latin-variable.woff2")).toString("base64")
 const css = [
   `@font-face{font-family:"JetBrains Mono";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:100 800;font-display:block}`,
-  P("siteTheme/theme.css"), P("journalList/layered-journal.css"),
+  P("siteTheme/theme.css"), P("siteNav/siteNav.css"), P("journalList/layered-journal.css"),
   `body{margin:0}.demo-foot{padding:48px 20px 120px;text-align:center;font:500 12px/1.6 "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
    `,
 ].join("\n")

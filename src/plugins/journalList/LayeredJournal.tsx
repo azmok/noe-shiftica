@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ThemeToggle } from "@/plugins/siteTheme"
 import { duoTable, tableValues, type Duo } from "@/plugins/chapterReader/duotone"
 import { formatDate, pickImage, type JournalPost } from "./format"
+import { canReadPixels } from "./duoBake"
+import { useBakedArt } from "./useBakedArt"
 import {
     PLANE, RATIO_FRONT, cardBrowseCss, cardTransform, capTransform, clamp01, edgeAngle, layers,
     activeIndex, mixCap, mixCard, monthKey, smoothStep, type CapPose, type CardPose,
@@ -34,6 +36,8 @@ export interface LayeredJournalProps {
     activeTag?: string
     /** Artwork for posts without a picture (e.g. Poster Kit SVG data URLs), by slug. */
     fallbackArt?: Record<string, string>
+    /** Class that defines the mono font variable; put on <html> so the site nav can use the face too. */
+    fontClass?: string
     children?: React.ReactNode
 }
 
@@ -44,8 +48,13 @@ const SKEW = edgeAngle() // the captions run along the card's lower-right edge (
 // Primary duotone of the art: deep indigo → indigo → paper (light) / soft white (dark; never inverted).
 const DUO_L = duoTable("#37308E", "#FBFAFF", "#111111")
 const DUO_D = duoTable("#37308E", "#14132A", "#DCDBF0")
+const DUOS = { light: DUO_L, dark: DUO_D }
+// Pictures load near the reading line only: the fixed 3D view puts every card "on screen" for the
+// browser's own lazy loading, which then fetched 10–18 pictures (5–12 MB) on the first view.
+const EAGER = 3 // the first cards come with the page
+const AHEAD = 4, BEHIND = 2 // around the active card
 
-export function LayeredJournal({ section, switchTo, title, basePath, blogHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, children }: LayeredJournalProps) {
+export function LayeredJournal({ section, switchTo, title, basePath, blogHref = "/blog", posts, tags = [], activeTag, fallbackArt = {}, fontClass, children }: LayeredJournalProps) {
     const total = posts.length
     const months = useMemo(() => posts.map((p) => monthKey(p.publishedAt)), [posts])
 
@@ -60,7 +69,15 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
 
     const [picked, setPicked] = useState<number | null>(null)
     const [indexOpen, setIndexOpen] = useState(false)
-    const [active, setActive] = useState(0)
+
+    useBakedArt(colRef, DUOS)
+    // The mono face for the site chrome on this page too (nav, see layered-journal.css).
+    useEffect(() => {
+        if (!fontClass) return
+        const cls = fontClass.split(/\s+/).filter(Boolean)
+        document.documentElement.classList.add(...cls)
+        return () => document.documentElement.classList.remove(...cls)
+    }, [fontClass])
 
     // Everything the frame loop needs lives here (no React state per frame).
     const st = useRef({
@@ -72,6 +89,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         capB0: null as CapPose | null, capB1: null as CapPose | null,
         capF0: null as CapPose | null, capF1: null as CapPose | null,
         hB: 0, hF: 0,
+        /** Blocks page scrolling while a card is open (non-passive listeners only then: on iOS a
+         *  non-passive touchmove on the window makes every scroll wait for the main thread). */
+        lock: (() => {}) as (on: boolean) => void,
     })
 
     /* ---------- layout ---------- */
@@ -115,6 +135,31 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         const y1 = cy - W * 0.05
         path.setAttribute("d", `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}`)
     }, [months])
+
+    /** The active month's marker turns yellow. Written to the DOM directly: a React state here
+     *  re-rendered the whole list every time the month changed while scrolling. */
+    const markMonth = useCallback((i: number) => {
+        const col = colRef.current
+        if (!col) return
+        col.querySelectorAll(".lj-month[data-on]").forEach((el) => el.removeAttribute("data-on"))
+        if (i < 0) return
+        let first = i
+        while (first > 0 && months[first - 1] === months[i]) first--
+        col.querySelector(`[data-lj-slot="${first}"] .lj-month`)?.setAttribute("data-on", "1")
+    }, [months])
+
+    /** Give the pictures around card i their source (the rest wait in data-lj-defer). */
+    const reveal = useCallback((i: number) => {
+        const col = colRef.current
+        if (!col) return
+        col.querySelectorAll<HTMLImageElement>("img[data-lj-defer]").forEach((img) => {
+            const j = Number(img.closest("[data-lj-slot]")?.getAttribute("data-lj-slot"))
+            if (j >= i - BEHIND && j <= i + AHEAD) {
+                img.src = img.getAttribute("data-lj-defer") || ""
+                img.removeAttribute("data-lj-defer")
+            }
+        })
+    }, [])
 
     /* ---------- selection pose at timeline t ---------- */
     const applySelection = useCallback((t: number) => {
@@ -161,6 +206,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         applySelection(0)
         if (worldRef.current) worldRef.current.inert = false
         rootRef.current?.removeAttribute("data-lj-mode")
+        s.lock(false)
         window.scrollTo(0, s.savedScroll)
         s.target = s.display = s.savedScroll
         setPicked(null)
@@ -177,11 +223,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         s.last = now
         let again = false
         if (s.mode === "browse") {
-            s.display = smoothStep(s.display, s.target, dt, s.touch ? 0.08 : 0.13)
+            // Touch: follow the finger 1:1 (iOS momentum is already smooth; easing on top lagged).
+            // Wheel / trackpad / keys: the soft GSAP-like follow.
+            s.display = s.touch ? s.target : smoothStep(s.display, s.target, dt, 0.13)
             again = s.display !== s.target
             if (stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
             const a = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
-            if (a !== s.active) { s.active = a; setActive(a); drawConnector(a) }
+            if (a !== s.active) { s.active = a; markMonth(a); reveal(a); drawConnector(a) }
         } else if (s.dir !== 0) {
             s.t = clamp01(s.t + (s.dir * dt * 1000) / DURATION)
             applySelection(s.t)
@@ -264,6 +312,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         s.capF1 = { x: ax1, y: ay1, z: 30, sk: 0, ry: 0, s: 1 }
         s.mode = "opening"; s.dir = 1; s.t = 0; s.last = 0
         rootRef.current?.setAttribute("data-lj-mode", "select")
+        s.lock(true)
         if (worldRef.current) worldRef.current.inert = true
         applySelection(0)
         kick()
@@ -278,7 +327,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         measure()
         if (stackRef.current) stackRef.current.style.transform = `translate3d(0, ${(-s.display).toFixed(2)}px, 0)`
         s.active = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
-        setActive(s.active)
+        markMonth(s.active)
+        reveal(s.active)
         drawConnector(s.active)
         const onScroll = () => {
             if (s.mode !== "browse") { if (window.scrollY !== s.savedScroll) window.scrollTo(0, s.savedScroll); return }
@@ -286,7 +336,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             kick()
         }
         const onTouch = () => { s.touch = true }
-        const onWheel = (e: WheelEvent) => { s.touch = false; if (s.mode !== "browse") e.preventDefault() }
+        const onWheelPassive = () => { s.touch = false }
+        const onWheel = (e: WheelEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onTouchMove = (e: TouchEvent) => { if (s.mode !== "browse") e.preventDefault() }
         const onKey = (e: KeyboardEvent) => {
             if (s.mode === "browse") return
@@ -294,12 +345,31 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             else if ([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !(e.target as HTMLElement)?.closest?.("a,button")) e.preventDefault()
         }
         const onResize = () => { measure(); drawConnector(s.active); kick() }
+        // Safari's toolbars change the window height on almost every change of scroll direction.
+        // The stack is laid out from the width only, so a height-only resize needs no re-measure.
+        let lastW = window.innerWidth
+        const onWinResize = () => {
+            if (window.innerWidth === lastW) { kick(); return }
+            lastW = window.innerWidth
+            onResize()
+        }
+        let locked = false
+        s.lock = (on) => {
+            if (on === locked) return
+            locked = on
+            if (on) {
+                window.addEventListener("wheel", onWheel, { passive: false })
+                window.addEventListener("touchmove", onTouchMove, { passive: false })
+            } else {
+                window.removeEventListener("wheel", onWheel)
+                window.removeEventListener("touchmove", onTouchMove)
+            }
+        }
         window.addEventListener("scroll", onScroll, { passive: true })
         window.addEventListener("touchstart", onTouch, { passive: true })
-        window.addEventListener("wheel", onWheel, { passive: false })
-        window.addEventListener("touchmove", onTouchMove, { passive: false })
+        window.addEventListener("wheel", onWheelPassive, { passive: true })
         window.addEventListener("keydown", onKey)
-        window.addEventListener("resize", onResize)
+        window.addEventListener("resize", onWinResize)
         const ro = new ResizeObserver(onResize)
         if (stackRef.current) ro.observe(stackRef.current)
         document.fonts?.ready.then(onResize).catch(() => {})
@@ -308,13 +378,14 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             s.raf = 0
             window.removeEventListener("scroll", onScroll)
             window.removeEventListener("touchstart", onTouch)
-            window.removeEventListener("wheel", onWheel)
-            window.removeEventListener("touchmove", onTouchMove)
+            s.lock(false)
+            s.lock = () => {}
+            window.removeEventListener("wheel", onWheelPassive)
             window.removeEventListener("keydown", onKey)
-            window.removeEventListener("resize", onResize)
+            window.removeEventListener("resize", onWinResize)
             ro.disconnect()
         }
-    }, [measure, drawConnector, kick, close])
+    }, [measure, drawConnector, markMonth, reveal, kick, close])
 
     // Keyboard: a focused card is brought into view (the fixed view does not scroll by itself).
     const onFocusCard = (i: number) => {
@@ -326,6 +397,9 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const onCardClick = (e: React.MouseEvent<HTMLAnchorElement>, i: number) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return // new tab etc. keep the link
         e.preventDefault()
+        // Keep the click from the site's page-load bar (nextjs-toploader starts on any link click,
+        // even a prevented one, and only stops on a navigation that never comes here).
+        e.stopPropagation()
         open(i, e.currentTarget)
     }
 
@@ -343,13 +417,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                                 <p className="lj-brand"><Link href="/">Noe Shiftica</Link></p>
                                 <nav className="lj-bar" aria-label="Breadcrumb">
                                     <span className="lj-crumb">
-                                        <a href={blogHref}>Blog</a><span aria-hidden="true">/</span>
+                                        <Link href={blogHref} prefetch={false}>Blog</Link><span aria-hidden="true">/</span>
                                         {switchTo ? (
-                                            <a className="lj-switch" href={switchTo.href} title={`${switchTo.label} に切り替え`} aria-label={`${section}（${switchTo.label} に切り替え）`}>
+                                            <Link className="lj-switch" href={switchTo.href} title={`${switchTo.label} に切り替え`} aria-label={`${section}（${switchTo.label} に切り替え）`}>
                                                 <span>{section}</span>
                                                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 5h10l-3-3M14 11H4l3 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="square" /></svg>
-                                            </a>
-                                        ) : <a href={basePath}>{section}</a>}
+                                            </Link>
+                                        ) : <Link href={basePath} prefetch={false}>{section}</Link>}
                                         {activeTag && (<><span aria-hidden="true">/</span><span>#{activeTag}</span></>)}
                                     </span>
                                     <span className="lj-bar-r">
@@ -370,14 +444,13 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                                     <ol className="lj-list">
                                         {posts.map((p, i) => {
                                             const firstOfMonth = i === 0 || months[i - 1] !== months[i]
-                                            const on = active >= 0 && months[active] === months[i]
                                             return (
                                                 <li key={p.id} className="lj-slot" data-lj-slot={i} data-picked={picked === i ? "1" : undefined}>
                                                     {firstOfMonth && months[i] && (
-                                                        <p className="lj-month" data-on={on ? "1" : undefined}><span className="lj-mk" aria-hidden="true" />{months[i]}</p>
+                                                        <p className="lj-month"><span className="lj-mk" aria-hidden="true" />{months[i]}</p>
                                                     )}
                                                     <a className="lj-hit" href={`${basePath}/${p.slug}`} onClick={(e) => onCardClick(e, i)} onFocus={() => onFocusCard(i)}>
-                                                        <CardPlane post={p} fallback={fallbackArt[p.slug]} browse />
+                                                        <CardPlane post={p} fallback={fallbackArt[p.slug]} browse defer={i >= EAGER} />
                                                         <Caption post={p} n={total - i} />
                                                     </a>
                                                 </li>
@@ -436,14 +509,17 @@ function DuoFilter({ id, duo }: { id: string; duo: Duo }) {
 }
 
 /* ---------- the picture plane (grid, crosses, duotone art) ---------- */
-function CardPlane({ post, fallback, browse, children }: { post: JournalPost; fallback?: string; browse?: boolean; children?: React.ReactNode }) {
+function CardPlane({ post, fallback, browse, defer, children }: { post: JournalPost; fallback?: string; browse?: boolean; defer?: boolean; children?: React.ReactNode }) {
     const img = pickImage(post, !browse)
-    const src = img?.url ?? fallback
+    // The stack's pictures get the duotone baked in (useBakedArt), which needs CORS-readable pixels.
+    const bakeable = browse && img && canReadPixels(img.url, process.env.NEXT_PUBLIC_SERVER_URL || "https://noe-shiftica.com")
+    const art = img ? (
+        <img src={defer ? undefined : img.url} data-lj-defer={defer ? img.url : undefined} alt="" decoding="async" className="lj-photo"
+            crossOrigin={bakeable ? "anonymous" : undefined} data-lj-bake={bakeable ? "" : undefined} />
+    ) : fallback ? <img src={fallback} alt="" loading={browse ? "lazy" : "eager"} decoding="async" className="lj-poster" /> : null
     return (
         <div className="lj-card" style={browse ? { transform: cardBrowseCss() } : undefined}>
-            <div className="lj-art">
-                {src ? <img src={src} alt="" loading={browse ? "lazy" : "eager"} decoding="async" className={img ? "lj-photo" : "lj-poster"} /> : null}
-            </div>
+            <div className="lj-art">{art}</div>
             <i className="lj-x lj-x1" aria-hidden="true" /><i className="lj-x lj-x2" aria-hidden="true" /><i className="lj-x lj-x3" aria-hidden="true" />
             {children}
         </div>
