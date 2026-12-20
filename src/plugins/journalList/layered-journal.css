@@ -48,25 +48,22 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
 }
 .lj a { color: inherit; text-decoration: none; }
 
-/* Without JS the page is an ordinary long page. With JS (data-lj-ready) the view is fixed and
- * follows the smoothed scroll position; the spacer keeps the native scroll length. */
+/* The list is an ordinary long page, scrolled by the browser and smoothed by Lenis (2026-12-20):
+ * the GPU moves it, so a busy main thread cannot hold it back. Only the dimmer and the opened card
+ * are fixed. (Before: a fixed view moved by JS every frame, which stuttered on iPad.) */
 .lj-view { position: relative; }
-.lj[data-lj-ready] .lj-view { position: fixed; inset: 0; overflow: clip; z-index: 1; }
+.lj[data-lj-ready] .lj-view { overflow: clip; z-index: 1; }
 .lj[data-lj-mode] .lj-view { z-index: 150; } /* above the site nav while a card is open */
 .lj-world { position: relative; transform-origin: 50% 50%; }
-.lj[data-lj-ready] .lj-world { position: absolute; inset: 0; }
 .lj-stack { position: relative; }
-.lj[data-lj-ready] .lj-stack { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
-/* Touch screens (data-lj-native): the view stays in the page and the browser scrolls it on the GPU,
- * so a busy main thread can no longer hold the list back. Only the dimmer and the opened card are fixed. */
-.lj[data-lj-native] .lj-view { position: relative; inset: auto; }
-.lj[data-lj-native] .lj-world { position: relative; inset: auto; }
-.lj[data-lj-native] .lj-stack { position: relative; will-change: auto; }
-.lj[data-lj-native] .lj-veil, .lj[data-lj-native] .lj-front { position: fixed; }
+.lj[data-lj-ready] .lj-veil, .lj[data-lj-ready] .lj-front { position: fixed; }
 /* Cards far from the reading line are not drawn (each 3D-turned card is a GPU layer). */
 .lj-slot[data-far] .lj-card, .lj-slot[data-far] .lj-cap { display: none; }
+/* Lenis (only what this page needs; .lenis-stopped is left alone so the scrollbar never jumps). */
+html.lenis, html.lenis body { height: auto; }
+html.lenis.lenis-smooth { scroll-behavior: auto !important; }
+html.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .lj-col { position: relative; width: var(--col); margin: 0 auto; }
-.lj-spacer { pointer-events: none; }
 
 /* ---------- header: 027 / Journal / NOE SHIFTICA + ARCHIVE / BLOG … INDEX + ---------- */
 .lj-head { position: relative; padding: 52px 0 0; min-height: 300px; }
@@ -122,8 +119,11 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
 .lj-guides i:nth-child(1) { left: calc(var(--cx) - var(--W) * .47); }
 .lj-guides i:nth-child(2) { left: calc(var(--cx) + var(--W) * .22); }
 .lj-guides i:nth-child(3) { left: calc(var(--cx) + var(--W) * .585); }
-.lj-link { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.lj-link path { fill: none; stroke: var(--yellow); stroke-width: 2; }
+/* The yellow connector: across from the month's marker (drawn in when the month changes), then
+ * down, growing with the reading line (scaleY from JS: no repaint while scrolling). */
+.lj-wire { position: absolute; left: 0; top: 0; width: 0; height: 0; background: var(--yellow); pointer-events: none; opacity: 0; }
+.lj-wire-h { height: 2px; transform-origin: 0 50%; transition: transform .5s cubic-bezier(.22, 1, .36, 1); }
+.lj-wire-v { width: 2px; transform-origin: 50% 0; transform: scaleY(0); will-change: transform; }
 
 .lj-slot { position: relative; height: var(--pitch); }
 .lj-month {
@@ -131,8 +131,8 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
     display: inline-flex; align-items: center; gap: 14px; padding-right: 6px;
     font: 600 14px / 1 var(--mono); letter-spacing: .06em; background: var(--paper);
 }
-.lj-mk { width: 12px; height: 12px; background: var(--ink); }
-.lj-month[data-on] .lj-mk { background: var(--yellow); }
+.lj-mk { width: 12px; height: 12px; background: var(--ink); transition: background-color .45s ease, transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+.lj-month[data-on] .lj-mk { background: var(--yellow); transform: scale(1.15); }
 
 /* the picture plane */
 .lj-hit { display: block; cursor: pointer; outline: none; }
@@ -207,8 +207,10 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
 .lj-front-in { position: absolute; inset: 0; }
 .lj[data-lj-mode] .lj-veil, .lj[data-lj-mode] .lj-front { pointer-events: auto; }
 .lj-front .lj-card { left: 0; top: 0; box-shadow: 0 50px 90px -30px var(--shadow), 0 2px 6px rgb(0 0 0 / .12); will-change: transform; }
-.lj-front .lj-art { inset: 0; }
-.lj-front .lj-x { display: none; }
+/* The front card's picture margin, marks and shadow are set per frame (motion.ts frontFace). */
+.lj-front-link { position: absolute; inset: 0; z-index: 1; cursor: pointer; }
+.lj-front .lj-close { z-index: 2; }
+.lj-front .lj-cap { pointer-events: none; }
 .lj-front .lj-cap { left: 0; top: 0; bottom: auto; transform: none; will-change: transform, opacity; }
 .lj-fcap {
     position: absolute; left: 0; top: 0; transform-origin: 0 100%; will-change: transform, opacity;
@@ -227,14 +229,11 @@ html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { back
     text-shadow: 0 0 6px var(--halo), 0 0 2px var(--halo);
     display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-.lj-read {
-    margin-top: 6px; display: inline-flex; gap: 10px; padding-bottom: 6px;
-    font: 600 15px / 1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink);
-    border-bottom: 4px solid var(--yellow); text-shadow: 0 0 8px var(--halo);
-}
-.lj-read:hover { color: var(--accent); }
-.lj:not([data-lj-input="pointer"]) :is(.lj-read, .lj-close):focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
-.lj[data-lj-input="pointer"] :is(.lj-hit, .lj-read, .lj-close, .lj-switch, .lj-index-btn):focus { outline: none; }
+/* The type is a link to the article too (READ ARTICLE was removed, Azuma 2026-12-20). */
+a.lj-fcap { color: inherit; text-decoration: none; cursor: pointer; pointer-events: none; }
+a.lj-fcap:hover .lj-f-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 6px; }
+.lj:not([data-lj-input="pointer"]) :is(.lj-fcap, .lj-front-link, .lj-close):focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
+.lj[data-lj-input="pointer"] :is(.lj-hit, .lj-fcap, .lj-front-link, .lj-close, .lj-switch, .lj-index-btn):focus { outline: none; }
 .lj-close {
     position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center;
     appearance: none; border: 0; background: none; color: var(--ink); cursor: pointer;
