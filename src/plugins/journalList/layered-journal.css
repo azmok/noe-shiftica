@@ -171,6 +171,24 @@ html.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .lj:not([data-lj-input="pointer"]) .lj-hit:focus-visible .lj-cap-title { text-decoration: underline 3px var(--yellow); text-underline-offset: 4px; }
 .lj-slot[data-picked] .lj-card, .lj-slot[data-picked] .lj-cap { visibility: hidden; }
 
+/* The card at the reading line turns to face the viewer in place, and its caption with it
+ * (Azuma 2026-12-20). The same curve as the selection; a tap on it then opens it. The stack card's
+ * transform is inline (server HTML), hence !important. Sizes: FOCUS_SCALE in LayeredJournal.tsx. */
+.lj-card { transition: transform .9s cubic-bezier(.45, .05, .2, 1), box-shadow .9s cubic-bezier(.45, .05, .2, 1), border-color .3s; }
+.lj-cap { transition: transform .9s cubic-bezier(.45, .05, .2, 1), color .4s; }
+.lj-front .lj-card, .lj-front .lj-cap { transition: none; } /* the opened copy is moved per frame */
+.lj-slot[data-focus] { z-index: 3; }
+.lj-slot[data-focus] .lj-card {
+    transform: perspective(3000px) rotateX(0deg) rotateZ(0deg) scale(.84) !important;
+    box-shadow: 0 46px 80px -34px var(--shadow), 0 2px 6px rgb(0 0 0 / .12);
+}
+.lj-slot[data-focus] .lj-cap { transform: skewY(0deg); color: var(--ink); }
+@media (max-width: 699px) {
+    .lj-slot[data-focus] .lj-card { transform: perspective(3000px) rotateX(0deg) rotateZ(0deg) scale(.9) !important; }
+    /* the flat card is taller than the plane: the caption moves down under it */
+    .lj-slot[data-focus] .lj-cap { transform: translateY(calc(var(--W) * .12)); }
+}
+
 /* the upright caption along the card's lower-right edge */
 .lj-cap {
     position: absolute; left: calc(var(--cx) + var(--W) * .585);
