@@ -88,7 +88,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 return
             }
             off()
-            anchor.current?.closest("#article-page")?.querySelector<HTMLElement>("a[data-jw-next]")?.focus({ preventScroll: true })
+            if (y > 0) anchor.current?.closest("#article-page")?.querySelector<HTMLElement>("a[data-jw-next]")?.focus({ preventScroll: true })
         }
         frame = requestAnimationFrame(put)
         return stop
@@ -100,7 +100,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         const onMessage = (e: MessageEvent) => {
             if (e.source !== window.parent || e.origin !== window.location.origin || !isToFrame(e.data)) return
             abort()
-            if (e.data.back) lastPop = Date.now() // the page we left: back where the reader was
+            lastPop = Date.now() // Back restores the source, Forward opens at the top.
             router.replace(e.data.href, { scroll: false })
         }
         window.addEventListener("message", onMessage)

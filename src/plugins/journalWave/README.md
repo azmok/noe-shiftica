@@ -4,7 +4,7 @@ General の記事末で左へスワイプ、または次の記事のリンクを
 
 - `JournalWave.tsx` が入力と先読みを管理します。直接開いた記事は push、一覧内の iframe は親に follow を伝えて replace します。/dev とプレビューは対象外です。
 - `numbers.ts` は General と同じ公開順・上限で両方の slug を検索します。取得できないときはリンク先のタイトルを使います。
-- `controller.ts` は確定時だけ WebGL2 を起動します。`liquid.ts` は可視テキストの実測位置と番号の別レイヤーから屈折を描画します。画像は読み込みません。約1秒で番号に到達し、到着待ちなら描画を停止します。残り1秒で右から実DOMを見せます。旧SVGは再生しません。
+- `controller.ts` は確定時だけ WebGL2 を起動します。`liquid.ts` は可視テキストの実測位置と番号の別レイヤーから屈折を描画します。画像は読み込みません。確定から4.5秒。到着が遅い場合は2.78秒で番号を保持し、流体は動かし続けます。旧SVGは再生しません。
 - 仕様と制作資料は [renewal](../../../docs/renewal/journal/liquid-refraction/README.md) を参照してください。
 
 ## 始まる条件（`gesture.ts`）
