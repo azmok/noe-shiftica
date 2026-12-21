@@ -20,8 +20,7 @@ import {
     type Geometry,
 } from "../wave"
 import { claimGesture, gestureTakenBy, releaseGesture } from "../../shared/gestureOwner"
-import { readFileSync } from "fs"
-import { join } from "path"
+import { liquidTime } from "../liquid"
 
 describe("gesture rules", () => {
     it("claims only a clearly horizontal leftward move after 10px", () => {
@@ -197,10 +196,12 @@ describe("pace (half speed, Azuma 2026-12-21)", () => {
         expect(real).toBeGreaterThan(1800)
         expect(real).toBeLessThan(2600)
     })
-    it("keeps the headline's CSS rise in step with the slowed timeline", () => {
-        const css = readFileSync(join(__dirname, "../wave.css"), "utf8")
-        const ms = (re: RegExp) => Array.from(css.matchAll(re), (m) => Number(m[1]))
-        expect(ms(/animation: jw-(?:rise|fade) (\d+)ms/g)).toEqual([1, 2, 3].map(() => TIMING.reveal * PACE))
-        expect(ms(/animation: jw-(?:rise|fade) \d+ms [^;]*? (\d+)ms both/g)).toEqual([TIMING.deckDelay * PACE, TIMING.heroDelay * PACE])
+    it("holds 06 without replaying the first second when the destination is late", () => {
+        expect(liquidTime(480, null)).toBe(480)
+        expect(liquidTime(5300, null)).toBe(1000)
+        expect(liquidTime(5300, 5300)).toBe(1000)
+        expect(liquidTime(5550, 5300)).toBe(1250)
+        expect(liquidTime(6300, 5300)).toBe(2000)
+        expect(liquidTime(1520, 340)).toBe(1520)
     })
 })

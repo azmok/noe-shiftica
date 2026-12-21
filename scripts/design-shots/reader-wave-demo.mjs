@@ -43,7 +43,7 @@ const PACE = Number(fs.readFileSync(path.join(ROOT, "src/plugins/journalWave/wav
 let fails = 0
 const check = (ok, what) => { if (!ok) { fails++; console.log("FAIL", what) } else console.log("ok  ", what) }
 
-const b = await chromium.launch()
+const b = await chromium.launch({executablePath: process.env.CHROME})
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: UA })
 await ctx.addInitScript(() => { localStorage.setItem("cr-coach-seen-v1", "1"); localStorage.setItem("noe.navCoach", "done"); localStorage.setItem("noe-theme", "light") })
 await ctx.route(/\/_next\/static\/chunks\/.*\.js/, (r) => r.abort())
@@ -85,6 +85,7 @@ await p.screenshot({ path: path.join(OUT, "reader-1-pull.png") })
 check(await f.evaluate(() => !!document.querySelector(".jw-overlay")), "pull shows the wave overlay inside the frame")
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 await p.waitForTimeout(420 * PACE)
+check(await f.evaluate(() => !!document.querySelector(".jw-overlay canvas")), "reader renders the liquid lens")
 await p.screenshot({ path: path.join(OUT, "reader-2-peak.png") })
 await p.waitForTimeout(1400 * PACE)
 await p.screenshot({ path: path.join(OUT, "reader-3-arrived.png") })

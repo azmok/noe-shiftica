@@ -97,7 +97,7 @@ const state = (p) => p.evaluate(() => ({
   progress: document.querySelector(".cr-progress i")?.style.width ?? "", whiteFlash: false,
 }))
 
-const b = await chromium.launch()
+const b = await chromium.launch({executablePath: process.env.CHROME})
 for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
   const tag = `${size}-${theme}`
   if (only && !tag.includes(only)) continue
@@ -137,13 +137,10 @@ for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
   await p.clock.runFor(32); await shot("1-pull")
   if (cdp) { for (let i = 1; i <= 4; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: b2.x - 70 - i * 20, y: b2.y + 4 }] }); await p.clock.runFor(16) } await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }) }
   else { for (let i = 1; i <= 4; i++) { await p.mouse.move(b2.x - 70 - i * 20, b2.y); await p.clock.runFor(16) } await p.mouse.up() }
-  await p.clock.runFor(190 * PACE); await shot("2-dim")
+  await p.clock.runFor(200); await shot("03-glass")
   // the imitated route needs real time to swap the page (it was prefetched)
   await p.waitForTimeout(400)
-  await p.clock.runFor(230 * PACE); await shot("3-peak") // ≈ 420ms of the design timeline
-  await p.clock.runFor(230 * PACE); await shot("4-handoff") // ≈ 650ms
-  await p.clock.runFor(120 * PACE); await shot("5-reveal") // ≈ 770ms
-  await p.clock.runFor(400 * PACE); await p.waitForTimeout(100); await shot("6-settled")
+  for (const [delta,name] of [[280,"04"],[280,"05"],[240,"06"],[250,"07"],[270,"08"],[280,"09"],[240,"10"]]) {await p.clock.runFor(delta); await shot(name)}
   const s = await state(p)
   check(s.path === TO, `${tag} arrived at the published next article (${s.path})`)
   check(s.pushes === 1, `${tag} exactly one history push (${s.pushes})`)
@@ -186,8 +183,8 @@ if (!only || "1440-click".includes(only) || only === "click") for (const theme o
   await p.keyboard.press("Enter")
   await p.clock.runFor(120 * PACE); await p.screenshot({ path: path.join(OUT, `wave-1440-${theme}-click-autopull.png`) })
   await p.clock.runFor(1200 * PACE); await p.screenshot({ path: path.join(OUT, `wave-1440-${theme}-slow-hold.png`) })
-  const hold = await p.evaluate(() => ({ label: getComputedStyle(document.querySelector(".jw-label")).opacity, strands: Array.from(document.querySelectorAll(".jw-strand")).filter((n) => +n.style.opacity > 0.01).length }))
-  check(hold.label === "1" && hold.strands === 0, `1440-${theme} slow route holds one line with the next title (no second wave)`)
+  const hold = await p.evaluate(() => document.querySelector(".jw-caption")?.style.opacity === "1" && !!document.querySelector(".jw-overlay canvas"))
+  check(hold, `1440-${theme} slow route holds the number plane`)
   await p.clock.runFor(800 * PACE); await p.waitForTimeout(500); await p.clock.runFor(1200 * PACE); await p.waitForTimeout(100)
   const s = await state(p)
   check(s.path === TO && s.pushes === 1 && !s.overlay, `1440-${theme} Enter → one push, arrives after the slow route`)
