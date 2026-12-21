@@ -192,12 +192,13 @@ const withHeadingAnchors = (idByNode: WeakMap<object, string>, withIds: boolean)
 export const PostArticle: React.FC<{
     post: Post
     isPreview?: boolean
+    numbers?: { from: string; to: string }
     prevPost?: Pick<Post, 'slug' | 'title'> | null
     nextPost?: Pick<Post, 'slug' | 'title'> | null
     basePath?: string
     /** Poster Kit art (data URL) for a post without a hero picture (posterArt plugin) */
     fallbackArt?: string | null
-}> = ({ post, isPreview, prevPost, nextPost, basePath = '/blog', fallbackArt }) => {
+}> = ({ post, isPreview, numbers, prevPost, nextPost, basePath = '/blog', fallbackArt }) => {
     const htmlBodyHtml: string = (post as any).htmlEmbed?.bodyHtml || ''
     const readingTime =
         (post as any).readingTime ||
@@ -385,7 +386,7 @@ export const PostArticle: React.FC<{
                                     </Link>
                                 )}
                                 {nextPost ? (
-                                    <Link href={`${basePath}/${nextPost.slug}`} className="cr-more-next" data-jw-next={waveOn ? "" : undefined}>
+                                    <Link href={`${basePath}/${nextPost.slug}`} className="cr-more-next" data-jw-from={numbers?.from} data-jw-to={numbers?.to} data-jw-next={waveOn ? "" : undefined}>
                                         <small>次の記事 →</small>
                                         <span>{nextPost.title}</span>
                                     </Link>

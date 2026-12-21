@@ -8,11 +8,8 @@ import { abort, arrive, autoPull, backPosition, beginPull, busy, OWNER, type Pul
 import { armed, intent, shouldCommit, startsAwayFromEdge, velocity } from "./gesture"
 import "./wave.css"
 
-// Journal wave (noe-shiftica #005): at the very end of a General article, pull the "次の記事 →"
-// column's top border with a left swipe (or a mouse drag), or just click / press Enter on it, and the
-// page goes to the published next article through one continuous line: elastic pull (03) → filament
-// wave (04) → one rule that lands on the next headline. The link stays a real link: modifier clicks,
-// no JS and unsupported cases are the browser's own navigation.
+// Liquid Refraction (#006) uses the same #005 gesture and reader navigation contract.
+// Modified clicks and unsupported cases keep their native link behavior.
 
 type Next = { href: string; title: string }
 
