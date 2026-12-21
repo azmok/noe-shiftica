@@ -6,7 +6,7 @@
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
 import { commitDistance, pullProgress } from "./gesture"
 import { clamp, easeInOut, TIMING } from "./wave"
-import { liquid, liquidTime } from "./liquid"
+import { DURATION, liquid, liquidTime } from "./liquid"
 export const OWNER = "journalWave"
 const BACK_KEY = "jw-back-v1"
 
@@ -190,30 +190,48 @@ function commit(r: Run, navigate: () => void) {
     const stop = () => {
         if (run === r) dispose(r)
     }
+    // Keep the pending destination even when the GPU cannot draw. Both reader
+    // routes use scroll:false, so only arrive() can reset the new article.
+    let unlock: (() => void) | undefined
+    const fallback = () => {
+        unlock?.()
+        if (run !== r) return
+        cancelAnimationFrame(r.frame)
+        r.overlay.remove()
+        r.lens?.dispose()
+        r.lens = null
+        if (r.dest) finish(r)
+    }
+    window.addEventListener("popstate", stop)
+    window.addEventListener("orientationchange", fallback)
+    r.cleanups.push(() => {
+        window.removeEventListener("popstate", stop)
+        window.removeEventListener("orientationchange", fallback)
+    })
     if (lens) {
         r.overlay.replaceChildren(lens.canvas, lens.caption)
-        window.addEventListener("popstate", stop)
-        window.addEventListener("orientationchange", stop)
-        lens.canvas.addEventListener("webglcontextlost", stop)
-        r.cleanups.push(() => {
-            window.removeEventListener("popstate", stop)
-            window.removeEventListener("orientationchange", stop)
-            lens.canvas.removeEventListener("webglcontextlost", stop)
-        })
-        lockInput(r)
-    } else stop()
-    // Remember where we left, for Back.
+        unlock = lockInput(r)
+        const lost = fallback
+        lens.canvas.addEventListener("webglcontextlost", lost)
+        r.cleanups.push(() => lens.canvas.removeEventListener("webglcontextlost", lost))
+    } else fallback()
     try {
-        sessionStorage.setItem(BACK_KEY, JSON.stringify({ path: location.pathname, y: window.scrollY, at: Date.now() }))
+        sessionStorage.setItem(BACK_KEY, JSON.stringify({ path: location.pathname, to: r.target, y: window.scrollY }))
     } catch {
         /* storage blocked: Back just keeps the browser's own scroll */
     }
-
+    r.timer = window.setTimeout(() => {
+        if (run !== r) return
+        if (r.dest) return finish(r)
+        stop()
+        if (location.pathname === r.target) location.replace(href)
+        else location.assign(href)
+    }, TIMING.timeout)
     const start = performance.now()
     try {
         lens?.draw(0)
     } catch {
-        stop()
+        fallback()
     }
     try {
         navigate()
@@ -222,48 +240,39 @@ function commit(r: Run, navigate: () => void) {
         location.assign(href)
         return
     }
-    if (!lens || run !== r) return
-    r.timer = window.setTimeout(() => {
-        if (run !== r || r.dest) return
-        stop()
-        if (location.pathname === r.target) location.replace(href)
-        else location.assign(href)
-    }, TIMING.timeout)
+    if (!lens || !r.lens || run !== r) return
     let ready: number | null = null,
         previous = start,
         slow = 0,
-        held = false
+        elapsed = 0
     const tick = (now: number) => {
-        if (run !== r) return
-        const elapsed = now - start
+        if (run !== r || !r.lens) return
+        const delta = Math.max(0, now - previous)
+        elapsed += Math.min(delta, 120)
+        previous = Math.max(previous, now)
         try {
-            if (now - previous > 34) {
+            if (delta > 34) {
                 slow++
                 if (slow === 2 || slow === 5) lens.reduce(slow === 5)
             }
-            previous = now
             if (r.dest && ready === null) {
                 lens.destination(r.dest)
                 ready = elapsed
+                window.clearTimeout(r.timer)
+                r.timer = window.setTimeout(() => {
+                    if (run === r) finish(r)
+                }, DURATION + 1500)
             }
             const time = liquidTime(elapsed, ready)
-            if (time >= 2000) {
-                finish(r)
-                return
-            }
-            if (!held || ready !== null) lens.draw(time)
-            held = ready === null && time >= 1000
-            if (held) return
+            if (time >= DURATION) return finish(r)
+            lens.draw(time, elapsed)
         } catch {
-            stop()
+            fallback()
             return
         }
         r.frame = requestAnimationFrame(tick)
     }
     r.frame = requestAnimationFrame(tick)
-    r.overlay.addEventListener("journal-ready", () => {
-        if (held) r.frame = requestAnimationFrame(tick)
-    })
 }
 function finish(r: Run) {
     const h1 = r.dest?.querySelector<HTMLElement>(".cr-title")
@@ -281,8 +290,8 @@ export function arrive(slugPath: string, dest: HTMLElement): () => void {
     const r = run
     if (r && r.phase === "out" && r.target === slugPath) {
         r.dest = dest
-        r.overlay.dispatchEvent(new Event("journal-ready"))
         window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })
+        if (!r.lens) finish(r)
         // Only a real unmount (route left mid-journey) ends it; a dev re-run of effects keeps it.
         return () => {
             queueMicrotask(() => {
@@ -299,8 +308,9 @@ export function backPosition(path: string): number | null {
         const v = JSON.parse(sessionStorage.getItem(BACK_KEY) || "null") as {
             path?: string
             y?: number
-            at?: number
+            to?: string
         } | null
+        if (v?.to === path) return 0
         if (v && v.path === path && typeof v.y === "number") return v.y
     } catch {
         /* nothing kept */

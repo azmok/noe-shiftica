@@ -20,7 +20,7 @@ import {
     type Geometry,
 } from "../wave"
 import { claimGesture, gestureTakenBy, releaseGesture } from "../../shared/gestureOwner"
-import { liquidTime } from "../liquid"
+import { lensGrowth, liquidTime } from "../liquid"
 
 describe("gesture rules", () => {
     it("claims only a clearly horizontal leftward move after 10px", () => {
@@ -196,12 +196,22 @@ describe("pace (half speed, Azuma 2026-12-21)", () => {
         expect(real).toBeGreaterThan(1800)
         expect(real).toBeLessThan(2600)
     })
-    it("holds 06 without replaying the first second when the destination is late", () => {
+    it("holds the number and plays the full exit when the destination is late", () => {
         expect(liquidTime(480, null)).toBe(480)
-        expect(liquidTime(5300, null)).toBe(1000)
-        expect(liquidTime(5300, 5300)).toBe(1000)
-        expect(liquidTime(5550, 5300)).toBe(1250)
-        expect(liquidTime(6300, 5300)).toBe(2000)
+        expect(liquidTime(5300, null)).toBe(2780)
+        expect(liquidTime(5300, 5300)).toBe(2780)
+        expect(liquidTime(5550, 5300)).toBe(3030)
+        expect(liquidTime(6300, 5300)).toBe(3780)
         expect(liquidTime(1520, 340)).toBe(1520)
     })
+})
+
+it("reaches all growth keys without overshoot", () => {
+    expect([550,750,950,1150,1350,1500].map(lensGrowth)).toEqual([.06,.15,.32,.56,.83,1])
+    for(let t=0;t<1950;t+=5) expect(lensGrowth(t+5)).toBeGreaterThanOrEqual(lensGrowth(t))
+})
+it("uses the same curve for the shorter comparison and finishes after a hold",()=>{
+    expect(liquidTime(3600,0,3600)).toBe(4500)
+    expect(liquidTime(7020,5300)).toBe(4500)
+    expect(liquidTime(4430,200)).toBe(4430)
 })
