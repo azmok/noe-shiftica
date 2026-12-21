@@ -1,5 +1,7 @@
 # Claude Code / Codex CLI 実装指示 / Journal Liquid Refraction
 
+> **C案 · 4.5秒の改訂版**　[全24コマ・動画・タイムライン](immersive/README.md) ／ [実装手順](immersive/gpt-implementation.md)。速度、画面の進行、検証位置は改訂版を優先。以下は初版の記録。
+
 2026-12-21 · GPT · 対象 azmok/noe-shiftica · 設計時 main e99694b
 担当は Claude Code または Codex CLI のうち、ユーザーが起動した1つだけ。明示的に実装を依頼されたら、最新 main、AGENTS.md、作業ツリー、現在の担当と権限を確認して着手する。既存の作業を上書きしない。再開時は現行差分と検証記録を照合し、合格済みの段階から続ける。
 

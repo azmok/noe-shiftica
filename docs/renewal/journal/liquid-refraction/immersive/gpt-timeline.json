@@ -1,0 +1,178 @@
+{
+  "durationMs": 4500,
+  "fps": 60,
+  "keys": [
+    {
+      "id": "01",
+      "ms": 0,
+      "startFrame": 0,
+      "src": "../frames/gpt-01.png"
+    },
+    {
+      "id": "02",
+      "ms": 350,
+      "startFrame": 21,
+      "src": "../frames/gpt-02.png"
+    },
+    {
+      "id": "03",
+      "ms": 550,
+      "startFrame": 33,
+      "src": "frames/gpt-03.png",
+      "source": "gpt-sheet-01.png",
+      "row": 1
+    },
+    {
+      "id": "04",
+      "ms": 750,
+      "startFrame": 45,
+      "src": "frames/gpt-04.png",
+      "source": "gpt-sheet-01.png",
+      "row": 2
+    },
+    {
+      "id": "05",
+      "ms": 950,
+      "startFrame": 57,
+      "src": "frames/gpt-05.png",
+      "source": "gpt-sheet-01.png",
+      "row": 3
+    },
+    {
+      "id": "06",
+      "ms": 1150,
+      "startFrame": 69,
+      "src": "frames/gpt-06.png",
+      "source": "gpt-sheet-01.png",
+      "row": 4
+    },
+    {
+      "id": "07",
+      "ms": 1350,
+      "startFrame": 81,
+      "src": "frames/gpt-07.png",
+      "source": "gpt-sheet-01.png",
+      "row": 5
+    },
+    {
+      "id": "08",
+      "ms": 1500,
+      "startFrame": 90,
+      "src": "../frames/gpt-03.png"
+    },
+    {
+      "id": "09",
+      "ms": 1680,
+      "startFrame": 101,
+      "src": "frames/gpt-09.png",
+      "source": "gpt-sheet-02.png",
+      "row": 1
+    },
+    {
+      "id": "10",
+      "ms": 1870,
+      "startFrame": 112,
+      "src": "frames/gpt-10.png",
+      "source": "gpt-sheet-02.png",
+      "row": 2
+    },
+    {
+      "id": "11",
+      "ms": 2000,
+      "startFrame": 120,
+      "src": "../frames/gpt-04.png"
+    },
+    {
+      "id": "12",
+      "ms": 2140,
+      "startFrame": 128,
+      "src": "frames/gpt-12.png",
+      "source": "gpt-sheet-02.png",
+      "row": 3
+    },
+    {
+      "id": "13",
+      "ms": 2300,
+      "startFrame": 138,
+      "src": "../frames/gpt-05.png"
+    },
+    {
+      "id": "14",
+      "ms": 2490,
+      "startFrame": 149,
+      "src": "frames/gpt-14.png",
+      "source": "gpt-sheet-03.png",
+      "row": 1
+    },
+    {
+      "id": "15",
+      "ms": 2680,
+      "startFrame": 161,
+      "src": "../frames/gpt-06.png"
+    },
+    {
+      "id": "16",
+      "ms": 2880,
+      "startFrame": 173,
+      "src": "frames/gpt-16.png",
+      "source": "gpt-sheet-03.png",
+      "row": 2
+    },
+    {
+      "id": "17",
+      "ms": 3070,
+      "startFrame": 184,
+      "src": "frames/gpt-17.png",
+      "source": "gpt-sheet-03.png",
+      "row": 3
+    },
+    {
+      "id": "18",
+      "ms": 3210,
+      "startFrame": 193,
+      "src": "../frames/gpt-07.png"
+    },
+    {
+      "id": "19",
+      "ms": 3370,
+      "startFrame": 202,
+      "src": "frames/gpt-19.png",
+      "source": "gpt-sheet-04.png",
+      "row": 1
+    },
+    {
+      "id": "20",
+      "ms": 3560,
+      "startFrame": 214,
+      "src": "../frames/gpt-08.png"
+    },
+    {
+      "id": "21",
+      "ms": 3790,
+      "startFrame": 227,
+      "src": "frames/gpt-21.png",
+      "source": "gpt-sheet-04.png",
+      "row": 2
+    },
+    {
+      "id": "22",
+      "ms": 4000,
+      "startFrame": 240,
+      "src": "../frames/gpt-09.png"
+    },
+    {
+      "id": "23",
+      "ms": 4220,
+      "startFrame": 253,
+      "src": "frames/gpt-23.png",
+      "source": "gpt-sheet-04.png",
+      "row": 3
+    },
+    {
+      "id": "24",
+      "ms": 4430,
+      "startFrame": 266,
+      "src": "../frames/gpt-10.png"
+    }
+  ]
+}
