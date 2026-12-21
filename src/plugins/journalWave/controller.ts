@@ -10,7 +10,10 @@ import { liquid, liquidTime } from "./liquid"
 export const OWNER = "journalWave"
 const BACK_KEY = "jw-back-v1"
 
+type Point = { x: number; y: number }
+
 type Run = {
+    start?: Point
     phase: "pull" | "settle" | "out" | "gone"
     overlay: HTMLDivElement
     drop: HTMLDivElement
@@ -28,12 +31,20 @@ type Run = {
 let run: Run | null = null
 export const busy = () => run !== null
 const vw = () => document.documentElement.clientWidth || innerWidth
-function drawPull(r: Run, rule: DOMRect, p: number) {
-    r.drop.style.left = rule.left + rule.width * 0.5 + "px"
-    r.drop.style.top = rule.top + "px"
+// Keep both the drop and the lens inside the viewport when the rule is offscreen.
+function origin(r: Run): Point {
+    const rect = r.link.getBoundingClientRect()
+    if (r.start && (rect.top < 0 || rect.top >= innerHeight)) return r.start
+    return { x: rect.left + rect.width * 0.5, y: rect.top }
+}
+
+function drawPull(r: Run, p: number) {
+    const { x, y } = origin(r)
+    r.drop.style.left = x + "px"
+    r.drop.style.top = y + "px"
     r.drop.style.transform = "translate(-50%,-50%) scale(" + p + ")"
 }
-const ruleOf = (link: HTMLElement) => link.getBoundingClientRect()
+
 function lockInput(r: Run) {
     const stop = (e: Event) => {
         if (e.cancelable) e.preventDefault()
@@ -81,7 +92,7 @@ export type Pull = {
 }
 
 /** Start pulling the next link's top border. Null when something is already running. */
-export function beginPull(link: HTMLAnchorElement, nextTitle: string): Pull | null {
+export function beginPull(link: HTMLAnchorElement, nextTitle: string, start?: Point): Pull | null {
     if (run) return null
     const href = link.href
     let target = ""
@@ -99,6 +110,7 @@ export function beginPull(link: HTMLAnchorElement, nextTitle: string): Pull | nu
     document.body.append(overlay)
     const r: Run = {
         phase: "pull",
+        start,
         overlay,
         drop,
         lens: null,
@@ -116,7 +128,7 @@ export function beginPull(link: HTMLAnchorElement, nextTitle: string): Pull | nu
     const draw = () => {
         if (r.phase !== "pull") return
         r.p = pullProgress(r.dx, vw())
-        drawPull(r, ruleOf(link), r.p)
+        drawPull(r, r.p)
     }
     draw()
     return {
@@ -146,7 +158,7 @@ function settle(r: Run) {
         if (r.phase !== "settle") return
         const k = clamp((now - start) / TIMING.settle)
         const p = from * (1 - easeInOut(k))
-        drawPull(r, ruleOf(r.link), p)
+        drawPull(r, p)
         if (k >= 1) dispose(r)
         else r.frame = requestAnimationFrame(step)
     }
@@ -165,7 +177,7 @@ export function autoPull(link: HTMLAnchorElement, nextTitle: string, navigate: (
         const k = clamp((now - start) / TIMING.autoPull)
         run.dx = -dist * easeInOut(k)
         run.p = pullProgress(run.dx, vw())
-        drawPull(run, ruleOf(link), run.p)
+        drawPull(run, run.p)
         if (k >= 1) pull.commit(navigate)
         else run.frame = requestAnimationFrame(step)
     }
@@ -176,12 +188,12 @@ export function autoPull(link: HTMLAnchorElement, nextTitle: string, navigate: (
 function commit(r: Run, navigate: () => void) {
     cancelAnimationFrame(r.frame)
     r.phase = "out"
-    const rect = ruleOf(r.link)
+    const { x, y } = origin(r)
     const source = r.link.closest<HTMLElement>("#article-page")
     const { jwFrom, jwTo } = r.link.dataset
     try {
         if (source)
-            r.lens = liquid(source, jwTo || r.nextTitle.slice(0, 6), rect.left + rect.width * 0.5, rect.top, jwFrom)
+            r.lens = liquid(source, jwTo || r.nextTitle.slice(0, 6), x, y, jwFrom)
     } catch {
         r.lens = null
     }

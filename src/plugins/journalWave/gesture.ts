@@ -47,6 +47,7 @@ export const startsAwayFromEdge = (x: number, vw: number): boolean => x > GESTUR
 export type ArmInput = {
     /** The reader shows its last chapter (or everything). */
     lastChapter: boolean
+    pageMode: boolean
     /** The real next-article link, if there is one. */
     next: { top: number; bottom: number } | null
     /** Bottom of the Continue Reading block. */
@@ -54,9 +55,10 @@ export type ArmInput = {
     viewportH: number
 }
 
-/** Armed only in the final chapter, at the actual end of the article, with the next link on screen. */
+/** Page mode allows the entire last chapter. Full text still requires the article end. */
 export function armed(a: ArmInput): boolean {
     if (!a.lastChapter || !a.next) return false
+    if (a.pageMode) return true
     const visible = a.next.top >= 0 && a.next.bottom <= a.viewportH + 1
     return visible && a.endBottom <= a.viewportH + GESTURE.bottomSlack
 }

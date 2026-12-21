@@ -124,11 +124,21 @@ const f2 = frame()
 await f2.evaluate(() => { const tabs = document.querySelectorAll(".cr-tabs button, .cr-tab"); tabs[tabs.length - 1]?.click() })
 await p.waitForTimeout(400)
 check(await f2.evaluate(() => document.querySelector(".cr")?.getAttribute("data-cr-mode") === "page" && document.querySelector(".cr")?.hasAttribute("data-cr-last")), "second run: page by page, on the last page")
-await f2.evaluate(() => { const m = document.querySelector(".cr-more"); scrollTo({ top: m.getBoundingClientRect().bottom + scrollY - innerHeight + 8, behavior: "instant" }) })
+// Model a long final chapter without relying on the published article's length.
+const box2 = await f2.evaluate(() => {
+  const more = document.querySelector(".cr-more")
+  more.style.marginTop = "150vh"
+  scrollTo({ top: more.getBoundingClientRect().top + scrollY - innerHeight * 1.25, behavior: "instant" })
+  return { x: innerWidth * 0.8, y: innerHeight * 0.5 }
+})
 await p.waitForTimeout(300)
-const box2 = await f2.evaluate(() => { const r = document.querySelector("a[data-jw-next]").getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2 } })
+check(await f2.evaluate(() => document.querySelector(".cr-more").getBoundingClientRect().top > innerHeight), "pager below viewport")
 await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box2.x, y: box2.y }] })
 for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box2.x - 20 * i, y: box2.y }] }); await p.waitForTimeout(16) }
+check(await f2.evaluate(() => {
+  const rect = document.querySelector(".jw-drop")?.getBoundingClientRect()
+  return rect && rect.top > 0 && rect.bottom < innerHeight
+}), "offscreen pager gives visible pull feedback")
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 await p.waitForTimeout(1900 * PACE)
 check((await p.evaluate(() => location.pathname)) === TO && (await f2.evaluate(() => location.pathname)) === TO, "left swipe on the last page moves on inside the frame")

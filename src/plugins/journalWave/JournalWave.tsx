@@ -140,12 +140,13 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             const end = more ? more.getBoundingClientRect().bottom : l.bottom
             isArmed = armed({
                 lastChapter: root.hasAttribute("data-cr-last"),
+                pageMode: root.dataset.crMode === "page",
                 next: l.height > 0 ? { top: l.top, bottom: l.bottom } : null,
                 endBottom: end,
                 viewportH: window.innerHeight,
             })
             // Prefetch only this route, near the end (the router's own cache).
-            if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && l.top < window.innerHeight * 2) {
+            if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && (isArmed || l.top < window.innerHeight * 2)) {
                 prefetched = true
                 router.prefetch(href)
             }
@@ -184,7 +185,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                     return
                 }
                 track.claimed = true
-                pull = beginPull(link, nextTitle)
+                pull = beginPull(link, nextTitle, { x: track.x, y: track.y })
                 if (!pull) {
                     releaseGesture(OWNER)
                     track = null
