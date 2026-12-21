@@ -4,7 +4,7 @@
 
 「次の記事」の罫線に生まれた青い一滴が、本文を拡大するレンズになる。青いインクが巻き上がると、奥に次の記事番号が見える。ガラスが左へ抜けるにつれて、新しい見出しが右から読めるようになる。
 
-**[Codex 実装指示](gpt-codex.md)** · [8秒のコマ送り動画](gpt-liquid-frames.mp4) · [コマ送りビューア](gpt-liquid-frames.html) · [全10枚のPNG](frames/)
+**[Claude Code / Codex CLI 実装指示](gpt-codex.md)** · [8秒のコマ送り動画](gpt-liquid-frames.mp4) · [コマ送りビューア](gpt-liquid-frames.html) · [全10枚のPNG](frames/)
 
 ![026から027へ移る10コマの絵コンテ](gpt-liquid-storyboard.jpg)
 
