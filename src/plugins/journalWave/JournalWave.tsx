@@ -3,11 +3,11 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
-import { isToFrame, READER_CLASS, whereShown, type ToReader } from "../shared/readerBridge"
-import { documentTraversed, landed, leaveTrail, stepTrail } from "../shared/trail"
-import { abort, arrive, autoPull, backPosition, beginPull, busy, OWNER, type Pull } from "./controller"
-import { armed, intent, shouldCommit, startsAwayFromEdge, velocity } from "./gesture"
-import { prepare } from "./liquid"
+import { isHandover, isToFrame, READER_CLASS, READING, whereShown, type Handover, type ToReader } from "../shared/readerBridge"
+import { documentTraversed, landed, leaveTrail, previous, stepTrail } from "../shared/trail"
+import { abort, arrive, autoPull, beginPull, busy, focusNext, goingBackTo, linkWay, OWNER, placeOf, putBack, type Journey, type Pull } from "./controller"
+import { armed, intent, shouldCommit, startsAwayFromEdge, TOP_SLACK, velocity } from "./gesture"
+import { DROP_AT, prepare } from "./liquid"
 import "./wave.css"
 
 // Liquid Refraction (#006, lens of #007) uses the same #005 gesture and reader navigation contract.
@@ -69,8 +69,9 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
     useEffect(() => {
         if (Date.now() - lastPop > 1500) return
         const path = `${basePath}/${slug}`
-        const y = backPosition(path)
-        if (y == null) return
+        const place = placeOf(path)
+        const root = anchor.current?.closest("#article-page")?.querySelector<HTMLElement>(".cr")
+        if (!place || !root || goingBackTo(path)) return
         // Put it back until it holds (the page can still be growing as pictures load), at most ~1.2s;
         // the reader's own scroll or keys end it at once.
         let frame = 0
@@ -90,16 +91,13 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         window.addEventListener("touchstart", stop, { passive: true })
         window.addEventListener("keydown", stop)
         const put = () => {
-            if (Math.abs(window.scrollY - y) > 2) {
-                held = 0
-                window.scrollTo({ top: y, left: 0, behavior: "instant" as ScrollBehavior })
-            } else held++
+            held = putBack(place, root) ? held + 1 : 0
             if (held < 3 && performance.now() < until) {
                 frame = requestAnimationFrame(put)
                 return
             }
             off()
-            if (y > 0) anchor.current?.closest("#article-page")?.querySelector<HTMLElement>("a[data-jw-next]")?.focus({ preventScroll: true })
+            if (place.y > 0) focusNext(root)
         }
         frame = requestAnimationFrame(put)
         return stop
@@ -133,14 +131,23 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
     useEffect(() => {
         if (whereShown() !== "reader") return
         const onMessage = (e: MessageEvent) => {
-            if (e.source !== window.parent || e.origin !== window.location.origin || !isToFrame(e.data)) return
-            abort()
+            if (e.source !== window.parent || e.origin !== window.location.origin) return
+            if (isHandover(e.data, "listed")) {
+                const list = window.parent.document.querySelector<HTMLElement>(".lj") ?? window.parent.document.body
+                if (busy()) arrive(basePath, list)
+                else window.parent.postMessage({ jw: "done" } satisfies Handover, window.location.origin)
+                return
+            }
+            if (!isToFrame(e.data)) return
+            const path = new URL(e.data.href, window.location.href).pathname
+            if (!goingBackTo(path)) abort()
             lastPop = Date.now() // Back restores the source, Forward opens at the top.
-            router.replace(e.data.href, { scroll: false })
+            // The address bar is the list's, so the chapter it was left at comes from here.
+            router.replace(path + (placeOf(path)?.hash ?? ""), { scroll: false })
         }
         window.addEventListener("message", onMessage)
         return () => window.removeEventListener("message", onMessage)
-    }, [router])
+    }, [router, basePath])
 
     // ---- Source side: arm at the end, pull, commit ----
     const nextHref = next?.href ?? null
@@ -156,8 +163,11 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         const link = page?.querySelector<HTMLAnchorElement>("a[data-jw-next]")
         if (!page || !root || !link) return
         const href = nextHref
-        const navigate =
-            shown === "reader"
+        const toList = href === basePath
+        const reader = shown === "reader"
+        const navigate = reader && toList
+            ? () => window.parent.postMessage({ jw: "list" } satisfies Handover, window.location.origin)
+            : reader
                 ? () => {
                       window.parent.postMessage({ jw: "follow", href } satisfies ToReader, window.location.origin)
                       router.replace(href, { scroll: false })
@@ -171,6 +181,42 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                       stepTrail(window.location.pathname, href, base)
                       router.push(href, { scroll: false })
                   }
+
+        const onward = (): Journey => {
+            const way = linkWay(link, nextTitle, toList ? "list" : "next")
+            if (!toList || !reader) return way
+            return {
+                ...way,
+                hide: (on) => window.parent.document.documentElement.toggleAttribute(READING, on),
+                done: () => window.parent.postMessage({ jw: "done" } satisfies Handover, window.location.origin),
+            }
+        }
+
+        // Back to the article this one was reached from: at its top, by a swipe to the right.
+        const before = () => {
+            if (window.scrollY > TOP_SLACK || (root.getAttribute("data-cr-mode") === "page" && root.getAttribute("data-cr-at") !== "cover")) return null
+            return previous(window.location.pathname)
+        }
+        const backward = (to: string): Journey => {
+            const place = placeOf(to)
+            const title = root.querySelector(".cr-title")
+            return {
+                kind: "back",
+                href: to,
+                label: place?.n || "BACK",
+                from: link.dataset.jwFrom || placeOf(window.location.pathname)?.n,
+                at: () => {
+                    const h = window.innerHeight
+                    const t = title?.getBoundingClientRect().top ?? h / 2
+                    return { x: document.documentElement.clientWidth * (1 - DROP_AT), y: Math.min(Math.max(t, h * 0.25), h * 0.75) }
+                },
+                source: page,
+                // An entry the list's reader made, after a reload: the router does not know it.
+                landed: () => {
+                    if (!window.history.state) router.replace(to + (place?.hash ?? ""), { scroll: false })
+                },
+            }
+        }
 
         // Armed state, kept fresh on scroll / resize.
         let isArmed = false
@@ -188,26 +234,29 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 endBottom: end,
                 viewportH: window.innerHeight,
             })
+            // At the top of an article reached by a swipe: the way back is ready too (once this wave is over).
+            if (!unprepare && !busy() && before()) unprepare = prepare()
             // Prefetch only this route, near the end (the router's own cache).
             if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && l.top < window.innerHeight * 2) {
                 prefetched = true
-                router.prefetch(href)
-                unprepare = prepare()
+                if (!(reader && toList)) router.prefetch(href)
+                unprepare ??= prepare()
             }
         }
         const schedule = () => {
             if (!frame) frame = requestAnimationFrame(check)
         }
         check()
+        const later = window.setTimeout(schedule, 6000)
         const mo = new MutationObserver(schedule)
         mo.observe(root, { attributes: true, attributeFilter: ["data-cr-last", "data-cr-mode"] })
 
         let pull: Pull | null = null
-        let track: { id: number; x: number; y: number; claimed: boolean; samples: [number, number][] } | null = null
+        let track: { id: number; x: number; y: number; claimed: boolean; next: boolean; prev: string | null; back: boolean; samples: [number, number][] } | null = null
         let suppressClick = 0
 
         const startOk = (target: Element, x: number) => {
-            if (!isArmed || busy()) return false
+            if (busy()) return false
             if (!startsAwayFromEdge(x, document.documentElement.clientWidth || window.innerWidth)) return false
             const control = target.closest(CONTROLS)
             if (control && control !== link && !link.contains(control)) return false
@@ -217,19 +266,20 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         }
         const move = (x: number, y: number, e: Event) => {
             if (!track) return
-            const dx = x - track.x
+            const dx = (x - track.x) * (track.back ? -1 : 1)
             const dy = y - track.y
             track.samples.push([performance.now(), x])
             if (track.samples.length > 12) track.samples.shift()
             if (!track.claimed) {
                 const i = intent(dx, dy)
                 if (i === "pending") return
-                if (i === "release" || !claimGesture(OWNER)) {
+                track.back = i === "release" && !!track.prev && intent(-dx, dy) === "claim"
+                if ((track.back ? false : i === "release" || !track.next) || !claimGesture(OWNER)) {
                     track = null
                     return
                 }
                 track.claimed = true
-                pull = beginPull(link, nextTitle)
+                pull = beginPull(track.back ? backward(track.prev!) : onward())
                 if (!pull) {
                     releaseGesture(OWNER)
                     track = null
@@ -237,18 +287,19 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 }
             }
             if (e.cancelable) e.preventDefault()
-            pull?.update(Math.min(0, dx))
+            pull?.update(Math.min(0, (x - track.x) * (track.back ? -1 : 1)))
         }
         const end = (x: number, cancelled: boolean) => {
             const t = track
             track = null
             if (!t || !t.claimed || !pull) return
             suppressClick = performance.now() + 500
-            const dx = x - t.x
-            const v = velocity(t.samples)
+            const way = t.back ? -1 : 1
+            const dx = (x - t.x) * way
+            const v = velocity(t.samples) * way
             const p = pull
             pull = null
-            if (!cancelled && shouldCommit(dx, v, document.documentElement.clientWidth || window.innerWidth)) p.commit(navigate)
+            if (!cancelled && shouldCommit(dx, v, document.documentElement.clientWidth || window.innerWidth)) p.commit(t.back ? () => window.history.back() : navigate)
             else p.cancel()
             // Let the chapter reader's own touchend see the gesture is taken, then hand it back.
             window.setTimeout(() => {
@@ -264,8 +315,9 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 return
             }
             const t = e.touches[0]
-            if (!startOk(e.target as Element, t.clientX)) return
-            track = { id: t.identifier, x: t.clientX, y: t.clientY, claimed: false, samples: [[performance.now(), t.clientX]] }
+            const prev = before()
+            if ((!isArmed && !prev) || !startOk(e.target as Element, t.clientX)) return
+            track = { id: t.identifier, x: t.clientX, y: t.clientY, claimed: false, next: isArmed, prev, back: false, samples: [[performance.now(), t.clientX]] }
         }
         const onTouchMove = (e: TouchEvent) => {
             if (!track) return
@@ -287,9 +339,9 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         const onPointerDown = (e: PointerEvent) => {
             if (e.pointerType === "touch" || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
             const target = e.target as Element
-            if (!target.closest(".cr-more") || !startOk(target, e.clientX)) return
+            if (!isArmed || !target.closest(".cr-more") || !startOk(target, e.clientX)) return
             e.preventDefault() // no text selection / native link drag while pulling
-            track = { id: e.pointerId, x: e.clientX, y: e.clientY, claimed: false, samples: [[performance.now(), e.clientX]] }
+            track = { id: e.pointerId, x: e.clientX, y: e.clientY, claimed: false, next: true, prev: null, back: false, samples: [[performance.now(), e.clientX]] }
         }
         const onPointerMove = (e: PointerEvent) => {
             if (!track || e.pointerId !== track.id) return
@@ -324,7 +376,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             e.preventDefault()
             // Keep the router's own link handler, the page-load bar and the reader's click handler out of it.
             e.stopPropagation()
-            if (!autoPull(link, nextTitle, navigate)) window.location.assign(href)
+            if (!autoPull(onward(), navigate)) window.location.assign(href)
         }
 
         window.addEventListener("scroll", schedule, { passive: true })
@@ -341,6 +393,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         window.addEventListener("click", onClick, true)
         return () => {
             cancelAnimationFrame(frame)
+            window.clearTimeout(later)
             mo.disconnect()
             if (pull) pull.cancel()
             unprepare?.()

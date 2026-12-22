@@ -155,13 +155,12 @@ for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
   const ov = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   check(ov <= 0, `${tag} no sideways overflow (${ov})`)
 
-  // Newest article: no gesture, list link kept.
+  // Newest article: on to the list (played in full by reader-wave-demo.mjs).
   await p.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }))
   await toEnd(p)
   const newest = await p.evaluate(() => ({ jw: !!document.querySelector("a[data-jw-next]"), list: document.querySelector(".cr-more-next")?.getAttribute("href") }))
-  check(!newest.jw && newest.list === "/blog", `${tag} newest article keeps the list link, no gesture`)
+  check(newest.jw && newest.list === "/blog", `${tag} newest article goes on to the list`)
   await shot("7-newest-end")
-  if (cdp) { const nb = await p.evaluate(() => { const r = document.querySelector(".cr-more-next").getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2 } }); await touchDrag(p, cdp, nb, -150, 0); await p.clock.runFor(300); check((await state(p)).path === TO, `${tag} no wrap from the newest`) }
 
   // Back: the article we left, where we left it.
   if ((await state(p)).pushes !== 1) { await ctx.close(); continue }

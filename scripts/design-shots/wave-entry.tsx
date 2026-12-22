@@ -2,6 +2,7 @@ import React from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { ChapterReader } from "../../src/plugins/chapterReader/ChapterReader"
 import { JournalWave } from "../../src/plugins/journalWave"
+import { arrived } from "../../src/plugins/shared/arrival"
 
 // Journal wave demo (noe-shiftica #005): the production article page with this branch's reader and
 // JournalWave mounted. "Client-side navigation" is imitated: push() adds one history entry, fetches the
@@ -18,8 +19,9 @@ const nextOf = (page: HTMLElement) => {
     const a = page.querySelector<HTMLAnchorElement>(".cr-more a.cr-more-next")
     if (!a) return null
     const href = new URL(a.href).pathname
-    if (!/^\/blog\/[^/]+$/.test(href)) return null // newest: the list link, no gesture
+    if (!/^\/blog(\/[^/]+)?$/.test(href)) return null
     a.setAttribute("data-jw-next", "")
+    if (href === "/blog") a.setAttribute("data-jw-to", "INDEX") // newest: on to the list
     return { href, title: a.querySelector("span")?.textContent ?? "" }
 }
 
@@ -54,14 +56,26 @@ async function load(path: string): Promise<string> {
     return cache.get(path)!
 }
 
+/** The list, as far as the wave is concerned: a page that says it is there. */
+function showList() {
+    roots.forEach((r) => r.unmount())
+    roots = []
+    const list = document.createElement("main")
+    list.className = "lj"
+    list.innerHTML = "<h1>LIST</h1>"
+    document.querySelector("#article-page")!.replaceWith(list)
+    arrived(location.pathname, list)
+}
+
 async function swapTo(path: string) {
+    if (path === "/blog") return showList()
     const html = await load(path)
     const doc = new DOMParser().parseFromString(html, "text/html")
     const fresh = doc.querySelector("#article-page")
     if (!fresh) throw new Error("no article")
     roots.forEach((r) => r.unmount())
     roots = []
-    const page = document.querySelector<HTMLElement>("#article-page")!
+    const page = document.querySelector<HTMLElement>("#article-page, main.lj")!
     page.replaceWith(document.importNode(fresh, true))
     document.title = doc.title
     // React mounts the new route in one go; mount synchronously like a commit.
@@ -87,7 +101,7 @@ w.__mountPage = () => mount()
         const path = new URL(href, location.href).pathname
         setTimeout(() => { load(path).then(() => { history.replaceState({ demo: true }, "", href); return swapTo(path) }).catch((e) => console.error("nav failed", e)) }, delay)
     },
-    prefetch(href: string) { load(href).catch(() => {}) },
+    prefetch(href: string) { if (href !== "/blog") load(href).catch(() => {}) },
 }
 window.addEventListener("popstate", () => { swapTo(location.pathname).catch((e) => console.error("back failed", e)) })
 mount()

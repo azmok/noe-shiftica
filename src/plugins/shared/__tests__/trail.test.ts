@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { landed, landedOnList, leaveTrail, overshoot, readTrail, stepTrail, writeTrail } from "../trail"
+import { landed, landedOnList, leaveTrail, markEnd, overshoot, previous, readTrail, stepTrail, writeTrail } from "../trail"
 
 let go: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -73,4 +73,32 @@ it("a list drawn in passing keeps the trail; a second skip straight after still 
     leaveTrail()
     landedOnList("/blog", true)
     expect(go).toHaveBeenLastCalledWith(1)
+})
+
+it("the list after the newest article is not the list before the first one", () => {
+    abc()
+    stepTrail("/blog/c", "/blog", "/blog")
+    markEnd()
+    expect(landedOnList("/blog", false)).toBe(false) // arrived
+    expect(readTrail()?.at).toBe(3)
+    history.replaceState(null, "")
+    leaveTrail()
+    expect(landedOnList("/blog", true)).toBe(true) // Back skipped to the first one
+    expect(go).toHaveBeenLastCalledWith(3)
+    expect(landed("/blog/c", true)).toBe(false)
+    markEnd()
+    expect(landed("/blog", true)).toBe(false) // Forward again
+    expect(readTrail()?.at).toBe(3)
+    history.replaceState(null, "")
+})
+
+it("knows the article before only when this one was reached from it", () => {
+    expect(previous("/blog/b")).toBeNull()
+    abc()
+    expect(previous("/blog/c")).toBe("/blog/b")
+    expect(previous("/blog/b")).toBeNull()
+    landed("/blog/b", true)
+    expect(previous("/blog/b/")).toBe("/blog/a")
+    landed("/blog/a", true)
+    expect(previous("/blog/a")).toBeNull()
 })

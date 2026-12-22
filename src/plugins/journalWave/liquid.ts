@@ -49,14 +49,41 @@ function box(c: Pen, s: CSSStyleDeclaration, r: DOMRect) {
     side(s.borderRightStyle, s.borderRightColor, s.borderRightWidth, r.right - e, r.top, e, r.height)
 }
 
-// Only pictures from this site's own image route: anything else could taint the canvas, and a
+// Only pictures whose pixels may be read (this site's own image route, CORS, inline): anything else could taint the canvas, and a
 // tainted canvas cannot become a texture.
 function picture(c: Pen, s: CSSStyleDeclaration, r: DOMRect, img: HTMLImageElement) {
-    if (!img.complete || !img.naturalWidth || !img.currentSrc.startsWith(location.origin + "/_next/image")) return
+    const own = img.crossOrigin === "anonymous" || /^(blob|data):/.test(img.currentSrc) || img.currentSrc.startsWith(location.origin + "/_next/image")
+    if (!img.complete || !img.naturalWidth || !own) return
     const fit = s.objectFit === "cover" ? Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight) : 0
     const w = fit ? r.width / fit : img.naturalWidth,
         h = fit ? r.height / fit : img.naturalHeight
     c.drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) / 2, w, h, r.left, r.top, r.width, r.height)
+}
+
+// A card lying in space (the list's): its three corners, measured with throwaway points, place its
+// picture. Its box alone would be a big upright rectangle.
+function tilted(c: Pen, el: HTMLElement) {
+    const w = el.offsetWidth,
+        h = el.offsetHeight
+    if (!w || !h) return
+    const [o, a, b] = [[0, 0], [w, 0], [0, h]].map(([x, y]) => {
+        const point = el.ownerDocument.createElement("i")
+        point.style.cssText = `position:absolute;width:0;height:0;left:${x}px;top:${y}px`
+        el.append(point)
+        const r = point.getBoundingClientRect()
+        point.remove()
+        return r
+    })
+    c.save()
+    c.transform((a.left - o.left) / w, (a.top - o.top) / w, (b.left - o.left) / h, (b.top - o.top) / h, o.left, o.top)
+    c.fillStyle = getComputedStyle(el).backgroundColor
+    c.fillRect(0, 0, w, h)
+    for (const img of el.querySelectorAll("img")) {
+        const frame = img.parentElement!
+        const at = frame === el ? { x: 0, y: 0 } : { x: frame.offsetLeft, y: frame.offsetTop }
+        picture(c, getComputedStyle(img), new DOMRect(at.x, at.y, img.offsetWidth, img.offsetHeight), img)
+    }
+    c.restore()
 }
 
 // What is on screen, from live measurements. Range handles line breaks, ruby and mixed font sizes
@@ -86,6 +113,8 @@ function capture(root: HTMLElement, w: number, h: number, dark: boolean) {
         if (el.matches("script,style,noscript,svg,iframe,video,.jw-overlay")) return
         const s = getComputedStyle(el)
         if (s.display === "none" || s.opacity === "0") return
+        // Drawn through a mask (the list's grain): as a plain box it would be a solid bar.
+        if (s.maskImage && s.maskImage !== "none") return
         if (!top && (s.position === "fixed" || s.position === "sticky")) {
             pinned.push(el)
             return
@@ -94,13 +123,15 @@ function capture(root: HTMLElement, w: number, h: number, dark: boolean) {
         const seen = r.width > 0 && r.bottom > 0 && r.top < h
         // Off-screen blocks are skipped whole, so a long article costs no more than a short one.
         if (!seen && r.height > 0) return
+        if (seen && visible(s) && s.transform.startsWith("matrix3d")) return tilted(c, el as HTMLElement)
         if (seen && visible(s)) {
-            if (el instanceof HTMLImageElement) picture(c, s, r, el)
+            if (el.localName === "img") picture(c, s, r, el as HTMLImageElement)
             else box(c, s, r)
         }
         for (const child of el.childNodes) {
-            if (child instanceof Element) paint(child)
-            else if (child instanceof Text && child.data.trim() && seen && visible(s)) letters(child, s)
+            // nodeType, not instanceof: the list can be the page around this frame.
+            if (child.nodeType === 1) paint(child as Element)
+            else if (child.nodeType === 3 && (child as Text).data.trim() && seen && visible(s)) letters(child as Text, s)
         }
     }
     paint(root)

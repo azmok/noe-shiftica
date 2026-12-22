@@ -100,12 +100,35 @@ check(frame() === f, "same frame (no reload of the tab)")
 
 // Back: the frame returns to 026 where the reader was.
 await p.evaluate(() => history.back())
-await p.waitForTimeout(1800)
+// 026 comes over the network (the stand-in router fetches the real page), then the restore holds up to 1.2 s.
+await f.waitForFunction((from) => location.pathname === from, FROM, { timeout: 15000 }).catch(() => {})
+await p.waitForTimeout(1500)
 const b1 = await f.evaluate(() => { const r = document.querySelector("a[data-jw-next]")?.getBoundingClientRect(); return { path: location.pathname, y: scrollY, onScreen: !!r && r.top >= 0 && r.bottom <= innerHeight } })
 check((await p.evaluate(() => location.pathname)) === FROM && b1.path === FROM, `Back → 026 in the frame (${b1.path})`)
 // Pictures above can still be loading, so the same y is not exact: the next link back on screen is.
 check(b1.onScreen, `Back puts 026 back at its end, next link on screen (y ${b1.y} vs ${leftAt})`)
 await p.screenshot({ path: path.join(OUT, "reader-4-back.png") })
+
+// A right swipe at the top of 027: the same wave, back to 026 where it was left, no new entry.
+const swipeRight = async (fr) => {
+  await fr.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
+  await p.waitForTimeout(300)
+  const len = await p.evaluate(() => history.length)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 120, y: 500 }] })
+  for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 120 + 20 * i, y: 500 }] }); await p.waitForTimeout(16) }
+  await p.screenshot({ path: path.join(OUT, "reader-5-back-pull.png") })
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await p.waitForTimeout(500)
+  const lens = await fr.evaluate(() => !!document.querySelector(".jw-lens"))
+  for (let i = 0; i < 9; i++) { await p.waitForTimeout(420); await p.screenshot({ path: path.join(OUT, `reader-6-back-${i}.png`) }) }
+  await fr.waitForFunction((from) => location.pathname === from && !document.querySelector(".jw-overlay"), FROM, { timeout: 45000 })
+  const r = await fr.evaluate(() => { const m = document.querySelector(".cr-more").getBoundingClientRect(), c = document.querySelector(".cr"); return { end: Math.round(m.bottom - innerHeight), mode: c.getAttribute("data-cr-mode"), last: c.hasAttribute("data-cr-last"), hash: location.hash, focus: document.activeElement?.className } })
+  return { lens, grew: await p.evaluate(() => history.length) - len, path: await p.evaluate(() => location.pathname), ...r }
+}
+await p.evaluate(() => history.forward())
+await p.waitForTimeout(1500)
+const r1 = await swipeRight(f)
+check(r1.lens && r1.path === FROM && r1.grew === 0 && Math.abs(r1.end + 8) <= 3, `right swipe at the top of 027 → the end of 026 with the wave (${JSON.stringify(r1)})`)
 
 // Forward: 027 again, then Back twice: 026, then the list.
 await p.evaluate(() => history.forward())
@@ -134,6 +157,10 @@ for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { typ
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 await landed(f2)
 check((await p.evaluate(() => location.pathname)) === TO && (await f2.evaluate(() => location.pathname)) === TO, "left swipe on the last page moves on inside the frame")
+const r2 = await swipeRight(f2)
+check(r2.lens && r2.path === FROM && r2.grew === 0 && r2.mode === "page" && r2.last && Math.abs(r2.end + 8) <= 3, `page by page: right swipe → the last page of 026, where it was left (${JSON.stringify(r2)})`)
+await p.evaluate(() => history.forward())
+await p.waitForTimeout(1500)
 const listHref = await f2.evaluate(() => [...document.querySelectorAll("#article-page a[href]")].map((a) => a.getAttribute("href")).find((h) => h === "/blog" || h === "/blog/"))
 if (listHref) {
   await f2.evaluate((h) => document.querySelector(`#article-page a[href="${h}"]`).click(), listHref)
@@ -150,6 +177,19 @@ await p.waitForTimeout(300)
 await f3.evaluate(() => document.querySelector("a[data-jw-next]").click())
 await landed(f3)
 check((await p.evaluate(() => location.pathname)) === TO && (await f3.evaluate(() => location.pathname)) === TO && frame() === f3, "tap on the next link moves on inside the frame too")
+
+// On from the newest article: the wave ends on the list, and the frame goes.
+await f3.evaluate(() => { const tabs = document.querySelectorAll(".cr-tabs button, .cr-tab"); tabs[tabs.length - 1]?.click() }) // still page by page
+await p.waitForTimeout(400)
+for (let i = 0; i < 3; i++) { await f3.evaluate(() => { const m = document.querySelector(".cr-more"); scrollTo({ top: m.getBoundingClientRect().bottom + scrollY - innerHeight + 8, behavior: "instant" }) }); await p.waitForTimeout(250) }
+const box3 = await f3.evaluate(() => { const r = document.querySelector("a[data-jw-next]").getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2 } })
+await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box3.x, y: box3.y }] })
+for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box3.x - 20 * i, y: box3.y }] }); await p.waitForTimeout(16) }
+await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+await p.waitForTimeout(500)
+check(await f3.evaluate(() => !!document.querySelector(".jw-lens")), "left swipe at the end of the newest article plays the wave")
+await p.waitForFunction((l) => location.pathname === l && !document.querySelector("iframe.lj-reader") && !document.documentElement.hasAttribute("data-lj-reading"), LIST, { timeout: 45000 })
+check(true, "it ends on the list, the reader's frame is gone")
 
 await b.close()
 console.log(fails ? `${fails} FAILED` : "all ok", "→", OUT)

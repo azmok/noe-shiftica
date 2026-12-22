@@ -1,4 +1,4 @@
-import { FOLLOW_ATTR, READER_CLASS, READER_STATE, isToReader, type ToFrame } from "../shared/readerBridge"
+import { FOLLOW_ATTR, READER_CLASS, READER_STATE, READING, isHandover, isToReader, type Handover, type ToFrame } from "../shared/readerBridge"
 import { overshoot, writeTrail } from "../shared/trail"
 import { pathOf } from "./shared"
 
@@ -67,6 +67,8 @@ export interface ReaderHost {
     parts: () => { pic: HTMLElement | null; title: HTMLElement | null }
     /** Called once the article has gone (the list then lays the open card back into the stack). */
     returned: () => void
+    /** The wave after the newest article ends on the list: the card is down and the list at its top, at once. */
+    home?: () => void
 }
 
 /** Whether this browser and page can read the article in place. */
@@ -80,9 +82,6 @@ export function canReadInPage(): boolean {
 function pushArticle(href: string) {
     History.prototype.pushState.call(history, READER_STATE, "", href)
 }
-
-/** The list under the reader stays out of sight: Safari shows what is behind its bars. */
-const READING = "data-lj-reading"
 
 type Stage = "loading" | "ready" | "failed" | "entering" | "shown" | "leaving" | "gone"
 type Box = { left: number; top: number; width: number; height: number }
@@ -172,6 +171,8 @@ export class InPageReader {
     /** Our own way back to the list (its link in the article), past the articles read here. */
     private toList = false
     private tries = 0
+    /** The list is taking over under the wave: the frame stays until the wave is done. */
+    private handing = false
     private flyers: HTMLElement[] = []
 
     constructor(href: string, private readonly host: ReaderHost) {
@@ -203,6 +204,9 @@ export class InPageReader {
 
     /** Whether a tap can open the article in place (false: let the link go to the page). */
     get usable() { return this.stage === "loading" || this.stage === "ready" }
+
+    /** Whether the wave is ending on the list, still running in the frame over it. */
+    get handingOver() { return this.handing && this.stage !== "gone" }
 
     /** Whether the article is on screen, or on its way in or out. */
     get active() { return this.stage === "entering" || this.stage === "shown" || this.stage === "leaving" }
@@ -306,8 +310,15 @@ export class InPageReader {
 
     /** The journal wave in the frame moves on to the next article: the one history entry is ours. */
     private onMessage = (e: MessageEvent) => {
-        if (e.source !== this.frame.contentWindow || e.origin !== location.origin || !isToReader(e.data)) return
+        if (e.source !== this.frame.contentWindow || e.origin !== location.origin || !e.data) return
+        if (this.handing && isHandover(e.data, "done")) { this.dispose(); return }
         if (this.stage !== "shown") return
+        if (isHandover(e.data, "list")) {
+            this.toList = this.handing = true
+            history.go(-(this.at + 1))
+            return
+        }
+        if (!isToReader(e.data)) return
         let url: URL
         try { url = new URL(e.data.href, this.article) } catch { return }
         if (url.origin !== location.origin) return
@@ -330,6 +341,10 @@ export class InPageReader {
 
     private onPop = (e: PopStateEvent) => {
         const here = pathOf(location.href)
+        if (this.handing && this.stage === "leaving") {
+            if (here !== pathOf(this.listUrl)) location.reload() // forward again, before the wave was over
+            return
+        }
         if (here === pathOf(this.article)) return // forward again onto the article: it is still shown
         if (this.stage !== "shown" && this.stage !== "entering") return
         // The browser's Back skipped articles reached by a swipe: on to the one just before this.
@@ -352,8 +367,26 @@ export class InPageReader {
         }
         // Safari's swipe-back has already slid the list in: no second animation. From an article read
         // after the first one, the open card is not the one shown: no shrink into it either.
+        if (this.handing) { void this.handOver(); return }
         const instant = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true || this.stage === "entering" || this.at > 0
         void this.playOut(instant)
+    }
+
+    /** The journal wave runs on in the frame and ends on the list, which gets ready behind it. */
+    private async handOver() {
+        this.stage = "leaving"
+        writeTrail(null)
+        clearInterval(this.watch)
+        if (this.savedTitle) { document.title = this.savedTitle; this.savedTitle = "" }
+        const { pic, title } = this.host.parts()
+        if (pic) pic.style.visibility = ""
+        if (title) title.style.visibility = ""
+        await wait(60) // the browser puts the list's own scroll back after this popstate
+        if (this.host.home) this.host.home()
+        else this.host.returned()
+        await wait(120) // the list draws itself without the open card
+        this.frame.contentWindow?.postMessage({ jw: "listed" } satisfies Handover, location.origin)
+        setTimeout(() => { if (this.handingOver) this.dispose() }, MOVE_WAIT)
     }
 
     private hideInFrame(which: string) {

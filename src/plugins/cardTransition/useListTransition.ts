@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef } from "react"
 import { KEY, NAME_PIC, NAME_TITLE, PIC_KEY, parseHand, pathOf, returnedFromArticle, type Hand, type HandPic } from "./shared"
 import { READER_STATE } from "../shared/readerBridge"
-import { documentTraversed, landedOnList } from "../shared/trail"
+import { atEnd, documentTraversed, landedOnList, leaveTrail } from "../shared/trail"
 import { InPageReader, canReadInPage } from "./inPageReader"
 
 /* The browser's types are newer than this project's lib.dom: only what is used here. */
@@ -51,6 +51,8 @@ export interface ListTransition {
     close: () => void
     /** Bring a card to the reading line without animation (used after a fresh load). */
     reveal: (slug: string) => void
+    /** The open card down at once, and the list at its top (the wave after the newest article). */
+    home?: () => void
 }
 
 /**
@@ -93,7 +95,7 @@ export function useListTransition(api: ListTransition) {
         // Read in place (Azuma 2026-12-21): the article loads now, behind the list, and Back plays the
         // way in backwards. Otherwise (and for a reload of the article) the cross-document morph below.
         if (canReadInPage()) {
-            readerRef.current = new InPageReader(href, { parts: () => apiRef.current.parts(), returned: () => apiRef.current.close() })
+            readerRef.current = new InPageReader(href, { parts: () => apiRef.current.parts(), returned: () => apiRef.current.close(), home: () => (apiRef.current.home ?? apiRef.current.close)() })
             return
         }
         // Chromium: render the article in the background, so the morph does not wait for the network.
@@ -108,8 +110,11 @@ export function useListTransition(api: ListTransition) {
 
     const closed = useCallback(() => {
         dropRules()
-        readerRef.current?.dispose()
-        readerRef.current = null
+        // The wave still runs in the frame, over the list: it takes the frame away itself.
+        if (!readerRef.current?.handingOver) {
+            readerRef.current?.dispose()
+            readerRef.current = null
+        }
         leavingRef.current = false
         name(false)
     }, [dropRules, name])
@@ -173,6 +178,8 @@ export function useListTransition(api: ListTransition) {
         const onPop = (ev: PopStateEvent) => {
             if (ev.state === READER_STATE && !readerRef.current?.active) location.reload()
         }
+        const onHide = () => { if (atEnd()) leaveTrail() }
+        addEventListener("pagehide", onHide)
         addEventListener("popstate", onPop)
         addEventListener("pageswap", onSwap)
         addEventListener("pagereveal", onReveal)
@@ -185,6 +192,7 @@ export function useListTransition(api: ListTransition) {
             apiRef.current.reveal(h.slug)
         }
         return () => {
+            removeEventListener("pagehide", onHide)
             removeEventListener("popstate", onPop)
             readerRef.current?.dispose()
             readerRef.current = null
