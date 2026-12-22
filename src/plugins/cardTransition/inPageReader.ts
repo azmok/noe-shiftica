@@ -24,6 +24,8 @@ const EASE = "cubic-bezier(0.45, 0.05, 0.2, 1)"
 const READY_WAIT = 2500
 /** Longest wait for the frame's first load before giving up on it. */
 const LOAD_WAIT = 12000
+/** Longest wait for the frame to reach the next article (the journal wave gives up by itself at 10 s). */
+export const MOVE_WAIT = 15000
 
 export type LinkAction = "stay" | "back" | "leave" | "native"
 
@@ -42,6 +44,21 @@ export function linkAction(href: string | null | undefined, article: string, lis
     const l = new URL(list, a)
     if (u.origin === l.origin && pathOf(u.href) === pathOf(l.href) && u.search === l.search && !u.hash) return "back"
     return "leave"
+}
+
+export type WatchAction = "same" | "wait" | "reload" | "leave"
+
+/**
+ * What the watch over the frame should do, seeing the frame at `here`:
+ * same (it is where the address bar says), wait (it was told to move on and the next article is
+ * still loading: a router changes the URL only once the page is there), reload (that never came:
+ * the whole tab goes to the article in the address bar), leave (it went elsewhere by itself).
+ */
+export function watchAction(here: string, article: string, leaving: ReadonlySet<string | null>, late: boolean): WatchAction {
+    const at = pathOf(here)
+    if (at === pathOf(article)) return "same"
+    if (!leaving.has(at)) return "leave"
+    return late ? "reload" : "wait"
 }
 
 /** The list's side: where the open card's picture and title are, and laying the card down. */
@@ -140,6 +157,9 @@ export class InPageReader {
     private readonly listUrl: string
     private savedTitle = ""
     private watch = 0
+    /** Paths the frame may still show while it moves on to `article`, and until when. */
+    private readonly leaving = new Set<string | null>()
+    private moveBy = 0
     private flyers: HTMLElement[] = []
 
     constructor(href: string, private readonly host: ReaderHost) {
@@ -251,8 +271,20 @@ export class InPageReader {
     private frameNavigated() {
         if (this.stage !== "shown" && this.stage !== "entering") return
         const here = this.frameHref()
-        if (pathOf(here) !== pathOf(this.article)) location.assign(here)
-        else if (this.stage === "shown" && this.doc?.title && document.title !== this.doc.title) document.title = this.doc.title
+        const act = watchAction(here, this.article, this.leaving, performance.now() > this.moveBy)
+        if (act === "wait") return
+        if (act === "leave") { location.assign(here); return }
+        if (act === "reload") { location.replace(this.article); return }
+        this.leaving.clear()
+        if (this.stage === "shown" && this.doc?.title && document.title !== this.doc.title) document.title = this.doc.title
+    }
+
+    /** The frame is on its way to another article: until it is there, it still shows the one before. */
+    private moveTo(href: string) {
+        this.leaving.add(pathOf(this.frameHref()))
+        this.leaving.add(pathOf(this.article)) // moved again before it got there: it may pass through
+        this.moveBy = performance.now() + MOVE_WAIT
+        this.article = href
     }
 
     /** The journal wave in the frame moves on to the next article: the one history entry is ours. */
@@ -265,7 +297,7 @@ export class InPageReader {
         this.visited = this.visited.slice(0, this.at + 1)
         this.visited.push(url.href)
         this.at = this.visited.length - 1
-        this.article = url.href
+        this.moveTo(url.href)
         history.pushState({ ljReader: pathOf(url.href) }, "", url.href)
     }
 
@@ -278,7 +310,7 @@ export class InPageReader {
         if (i >= 0 && this.stage === "shown") {
             const back = i < this.at
             this.at = i
-            this.article = this.visited[i]
+            this.moveTo(this.visited[i])
             this.frame.contentWindow?.postMessage({ jw: "goto", href: this.article, back } satisfies ToFrame, location.origin)
             return
         }
