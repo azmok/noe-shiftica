@@ -63,3 +63,8 @@ html[data-theme="light"] .jw-overlay {
 #article-page .cr-title[data-jw-focus]:focus {
     outline: none;
 }
+/* the next article, until the lens lets it through (controller.ts) */
+#article-page[data-jw-under],
+#article-page[data-jw-under] * {
+    visibility: hidden !important;
+}

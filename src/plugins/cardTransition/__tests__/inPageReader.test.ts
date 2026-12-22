@@ -57,7 +57,7 @@ describe("moving on inside the frame (the router changes its URL late)", () => {
     type Inner = { stage: string; frameHref: () => string; frame: HTMLIFrameElement; frameNavigated: () => void; onMessage: (e: unknown) => void; onPop: (e: unknown) => void }
     let inner: Inner
     const follow = (path: string) => inner.onMessage({ source: inner.frame.contentWindow, origin: location.origin, data: { jw: "follow", href: at(path) } })
-    const pop = (path: string) => { history.replaceState(null, "", path); inner.onPop({}) }
+    const pop = (path: string) => { history.replaceState(null, "", path); inner.onPop(new Event("popstate")) }
 
     beforeEach(() => {
         now = 1000
@@ -69,6 +69,7 @@ describe("moving on inside the frame (the router changes its URL late)", () => {
         reader = new InPageReader("/blog/a", { parts: () => ({ pic: null, title: null }), returned: () => {} })
         inner = reader as unknown as Inner
         Object.defineProperty(inner.frame, "contentWindow", { value: { postMessage: vi.fn() } })
+        inner.frame.getAnimations = () => [] // not in happy-dom
         inner.frameHref = () => frameAt
         inner.stage = "shown"
         frameAt = at("/blog/a")
@@ -103,5 +104,25 @@ describe("moving on inside the frame (the router changes its URL late)", () => {
     it("still takes the tab to a third page while moving", () => {
         follow("/blog/b"); frameAt = at("/dev"); inner.frameNavigated()
         expect(assign).toHaveBeenCalledWith(at("/dev"))
+    })
+    it("goes on to the previous article when the browser's Back skipped to the list", () => {
+        const go = vi.spyOn(history, "go").mockImplementation(() => {})
+        follow("/blog/b"); frameAt = at("/blog/b"); inner.frameNavigated()
+        follow("/blog/c"); frameAt = at("/blog/c"); inner.frameNavigated()
+        pop("/blog")
+        expect(go).toHaveBeenLastCalledWith(2)
+        expect(inner.stage).toBe("shown")
+        pop("/blog/b"); frameAt = at("/blog/b"); inner.frameNavigated()
+        pop("/blog/a"); frameAt = at("/blog/a"); inner.frameNavigated()
+        expect(go).toHaveBeenCalledOnce()
+        pop("/blog")
+        expect(inner.stage).not.toBe("shown")
+    })
+    it("does not put the list's Next screen into an article's entry", () => {
+        const next = vi.spyOn(history, "pushState") // Next's patched one copies the list's screen
+        const own = vi.spyOn(History.prototype, "pushState")
+        follow("/blog/b")
+        expect(own).toHaveBeenCalledWith(0, "", at("/blog/b"))
+        expect(next.mock.calls.every(([state]) => state === 0)).toBe(true)
     })
 })

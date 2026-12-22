@@ -6,7 +6,7 @@
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
 import { commitDistance, pullProgress } from "./gesture"
 import { clamp, easeInOut, TIMING } from "./wave"
-import { DROP_AT, DURATION, liquid, liquidTime } from "./liquid"
+import { CLEAR_AT, DROP_AT, DURATION, liquid, liquidTime } from "./liquid"
 export const OWNER = "journalWave"
 const BACK_KEY = "jw-back-v1"
 
@@ -60,12 +60,19 @@ function dispose(r: Run) {
     cancelAnimationFrame(r.frame)
     window.clearTimeout(r.timer)
     r.cleanups.splice(0).forEach((f) => f())
+    under(r, false)
     r.lens?.dispose()
     r.overlay.remove()
     releaseGesture(OWNER)
     r.phase = "gone"
     if (run === r) run = null
 }
+
+// The real page under the lens. Safari 26 does not draw a fixed layer behind its toolbars, but the
+// page itself shows there: the next article's picture was in sight below the lens from the moment
+// it arrived. It stays hidden until the lens lets the page through.
+const UNDER = "data-jw-under"
+const under = (r: Run, hide: boolean) => r.dest?.closest("#article-page")?.toggleAttribute(UNDER, hide)
 
 /** Stop everything at once (Back, unmount, error). */
 export function abort() {
@@ -200,6 +207,7 @@ function commit(r: Run, navigate: () => void) {
         r.overlay.remove()
         r.lens?.dispose()
         r.lens = null
+        under(r, false)
         if (r.dest) finish(r)
     }
     window.addEventListener("popstate", stop)
@@ -266,6 +274,8 @@ function commit(r: Run, navigate: () => void) {
             }
             const time = liquidTime(elapsed, ready)
             if (time >= DURATION) return finish(r)
+            // After the copy for the lens is taken (it reads what is visible), in the same frame.
+            under(r, ready !== null && time < CLEAR_AT)
             lens.draw(time, elapsed)
         } catch {
             fallback()

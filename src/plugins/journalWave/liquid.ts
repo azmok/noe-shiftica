@@ -8,6 +8,8 @@ const SAMPLERS = ["lightPlate", "nightPlate", "inkPlate", "glyph", "oldPage", "n
 const PLATES = [lightUrl, nightUrl, inkUrl].map((x) => (typeof x === "string" ? (x as string) : x.src))
 /** The page is fully behind the lens from here: the still under the canvas can go. */
 const STILL_UNTIL = 2200
+/** The canvas covers all of the screen until here; then the real page shows through (the shader's `clean`). */
+export const CLEAR_AT = 2990
 /** Where on the next link's rule the drop sits (right of the middle, as in the study). */
 export const DROP_AT = 0.8
 /** Pixel budgets of the lens: full, after two slow frames, after five. */

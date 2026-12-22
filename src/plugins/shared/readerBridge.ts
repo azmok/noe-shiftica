@@ -10,6 +10,17 @@
 /** Set on the reader's frame element: the list keeps the history when the frame moves on. */
 export const FOLLOW_ATTR = "data-jw-follow"
 
+/** The reader's frame element. */
+export const READER_CLASS = "lj-reader"
+
+/**
+ * history.state of an article read in the list. Next copies its own screen (the list) into every
+ * entry a page adds; when the tab had been reloaded meanwhile (phones do that by themselves), Back
+ * then showed the list under the article's address. It ignores entries with a falsy state, so ours
+ * carry 0: the reader shows them, and without a reader the page loads what the address says.
+ */
+export const READER_STATE = 0
+
 export type ToReader = { jw: "follow"; href: string }
 export type ToFrame = { jw: "goto"; href: string; back: boolean }
 

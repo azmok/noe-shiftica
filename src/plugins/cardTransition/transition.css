@@ -30,3 +30,7 @@ html[data-lj-vt~="title"] #article-page .cr-title { view-transition-name: lj-tit
 /* The rest of the page: the old one leaves first, the new one comes up behind the picture. */
 ::view-transition-old(root) { animation-duration: 360ms; animation-timing-function: ease-in; }
 ::view-transition-new(root) { animation-duration: 560ms; animation-delay: 140ms; animation-fill-mode: both; animation-timing-function: ease-out; }
+
+/* The list under the in-page reader (inPageReader.ts): out of sight while an article is read. */
+html[data-lj-reading] body > :not(.lj-reader),
+html[data-lj-reading] body > :not(.lj-reader) * { visibility: hidden !important; }

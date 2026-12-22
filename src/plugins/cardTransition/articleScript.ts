@@ -1,3 +1,4 @@
+import { READER_CLASS, READER_STATE } from "../shared/readerBridge"
 import { BACK_TTL, KEY, OPEN_TTL, PIC_KEY } from "./shared"
 
 /**
@@ -12,6 +13,8 @@ import { BACK_TTL, KEY, OPEN_TTL, PIC_KEY } from "./shared"
  *   morph still gets it), and stays a few seconds after the fade (Safari can paint late).
  * - pageswap: going back to that list → the same names, so the article shrinks into the card;
  *   the list then lays the card back into the stack. Any other way out: no transition.
+ * - popstate onto an article that was read in the list (READER_STATE), after a reload: Next leaves
+ *   that entry alone, so the page loads what the address says.
  */
 export const ARTICLE_SCRIPT = `(function(){
 var K=${JSON.stringify(KEY)},PK=${JSON.stringify(PIC_KEY)},OPEN=${OPEN_TTL},BACK=${BACK_TTL},H=document.documentElement,link=false;
@@ -61,4 +64,5 @@ addEventListener("pageswap",function(e){
   var n=(pic?"pic ":"")+(ti?"title":"");if(n)H.setAttribute("data-lj-vt",n);
 });
 addEventListener("pageshow",function(e){if(e.persisted){clear();link=false}});
+addEventListener("popstate",function(e){if(e.state===${JSON.stringify(READER_STATE)}&&!document.querySelector(".${READER_CLASS}"))location.reload()});
 })();`

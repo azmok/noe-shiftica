@@ -74,7 +74,12 @@ it("keeps the lens moving while the route is slow, resumes without a jump and la
     expect(held.length).toBeGreaterThan(100)
     expect(held.at(-1)![1] - held[0][1]).toBeGreaterThan(3000)
     arrive("/blog/027", root)
-    vi.advanceTimersByTime(3000)
+    vi.advanceTimersByTime(17)
+    // Out of sight behind Safari's toolbars too, until the lens lets the page through.
+    expect(root.hasAttribute("data-jw-under")).toBe(true)
+    vi.advanceTimersByTime(300)
+    expect(root.hasAttribute("data-jw-under")).toBe(false)
+    vi.advanceTimersByTime(2683)
     draws.slice(1).forEach(([ms, fluid], i) => {
         expect(ms - draws[i][0]).toBeGreaterThanOrEqual(0)
         expect(ms - draws[i][0]).toBeLessThan(40)
@@ -98,4 +103,24 @@ it("does not take over navigation after Back", () => {
     arrive("/blog/027", root)
     expect(scroll).not.toHaveBeenCalled()
     expect(busy()).toBe(false)
+})
+
+it("shows the next article again when the journey is cut short", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout", "clearTimeout"] })
+    vi.mocked(liquid).mockReturnValueOnce({
+        canvas: document.createElement("canvas"),
+        still: document.createElement("canvas"),
+        caption: document.createElement("div"),
+        dispose: vi.fn(),
+        reduce: vi.fn(),
+        destination: vi.fn(),
+        draw: vi.fn(),
+    })
+    const root = start()
+    arrive("/blog/027", root)
+    vi.advanceTimersByTime(100)
+    expect(root.hasAttribute("data-jw-under")).toBe(true)
+    window.dispatchEvent(new Event("popstate"))
+    expect(root.hasAttribute("data-jw-under")).toBe(false)
+    vi.useRealTimers()
 })
