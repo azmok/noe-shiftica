@@ -16,6 +16,7 @@ const esbuild = require(
 const code = esbuild.buildSync({
     entryPoints: ["src/plugins/journalWave/liquid.ts"],
     bundle: true,
+    loader: { ".webp": "dataurl" },
     globalName: "preview",
     write: false,
 }).outputFiles[0].text
@@ -70,11 +71,11 @@ for (const [width, height] of [
             scrollTo(0, 0)
             const box = document.createElement("div")
             box.className = "jw-overlay"
-            box.append(lens.canvas, lens.caption)
+            box.append(lens.still, lens.canvas, lens.caption)
             document.body.append(box)
             lens.destination(document.querySelector("main"))
         }, html(to))
-        for (const [i, t] of [0, 200, 480, 760, 1000, 1250, 1520, 1800, 2000].entries()) {
+        for (const [i, t] of [480, 1120, 1650, 2120, 2450, 2700, 3040, 3380, 3760, 4140, 4500].entries()) {
             await p.evaluate((t) => lens.draw(t), t)
             await shot(String(i + 2).padStart(2, "0"))
         }
@@ -93,8 +94,8 @@ for (const [width, height] of [
                                 if (slow === 2 || slow === 5) lens.reduce(slow === 5)
                             }
                             last = now
-                            lens.draw(Math.min(2000, now - start))
-                            if (now - start < 2000) requestAnimationFrame(tick)
+                            lens.draw(Math.min(4500, now - start))
+                            if (now - start < 4500) requestAnimationFrame(tick)
                             else resolve(frames)
                         }
                         requestAnimationFrame(tick)

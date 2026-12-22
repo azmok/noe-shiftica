@@ -1,10 +1,13 @@
-# journalWave — Liquid Refraction (#006)
+# journalWave — Liquid Refraction B.01.1 (#006 / #007)
 
 General の記事末で左へスワイプ、または次の記事のリンクをクリック・タップ・Enter すると、罫線の一滴からガラスが広がります。操作判定と一覧内リーダーの履歴は #005 と共通です。
 
 - `JournalWave.tsx` が入力と先読みを管理します。直接開いた記事は push、一覧内の iframe は親に follow を伝えて replace します。/dev とプレビューは対象外です。
 - `numbers.ts` は General と同じ公開順・上限で両方の slug を検索します。取得できないときはリンク先のタイトルを使います。
-- `controller.ts` は確定時だけ WebGL2 を起動します。`liquid.ts` は可視テキストの実測位置と番号の別レイヤーから屈折を描画します。画像は読み込みません。確定から4.5秒。到着が遅い場合は2.78秒で番号を保持し、流体は動かし続けます。旧SVGは再生しません。
+- `controller.ts` が確定から着地までの1回を受け持ちます。4.5秒。到着が遅い場合は2.78秒で進行（`t`）を止め、水・インク・泡は経過時間（`flow`）で動かし続けます。再開しても位相は飛びません。
+- `liquid.ts` は描画の準備と片付けです。記事末に近づいたとき、手の空いた時間に WebGL2 とシェーダーと素材（`plates/` の3枚）を用意し、使わなければ解放します。素材が間に合わない・読めないときは1色の代用で最後まで流れます。WebGL2 が無い、描画が失われたときは演出なしで1回だけ着地します。
+- 水の外側は描きません。前半はキャンバスの下に敷いた静止画（今の画面の写し）、後半は本物の新しい記事がそのまま見えます。写しは文字・枠線・背景・サイトの画像ルートの写真だけで、アイコン・リンクの下線・圏点は入りません。
+- `liquidShader.ts` は承認済みの見本 B.01.1（`e955f51` の `gpt-liquid-b01-1.html`）からの移植です。水の下は柔らかな影だけで、縞の反射は入れません。縦長は見本と同じ寸法、横長は `narrow` / `wide` / `tall` で幅と番号の大きさを合わせます。
 - 仕様と制作資料は [renewal](../../../docs/renewal/journal/liquid-refraction/README.md) を参照してください。
 
 ## 始まる条件（`gesture.ts`）
@@ -16,4 +19,4 @@ General の記事末で左へスワイプ、または次の記事のリンクを
 
 ## 検証
 
-`node scripts/design-shots/liquid-demo.mjs from.html to.html /tmp/liquid` で026と027の保存済み記事HTMLを指定し、進行固定で両テーマの10コマを撮影します。CHROME に実行ファイル、VIDEO=1 で録画も指定できます。実際の経路は wave-demo.mjs と reader-wave-demo.mjs で公開記事のHTMLと模擬ルーターを使って別に確認します。
+`node scripts/design-shots/liquid-demo.mjs from.html to.html /tmp/liquid` で026と027の保存済み記事HTMLを指定し、進行固定で両テーマの12コマを撮影します。CHROME に実行ファイル、VIDEO=1 で録画も指定できます。実際の経路は wave-demo.mjs と reader-wave-demo.mjs で公開記事のHTMLと模擬ルーターを使って別に確認します。

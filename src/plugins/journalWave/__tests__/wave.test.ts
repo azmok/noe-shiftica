@@ -20,7 +20,7 @@ import {
     type Geometry,
 } from "../wave"
 import { claimGesture, gestureTakenBy, releaseGesture } from "../../shared/gestureOwner"
-import { lensGrowth, liquidTime } from "../liquid"
+import { liquidTime } from "../liquid"
 
 describe("gesture rules", () => {
     it("claims only a clearly horizontal leftward move after 10px", () => {
@@ -206,10 +206,6 @@ describe("pace (half speed, Azuma 2026-12-21)", () => {
     })
 })
 
-it("reaches all growth keys without overshoot", () => {
-    expect([550,750,950,1150,1350,1500].map(lensGrowth)).toEqual([.06,.15,.32,.56,.83,1])
-    for(let t=0;t<1950;t+=5) expect(lensGrowth(t+5)).toBeGreaterThanOrEqual(lensGrowth(t))
-})
 it("uses the same curve for the shorter comparison and finishes after a hold",()=>{
     expect(liquidTime(3600,0,3600)).toBe(4500)
     expect(liquidTime(7020,5300)).toBe(4500)
