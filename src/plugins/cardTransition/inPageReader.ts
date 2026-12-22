@@ -1,4 +1,5 @@
-import { FOLLOW_ATTR, isToReader, type ToFrame } from "../shared/readerBridge"
+import { FOLLOW_ATTR, READER_CLASS, READER_STATE, isToReader, type ToFrame } from "../shared/readerBridge"
+import { overshoot, writeTrail } from "../shared/trail"
 import { pathOf } from "./shared"
 
 /**
@@ -74,6 +75,14 @@ export function canReadInPage(): boolean {
     if (typeof history.pushState !== "function" || typeof Element.prototype.animate !== "function") return false
     return true
 }
+
+/** Adds an article's history entry past Next's own pushState (see READER_STATE). */
+function pushArticle(href: string) {
+    History.prototype.pushState.call(history, READER_STATE, "", href)
+}
+
+/** The list under the reader stays out of sight: Safari shows what is behind its bars. */
+const READING = "data-lj-reading"
 
 type Stage = "loading" | "ready" | "failed" | "entering" | "shown" | "leaving" | "gone"
 type Box = { left: number; top: number; width: number; height: number }
@@ -160,6 +169,9 @@ export class InPageReader {
     /** Paths the frame may still show while it moves on to `article`, and until when. */
     private readonly leaving = new Set<string | null>()
     private moveBy = 0
+    /** Our own way back to the list (its link in the article), past the articles read here. */
+    private toList = false
+    private tries = 0
     private flyers: HTMLElement[] = []
 
     constructor(href: string, private readonly host: ReaderHost) {
@@ -167,7 +179,7 @@ export class InPageReader {
         this.listUrl = location.href
         this.visited = [this.article]
         const f = document.createElement("iframe")
-        f.className = "lj-reader"
+        f.className = READER_CLASS
         f.setAttribute(FOLLOW_ATTR, "")
         f.title = ""
         f.setAttribute("aria-hidden", "true")
@@ -199,7 +211,8 @@ export class InPageReader {
     async enter() {
         if (!this.usable) return
         this.stage = "entering"
-        history.pushState({ ljReader: pathOf(this.article) }, "", this.article)
+        pushArticle(this.article)
+        writeTrail(null)
         addEventListener("popstate", this.onPop)
         addEventListener("message", this.onMessage)
         const ready = await Promise.race([this.readyP, wait(READY_WAIT).then(() => false)])
@@ -214,6 +227,7 @@ export class InPageReader {
     /** The open card was closed or the list is going: drop the frame. */
     dispose() {
         this.stage = "gone"
+        document.documentElement.removeAttribute(READING)
         removeEventListener("popstate", this.onPop)
         removeEventListener("message", this.onMessage)
         clearInterval(this.watch)
@@ -259,7 +273,10 @@ export class InPageReader {
         if (act === "stay" || act === "native") return
         e.preventDefault()
         e.stopImmediatePropagation()
-        if (act === "back") history.go(-(this.at + 1)) // past the articles read here, to the list
+        if (act === "back") {
+            this.toList = true
+            history.go(-(this.at + 1)) // past the articles read here, to the list
+        }
         else location.assign(a.href)
     }
 
@@ -298,18 +315,37 @@ export class InPageReader {
         this.visited.push(url.href)
         this.at = this.visited.length - 1
         this.moveTo(url.href)
-        history.pushState({ ljReader: pathOf(url.href) }, "", url.href)
+        pushArticle(url.href)
+        this.keepTrail()
+    }
+
+    /** For the page that takes over if the tab is reloaded while reading (shared/trail.ts). */
+    private trail() {
+        return { base: pathOf(this.listUrl), paths: this.visited.map((v) => pathOf(v) ?? v), at: this.at }
+    }
+
+    private keepTrail() {
+        writeTrail(this.trail())
     }
 
     private onPop = (e: PopStateEvent) => {
         const here = pathOf(location.href)
         if (here === pathOf(this.article)) return // forward again onto the article: it is still shown
         if (this.stage !== "shown" && this.stage !== "entering") return
+        // The browser's Back skipped articles reached by a swipe: on to the one just before this.
+        const over = this.stage === "shown" && !this.toList && here ? overshoot(this.trail(), here) : 0
+        if (over > 0 && this.tries < 5) {
+            this.tries++
+            history.go(over)
+            return
+        }
+        this.tries = 0
         // Back / Forward between articles read here: the frame shows that one.
         const i = this.visited.findIndex((v) => pathOf(v) === here)
         if (i >= 0 && this.stage === "shown") {
             const back = i < this.at
             this.at = i
+            this.keepTrail()
             this.moveTo(this.visited[i])
             this.frame.contentWindow?.postMessage({ jw: "goto", href: this.article, back } satisfies ToFrame, location.origin)
             return
@@ -369,6 +405,7 @@ export class InPageReader {
         if (title) title.style.visibility = ""
         if (this.stage !== "entering") return
         this.stage = "shown"
+        document.documentElement.setAttribute(READING, "")
         f.style.opacity = "1"
         runs[0].cancel()
         f.style.pointerEvents = "auto"
@@ -385,6 +422,8 @@ export class InPageReader {
     /** Back: the article shrinks into the open card (the opening run backwards); then the list lays it down. */
     private async playOut(instant: boolean) {
         this.stage = "leaving"
+        document.documentElement.removeAttribute(READING)
+        writeTrail(null)
         clearInterval(this.watch)
         if (this.savedTitle) { document.title = this.savedTitle; this.savedTitle = "" }
         const f = this.frame

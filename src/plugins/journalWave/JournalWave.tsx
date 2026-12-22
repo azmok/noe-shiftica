@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
-import { isToFrame, whereShown, type ToReader } from "../shared/readerBridge"
+import { isToFrame, READER_CLASS, whereShown, type ToReader } from "../shared/readerBridge"
+import { documentTraversed, landed, leaveTrail, stepTrail } from "../shared/trail"
 import { abort, arrive, autoPull, backPosition, beginPull, busy, OWNER, type Pull } from "./controller"
 import { armed, intent, shouldCommit, startsAwayFromEdge, velocity } from "./gesture"
 import { prepare } from "./liquid"
@@ -20,7 +21,16 @@ const CONTROLS =
 const NO_START = ".cr-bar, .cr-toc, .cr-coach, [data-site-nav], .jw-overlay"
 
 let lastPop = 0
-if (typeof window !== "undefined") window.addEventListener("popstate", () => (lastPop = Date.now()))
+/** The page Back / Forward went to last; the article that then mounts there is already accounted for. */
+let poppedTo = ""
+let firstArticle = true
+if (typeof window !== "undefined")
+    window.addEventListener("popstate", () => {
+        lastPop = Date.now()
+        poppedTo = window.location.pathname
+        // Here and not in the component: Next may have swapped the article already. The list's reader keeps its own.
+        if (whereShown() === "top" && !document.querySelector("." + READER_CLASS)) landed(poppedTo, true)
+    })
 
 function inHorizontalScroller(target: Element): boolean {
     for (let el: Element | null = target; el && el !== document.documentElement; el = el.parentElement) {
@@ -95,6 +105,30 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         return stop
     }, [slug, basePath])
 
+    // ---- A page of its own: Back goes to the article before, also where the browser skips it ----
+    useEffect(() => {
+        if (whereShown() !== "top") return
+        const path = `${basePath}/${slug}`
+        const opened = firstArticle && documentTraversed()
+        firstArticle = false
+        // After the popstate that may have brought it here has been handled.
+        const settle = window.setTimeout(() => {
+            if (poppedTo !== path) landed(path, opened)
+            poppedTo = ""
+        }, 0)
+        const onShow = (e: PageTransitionEvent) => {
+            if (e.persisted) landed(window.location.pathname, true)
+        }
+        const onHide = () => leaveTrail()
+        window.addEventListener("pageshow", onShow)
+        window.addEventListener("pagehide", onHide)
+        return () => {
+            window.clearTimeout(settle)
+            window.removeEventListener("pageshow", onShow)
+            window.removeEventListener("pagehide", onHide)
+        }
+    }, [slug, basePath])
+
     // ---- Inside the list's in-page reader: Back / Forward at the list move this frame ----
     useEffect(() => {
         if (whereShown() !== "reader") return
@@ -128,7 +162,15 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                       window.parent.postMessage({ jw: "follow", href } satisfies ToReader, window.location.origin)
                       router.replace(href, { scroll: false })
                   }
-                : () => router.push(href, { scroll: false })
+                : () => {
+                      // The list before it, unless the article was opened from somewhere else. (The reader's
+                      // fallback replaces its own entry: then the referrer is the article itself.)
+                      const from = document.referrer ? new URL(document.referrer) : null
+                      const own = !from || (from.origin === window.location.origin && from.pathname === window.location.pathname)
+                      const base = own ? basePath : from.origin === window.location.origin ? from.pathname : null
+                      stepTrail(window.location.pathname, href, base)
+                      router.push(href, { scroll: false })
+                  }
 
         // Armed state, kept fresh on scroll / resize.
         let isArmed = false
@@ -315,7 +357,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             link.removeEventListener("dragstart", onDragStart)
             window.removeEventListener("click", onClick, true)
         }
-    }, [nextHref, nextTitle, router])
+    }, [nextHref, nextTitle, router, basePath])
 
     return <span ref={anchor} hidden />
 }

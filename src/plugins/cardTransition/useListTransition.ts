@@ -1,6 +1,8 @@
 "use client"
 import { useCallback, useEffect, useRef } from "react"
 import { KEY, NAME_PIC, NAME_TITLE, PIC_KEY, parseHand, pathOf, returnedFromArticle, type Hand, type HandPic } from "./shared"
+import { READER_STATE } from "../shared/readerBridge"
+import { documentTraversed, landedOnList } from "../shared/trail"
 import { InPageReader, canReadInPage } from "./inPageReader"
 
 /* The browser's types are newer than this project's lib.dom: only what is used here. */
@@ -160,6 +162,7 @@ export function useListTransition(api: ListTransition) {
         }
         // Browsers without `pagereveal` (no morph): still lay the open card down when coming back.
         const onShow = (ev: PageTransitionEvent) => {
+            if (ev.persisted && landedOnList(location.pathname, true)) return
             if (!ev.persisted || "onpagereveal" in window) return
             leavingRef.current = false
             name(false)
@@ -168,16 +171,16 @@ export function useListTransition(api: ListTransition) {
         // Forward again onto an article that was read in place: the list cannot show it any more,
         // so load the article as a page of its own (its URL is already in the address bar).
         const onPop = (ev: PopStateEvent) => {
-            const st = ev.state as { ljReader?: unknown } | null
-            if (st && typeof st.ljReader === "string" && !readerRef.current?.active && pathOf(location.href) === st.ljReader) location.reload()
+            if (ev.state === READER_STATE && !readerRef.current?.active) location.reload()
         }
         addEventListener("popstate", onPop)
         addEventListener("pageswap", onSwap)
         addEventListener("pagereveal", onReveal)
         addEventListener("pageshow", onShow)
         // Loaded fresh after going back (no back/forward cache): start at that card.
+        const skipped = landedOnList(location.pathname, documentTraversed())
         const h = read()
-        if (h && returnedFromArticle(h, location.href, Date.now())) {
+        if (!skipped && h && returnedFromArticle(h, location.href, Date.now())) {
             write({ ...h, back: undefined })
             apiRef.current.reveal(h.slug)
         }
