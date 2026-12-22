@@ -79,12 +79,13 @@ w.__mountPage = () => mount()
         setTimeout(() => { swapTo(href).catch((e) => console.error("nav failed", e)) }, delay)
     },
     // Inside the in-page reader's frame (reader-wave-demo.mjs) the frame moves without a history entry.
+    // Like the Next router, the URL changes only once the next article is there (the list must wait for it).
     replace(href: string) {
         w.__pushes = (w.__pushes ?? 0) + 1
-        history.replaceState({ demo: true }, "", href)
-        const delay = w.__navDelay ?? 120
+        const delay = w.__navDelay ?? 700 // longer than the list's watch (500 ms)
         if (w.__navFail) return
-        setTimeout(() => { swapTo(new URL(href, location.href).pathname).catch((e) => console.error("nav failed", e)) }, delay)
+        const path = new URL(href, location.href).pathname
+        setTimeout(() => { load(path).then(() => { history.replaceState({ demo: true }, "", href); return swapTo(path) }).catch((e) => console.error("nav failed", e)) }, delay)
     },
     prefetch(href: string) { load(href).catch(() => {}) },
 }
