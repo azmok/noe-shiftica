@@ -6,7 +6,7 @@
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
 import { commitDistance, pullProgress } from "./gesture"
 import { clamp, easeInOut, TIMING } from "./wave"
-import { DURATION, liquid, liquidTime } from "./liquid"
+import { DROP_AT, DURATION, liquid, liquidTime } from "./liquid"
 export const OWNER = "journalWave"
 const BACK_KEY = "jw-back-v1"
 
@@ -29,7 +29,7 @@ let run: Run | null = null
 export const busy = () => run !== null
 const vw = () => document.documentElement.clientWidth || innerWidth
 function drawPull(r: Run, rule: DOMRect, p: number) {
-    r.drop.style.left = rule.left + rule.width * 0.5 + "px"
+    r.drop.style.left = rule.left + rule.width * DROP_AT + "px"
     r.drop.style.top = rule.top + "px"
     r.drop.style.transform = "translate(-50%,-50%) scale(" + p + ")"
 }
@@ -181,7 +181,7 @@ function commit(r: Run, navigate: () => void) {
     const { jwFrom, jwTo } = r.link.dataset
     try {
         if (source)
-            r.lens = liquid(source, jwTo || r.nextTitle.slice(0, 6), rect.left + rect.width * 0.5, rect.top, jwFrom)
+            r.lens = liquid(source, jwTo || r.nextTitle.slice(0, 6), rect.left + rect.width * DROP_AT, rect.top, jwFrom)
     } catch {
         r.lens = null
     }
@@ -209,7 +209,8 @@ function commit(r: Run, navigate: () => void) {
         window.removeEventListener("orientationchange", fallback)
     })
     if (lens) {
-        r.overlay.replaceChildren(lens.canvas, lens.caption)
+        r.overlay.replaceChildren(lens.still, r.drop, lens.canvas, lens.caption)
+        r.drop.classList.add("jw-melt")
         unlock = lockInput(r)
         const lost = fallback
         lens.canvas.addEventListener("webglcontextlost", lost)

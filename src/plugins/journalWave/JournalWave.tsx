@@ -6,9 +6,10 @@ import { claimGesture, releaseGesture } from "../shared/gestureOwner"
 import { isToFrame, whereShown, type ToReader } from "../shared/readerBridge"
 import { abort, arrive, autoPull, backPosition, beginPull, busy, OWNER, type Pull } from "./controller"
 import { armed, intent, shouldCommit, startsAwayFromEdge, velocity } from "./gesture"
+import { prepare } from "./liquid"
 import "./wave.css"
 
-// Liquid Refraction (#006) uses the same #005 gesture and reader navigation contract.
+// Liquid Refraction (#006, lens of #007) uses the same #005 gesture and reader navigation contract.
 // Modified clicks and unsupported cases keep their native link behavior.
 
 type Next = { href: string; title: string }
@@ -132,6 +133,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         // Armed state, kept fresh on scroll / resize.
         let isArmed = false
         let prefetched = false
+        let unprepare: (() => void) | undefined
         let frame = 0
         const check = () => {
             frame = 0
@@ -148,6 +150,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && l.top < window.innerHeight * 2) {
                 prefetched = true
                 router.prefetch(href)
+                unprepare = prepare()
             }
         }
         const schedule = () => {
@@ -298,6 +301,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             cancelAnimationFrame(frame)
             mo.disconnect()
             if (pull) pull.cancel()
+            unprepare?.()
             window.removeEventListener("scroll", schedule)
             window.removeEventListener("resize", schedule)
             window.removeEventListener("touchstart", onTouchStart)

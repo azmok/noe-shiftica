@@ -33,6 +33,7 @@ it.each(["unavailable", "lost", "exception"])("lands at top when WebGL is %s", (
             ? null
             : {
                   canvas,
+                  still: document.createElement("canvas"),
                   caption: document.createElement("div"),
                   dispose,
                   reduce: vi.fn(),
@@ -51,6 +52,42 @@ it.each(["unavailable", "lost", "exception"])("lands at top when WebGL is %s", (
     expect(backPosition("/blog/027")).toBe(0)
     expect(busy()).toBe(false)
     if (mode !== "unavailable") expect(dispose).toHaveBeenCalledOnce()
+})
+
+it("keeps the lens moving while the route is slow, resumes without a jump and lands once", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout", "clearTimeout"] })
+    const draws: [number, number][] = []
+    const dispose = vi.fn(),
+        destination = vi.fn()
+    vi.mocked(liquid).mockReturnValueOnce({
+        canvas: document.createElement("canvas"),
+        still: document.createElement("canvas"),
+        caption: document.createElement("div"),
+        dispose,
+        reduce: vi.fn(),
+        destination,
+        draw: (ms, fluid = ms) => void draws.push([ms, fluid]),
+    })
+    const root = start()
+    vi.advanceTimersByTime(6000)
+    const held = draws.filter(([ms]) => ms === 2780)
+    expect(held.length).toBeGreaterThan(100)
+    expect(held.at(-1)![1] - held[0][1]).toBeGreaterThan(3000)
+    arrive("/blog/027", root)
+    vi.advanceTimersByTime(3000)
+    draws.slice(1).forEach(([ms, fluid], i) => {
+        expect(ms - draws[i][0]).toBeGreaterThanOrEqual(0)
+        expect(ms - draws[i][0]).toBeLessThan(40)
+        expect(fluid - draws[i][1]).toBeLessThan(40)
+    })
+    expect(destination).toHaveBeenCalledOnce()
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(busy()).toBe(false)
+    expect(document.querySelector(".jw-overlay")).toBeNull()
+    const touch = new Event("touchmove", { cancelable: true })
+    window.dispatchEvent(touch)
+    expect(touch.defaultPrevented).toBe(false)
+    vi.useRealTimers()
 })
 
 it("does not take over navigation after Back", () => {

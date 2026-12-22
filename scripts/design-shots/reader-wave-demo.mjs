@@ -22,7 +22,7 @@ const { chromium } = require("playwright")
 
 const stub = (p) => path.join(HERE, "stubs", p)
 const stubs = { "next/link": stub("link.tsx"), "next/navigation": stub("router.ts"), "@/plugins/chapterReader/fonts": stub("fonts.ts") }
-const common = { bundle: true, jsx: "automatic", platform: "browser", loader: { ".css": "empty" }, nodePaths: [path.join(ROOT, "node_modules")], logLevel: "error", define: { "process.env.NODE_ENV": '"production"' },
+const common = { bundle: true, jsx: "automatic", platform: "browser", loader: { ".css": "empty", ".webp": "dataurl" }, nodePaths: [path.join(ROOT, "node_modules")], logLevel: "error", define: { "process.env.NODE_ENV": '"production"' },
   plugins: [{ name: "stub", setup(b) { b.onResolve({ filter: /^(next\/link|next\/navigation|@\/plugins\/chapterReader\/fonts)$/ }, (a) => ({ path: stubs[a.path] })) } }] }
 await esbuild.build({ ...common, entryPoints: [path.join(HERE, "wave-entry.tsx")], outfile: path.join(OUT, "wave.js") })
 await esbuild.build({ ...common, entryPoints: [path.join(HERE, "reader-entry.ts")], outfile: path.join(OUT, "reader.js") })
@@ -41,6 +41,8 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 const PACE = Number(fs.readFileSync(path.join(ROOT, "src/plugins/journalWave/wave.ts"), "utf8").match(/export const PACE = (\d+(?:\.\d+)?)/)[1])
 
 let fails = 0
+// The end of a journey (4.5 s on a real GPU, longer on a software one).
+const landed = (fr) => fr.waitForFunction((to) => location.pathname === to && !document.querySelector(".jw-overlay"), TO, { timeout: 45000 })
 const check = (ok, what) => { if (!ok) { fails++; console.log("FAIL", what) } else console.log("ok  ", what) }
 
 const b = await chromium.launch({executablePath: process.env.CHROME})
@@ -87,7 +89,7 @@ await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }
 await p.waitForTimeout(420 * PACE)
 check(await f.evaluate(() => !!document.querySelector(".jw-overlay canvas")), "reader renders the liquid lens")
 await p.screenshot({ path: path.join(OUT, "reader-2-peak.png") })
-await p.waitForTimeout(1400 * PACE)
+await landed(f)
 await p.screenshot({ path: path.join(OUT, "reader-3-arrived.png") })
 const st = await p.evaluate(() => ({ path: location.pathname, len: history.length }))
 const fs1 = await f.evaluate(() => ({ path: location.pathname, title: document.querySelector(".cr-title")?.textContent, overlay: !!document.querySelector(".jw-overlay"), y: scrollY }))
@@ -130,7 +132,7 @@ const box2 = await f2.evaluate(() => { const r = document.querySelector("a[data-
 await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box2.x, y: box2.y }] })
 for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box2.x - 20 * i, y: box2.y }] }); await p.waitForTimeout(16) }
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-await p.waitForTimeout(1900 * PACE)
+await landed(f2)
 check((await p.evaluate(() => location.pathname)) === TO && (await f2.evaluate(() => location.pathname)) === TO, "left swipe on the last page moves on inside the frame")
 const listHref = await f2.evaluate(() => [...document.querySelectorAll("#article-page a[href]")].map((a) => a.getAttribute("href")).find((h) => h === "/blog" || h === "/blog/"))
 if (listHref) {
@@ -146,7 +148,7 @@ const f3 = frame()
 await f3.evaluate(() => { const m = document.querySelector(".cr-more"); scrollTo({ top: m.getBoundingClientRect().bottom + scrollY - innerHeight + 8, behavior: "instant" }) })
 await p.waitForTimeout(300)
 await f3.evaluate(() => document.querySelector("a[data-jw-next]").click())
-await p.waitForTimeout(1900 * PACE)
+await landed(f3)
 check((await p.evaluate(() => location.pathname)) === TO && (await f3.evaluate(() => location.pathname)) === TO && frame() === f3, "tap on the next link moves on inside the frame too")
 
 await b.close()

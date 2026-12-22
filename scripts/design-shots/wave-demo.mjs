@@ -26,7 +26,7 @@ const stub = (p) => path.join(HERE, "stubs", p)
 const stubs = { "next/link": stub("link.tsx"), "next/navigation": stub("router.ts"), "@/plugins/chapterReader/fonts": stub("fonts.ts") }
 await esbuild.build({
   entryPoints: [path.join(HERE, "wave-entry.tsx")], bundle: true, jsx: "automatic", platform: "browser", outfile: path.join(OUT, "wave.js"),
-  loader: { ".css": "empty" }, nodePaths: [path.join(ROOT, "node_modules")], logLevel: "error", define: { "process.env.NODE_ENV": '"production"' },
+  loader: { ".css": "empty", ".webp": "dataurl" }, nodePaths: [path.join(ROOT, "node_modules")], logLevel: "error", define: { "process.env.NODE_ENV": '"production"' },
   plugins: [{ name: "stub", setup(b) { b.onResolve({ filter: /^(next\/link|next\/navigation|@\/plugins\/chapterReader\/fonts)$/ }, (a) => ({ path: stubs[a.path] })) } }],
 })
 const bundle = fs.readFileSync(path.join(OUT, "wave.js"), "utf8")
@@ -39,7 +39,7 @@ const SITE = "https://noe-shiftica.com"
 const FROM = "/blog/failed-sage-never-gave-up" // 026
 const TO = "/blog/fully-remote-not-cutting-corners" // 027 (newest)
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
-const SIZES = { "390": { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, "820": { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
+const SIZES = { "390": { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, "820": { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true },
   "1180": { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true }, "1440": { viewport: { width: 1440, height: 900 } } }
 
 // The journey plays at 1/PACE of the design timeline (wave.ts PACE): frame times below are real time.
@@ -137,10 +137,13 @@ for (const size of Object.keys(SIZES)) for (const theme of ["light", "dark"]) {
   await p.clock.runFor(32); await shot("1-pull")
   if (cdp) { for (let i = 1; i <= 4; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: b2.x - 70 - i * 20, y: b2.y + 4 }] }); await p.clock.runFor(16) } await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }) }
   else { for (let i = 1; i <= 4; i++) { await p.mouse.move(b2.x - 70 - i * 20, b2.y); await p.clock.runFor(16) } await p.mouse.up() }
-  await p.clock.runFor(200); await shot("03-glass")
+  // The 12 key times of B.01.1 (#007), in ms from the commit.
+  await shot("key-0000"); await p.clock.runFor(480); await shot("key-0480")
   // the imitated route needs real time to swap the page (it was prefetched)
   await p.waitForTimeout(400)
-  for (const [delta,name] of [[280,"04"],[280,"05"],[240,"06"],[250,"07"],[270,"08"],[280,"09"],[240,"10"]]) {await p.clock.runFor(delta); await shot(name)}
+  let at = 480
+  for (const key of [1120, 1650, 2120, 2450, 2700, 3040, 3380, 3760, 4140, 4500]) { await p.clock.runFor(key - at); at = key; await shot(`key-${key}`) }
+  await p.clock.runFor(100)
   const s = await state(p)
   check(s.path === TO, `${tag} arrived at the published next article (${s.path})`)
   check(s.pushes === 1, `${tag} exactly one history push (${s.pushes})`)
