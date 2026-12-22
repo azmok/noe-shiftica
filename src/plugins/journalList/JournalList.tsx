@@ -4,6 +4,7 @@ import { LayeredJournal } from "./LayeredJournal"
 import type { JournalPost } from "./format"
 import "./layered-journal.css"
 import "@/plugins/cardTransition/transition.css"
+import "@/plugins/journalWave/wave.css"
 
 /**
  * The /blog and /dev lists and their tag pages: the Layered Journal (noe-shiftica #002).

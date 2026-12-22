@@ -235,12 +235,12 @@ export const PostArticle: React.FC<{
         <main id="article-page" className="article-page grow w-full pt-0 pb-20 md:pb-32 relative z-10">
             {/* Card ⇄ article morph from the Layered Journal (cardTransition plugin). First, so it runs before the hero paints. */}
             <ArticleTransition />
-            {/* Article → next article through one line (journalWave plugin, General /blog only). */}
+            {/* Article → next article (the list after the newest), and back (journalWave plugin, General /blog only). */}
             {waveOn && (
                 <JournalWave
                     slug={post.slug ?? ''}
                     basePath={basePath}
-                    next={nextPost?.slug ? { href: `${basePath}/${nextPost.slug}`, title: nextPost.title ?? '' } : null}
+                    next={nextPost?.slug ? { href: `${basePath}/${nextPost.slug}`, title: nextPost.title ?? '' } : { href: basePath, title: `${sectionLabel} の記事一覧` }}
                 />
             )}
             {svgDefs.map((html, i) => (
@@ -391,7 +391,7 @@ export const PostArticle: React.FC<{
                                         <span>{nextPost.title}</span>
                                     </Link>
                                 ) : (
-                                    <Link href={basePath} className="cr-more-next">
+                                    <Link href={basePath} className="cr-more-next" data-jw-from={numbers?.from} data-jw-to={waveOn ? "INDEX" : undefined} data-jw-next={waveOn ? "" : undefined}>
                                         <small>一覧へ →</small>
                                         <span>{sectionLabel} の記事一覧</span>
                                     </Link>

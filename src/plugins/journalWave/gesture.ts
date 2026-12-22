@@ -1,6 +1,8 @@
 // Pure gesture rules for the Journal wave (noe-shiftica #005). No DOM here, so it is unit-tested.
 // Direction: a LEFT swipe (negative delta X) pulls the next article in, the same way a left swipe
 // turns to the next page in the chapter reader (Azuma 2026-12-21, popup: 左へスワイプ).
+// A RIGHT swipe at the top goes back to the article before (Azuma 2026-12-23): the caller mirrors
+// its delta X, so everything here keeps speaking of a leftward pull.
 
 export const GESTURE = {
     /** Starts this close to a screen edge belong to the browser (back / forward). */
@@ -20,6 +22,9 @@ export const GESTURE = {
 } as const
 
 export type Intent = 'pending' | 'claim' | 'release'
+
+/** The page before is pulled in only from the top of an article (CSS px). */
+export const TOP_SLACK = 24
 
 /** Decide what a moving pointer is doing: still undecided, ours (leftward pull), or someone else's. */
 export function intent(dx: number, dy: number): Intent {

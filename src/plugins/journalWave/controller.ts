@@ -5,22 +5,45 @@
 
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
 import { commitDistance, pullProgress } from "./gesture"
+import { onArrival } from "../shared/arrival"
+import { BACK_ATTR } from "../shared/readerBridge"
+import { markEnd } from "../shared/trail"
 import { clamp, easeInOut, TIMING } from "./wave"
 import { CLEAR_AT, DROP_AT, DURATION, liquid, liquidTime } from "./liquid"
 export const OWNER = "journalWave"
-const BACK_KEY = "jw-back-v1"
+const PLACES_KEY = "jw-places-v1"
+/** The page we go to may need a moment to take its shape before the lens copies it (ms). */
+const SHAPE_WAIT = { next: 0, list: 400, back: 1200 }
+
+/** One way to go: to the next article, to the list after the newest one, or back to the one before. */
+export type Journey = {
+    kind: "next" | "list" | "back"
+    href: string
+    /** On the lens and in its caption. */
+    label: string
+    from?: string
+    /** Where the drop hangs. */
+    at: () => { x: number; y: number }
+    source: HTMLElement
+    /** Hides / shows the page we go to, when it is not the page itself (the list around the reader's frame). */
+    hide?: (on: boolean) => void
+    /** Back landed on an entry the router leaves alone. */
+    landed?: () => void
+    /** The list around the frame can take over. */
+    done?: () => void
+}
 
 type Run = {
     phase: "pull" | "settle" | "out" | "gone"
     overlay: HTMLDivElement
     drop: HTMLDivElement
     lens: ReturnType<typeof liquid>
-    link: HTMLAnchorElement
+    way: Journey
     target: string
-    nextTitle: string
     dx: number
     p: number
     dest: HTMLElement | null
+    held: number
     frame: number
     timer: number
     cleanups: (() => void)[]
@@ -28,12 +51,26 @@ type Run = {
 let run: Run | null = null
 export const busy = () => run !== null
 const vw = () => document.documentElement.clientWidth || innerWidth
-function drawPull(r: Run, rule: DOMRect, p: number) {
-    r.drop.style.left = rule.left + rule.width * DROP_AT + "px"
-    r.drop.style.top = rule.top + "px"
+function drawPull(r: Run, p: number) {
+    const { x, y } = r.way.at()
+    r.drop.style.left = x + "px"
+    r.drop.style.top = y + "px"
     r.drop.style.transform = "translate(-50%,-50%) scale(" + p + ")"
 }
-const ruleOf = (link: HTMLElement) => link.getBoundingClientRect()
+/** On with the link at the end of an article: the drop hangs on its top rule. */
+export function linkWay(link: HTMLAnchorElement, title: string, kind: "next" | "list" = "next"): Journey {
+    return {
+        kind,
+        href: link.href,
+        label: link.dataset.jwTo || title.slice(0, 6),
+        from: link.dataset.jwFrom,
+        at: () => {
+            const r = link.getBoundingClientRect()
+            return { x: r.left + r.width * DROP_AT, y: r.top }
+        },
+        source: link.closest<HTMLElement>("#article-page") ?? link,
+    }
+}
 function lockInput(r: Run) {
     const stop = (e: Event) => {
         if (e.cancelable) e.preventDefault()
@@ -66,13 +103,18 @@ function dispose(r: Run) {
     releaseGesture(OWNER)
     r.phase = "gone"
     if (run === r) run = null
+    if (r.dest) r.way.done?.()
 }
 
 // The real page under the lens. Safari 26 does not draw a fixed layer behind its toolbars, but the
 // page itself shows there: the next article's picture was in sight below the lens from the moment
 // it arrived. It stays hidden until the lens lets the page through.
 const UNDER = "data-jw-under"
-const under = (r: Run, hide: boolean) => r.dest?.closest("#article-page")?.toggleAttribute(UNDER, hide)
+function under(r: Run, hide: boolean) {
+    if (!r.dest) return
+    if (r.way.hide) r.way.hide(hide)
+    else (r.dest.closest("#article-page") ?? r.dest).toggleAttribute(UNDER, hide)
+}
 
 /** Stop everything at once (Back, unmount, error). */
 export function abort() {
@@ -87,13 +129,12 @@ export type Pull = {
     commit(navigate: () => void): void
 }
 
-/** Start pulling the next link's top border. Null when something is already running. */
-export function beginPull(link: HTMLAnchorElement, nextTitle: string): Pull | null {
+/** Start pulling. Null when something is already running. */
+export function beginPull(way: Journey): Pull | null {
     if (run) return null
-    const href = link.href
     let target = ""
     try {
-        target = new URL(href, location.href).pathname
+        target = new URL(way.href, location.href).pathname
     } catch {
         return null
     }
@@ -109,12 +150,12 @@ export function beginPull(link: HTMLAnchorElement, nextTitle: string): Pull | nu
         overlay,
         drop,
         lens: null,
-        link,
+        way,
         target,
-        nextTitle,
         dx: 0,
         p: 0,
         dest: null,
+        held: 0,
         frame: 0,
         timer: 0,
         cleanups: [],
@@ -123,7 +164,7 @@ export function beginPull(link: HTMLAnchorElement, nextTitle: string): Pull | nu
     const draw = () => {
         if (r.phase !== "pull") return
         r.p = pullProgress(r.dx, vw())
-        drawPull(r, ruleOf(link), r.p)
+        drawPull(r, r.p)
     }
     draw()
     return {
@@ -153,7 +194,7 @@ function settle(r: Run) {
         if (r.phase !== "settle") return
         const k = clamp((now - start) / TIMING.settle)
         const p = from * (1 - easeInOut(k))
-        drawPull(r, ruleOf(r.link), p)
+        drawPull(r, p)
         if (k >= 1) dispose(r)
         else r.frame = requestAnimationFrame(step)
     }
@@ -161,8 +202,8 @@ function settle(r: Run) {
 }
 
 /** Plain click / Enter on the next link: a short automatic pull, then the same journey. */
-export function autoPull(link: HTMLAnchorElement, nextTitle: string, navigate: () => void): boolean {
-    const pull = beginPull(link, nextTitle)
+export function autoPull(way: Journey, navigate: () => void): boolean {
+    const pull = beginPull(way)
     if (!pull) return false
     claimGesture(OWNER)
     const start = performance.now()
@@ -172,7 +213,7 @@ export function autoPull(link: HTMLAnchorElement, nextTitle: string, navigate: (
         const k = clamp((now - start) / TIMING.autoPull)
         run.dx = -dist * easeInOut(k)
         run.p = pullProgress(run.dx, vw())
-        drawPull(run, ruleOf(link), run.p)
+        drawPull(run, run.p)
         if (k >= 1) pull.commit(navigate)
         else run.frame = requestAnimationFrame(step)
     }
@@ -183,17 +224,17 @@ export function autoPull(link: HTMLAnchorElement, nextTitle: string, navigate: (
 function commit(r: Run, navigate: () => void) {
     cancelAnimationFrame(r.frame)
     r.phase = "out"
-    const rect = ruleOf(r.link)
-    const source = r.link.closest<HTMLElement>("#article-page")
-    const { jwFrom, jwTo } = r.link.dataset
+    const { way } = r
+    const back = way.kind === "back"
+    const here = location.pathname
+    const drop = way.at()
     try {
-        if (source)
-            r.lens = liquid(source, jwTo || r.nextTitle.slice(0, 6), rect.left + rect.width * DROP_AT, rect.top, jwFrom)
+        r.lens = liquid(way.source, way.label, drop.x, drop.y, way.from)
     } catch {
         r.lens = null
     }
     const lens = r.lens
-    const href = r.link.href
+    const href = way.href
     const stop = () => {
         if (run === r) dispose(r)
     }
@@ -210,10 +251,29 @@ function commit(r: Run, navigate: () => void) {
         under(r, false)
         if (r.dest) finish(r)
     }
-    window.addEventListener("popstate", stop)
+    let tries = 0
+    let popped = false
+    const onPop = () => {
+        if (run !== r) return
+        // Going back is the way itself, once (the router may have drawn the article already, in this
+        // same event); entries of the article we leave (its #links) are passed.
+        if (back && !popped) {
+            if (location.pathname === r.target) {
+                popped = true
+                return way.landed?.()
+            }
+            if (location.pathname === here && tries++ < 5) return navigate()
+        }
+        stop()
+    }
+    if (back) {
+        document.documentElement.setAttribute(BACK_ATTR, "")
+        r.cleanups.push(() => document.documentElement.removeAttribute(BACK_ATTR))
+    }
+    window.addEventListener("popstate", onPop)
     window.addEventListener("orientationchange", fallback)
     r.cleanups.push(() => {
-        window.removeEventListener("popstate", stop)
+        window.removeEventListener("popstate", onPop)
         window.removeEventListener("orientationchange", fallback)
     })
     if (lens) {
@@ -224,17 +284,14 @@ function commit(r: Run, navigate: () => void) {
         lens.canvas.addEventListener("webglcontextlost", lost)
         r.cleanups.push(() => lens.canvas.removeEventListener("webglcontextlost", lost))
     } else fallback()
-    try {
-        sessionStorage.setItem(BACK_KEY, JSON.stringify({ path: location.pathname, to: r.target, y: window.scrollY }))
-    } catch {
-        /* storage blocked: Back just keeps the browser's own scroll */
-    }
+    if (!back) keepPlace(r)
     r.timer = window.setTimeout(() => {
         if (run !== r) return
         if (r.dest) return finish(r)
         stop()
-        if (location.pathname === r.target) location.replace(href)
-        else location.assign(href)
+        const tab = way.done ? window.parent.location : location // the list, not inside the frame
+        if (location.pathname === r.target) tab.replace(href)
+        else tab.assign(href)
     }, TIMING.timeout)
     const start = performance.now()
     try {
@@ -253,6 +310,7 @@ function commit(r: Run, navigate: () => void) {
     let ready: number | null = null,
         previous = start,
         slow = 0,
+        came = 0,
         elapsed = 0
     const tick = (now: number) => {
         if (run !== r || !r.lens) return
@@ -264,8 +322,12 @@ function commit(r: Run, navigate: () => void) {
                 slow++
                 if (slow === 2 || slow === 5) lens.reduce(slow === 5)
             }
-            if (r.dest && ready === null) {
+            if (r.dest && back) pin(r)
+            if (r.dest && ready === null) came ||= elapsed
+            if (r.dest && ready === null && (elapsed - came >= SHAPE_WAIT[way.kind] || (back && r.held >= 3))) {
+                under(r, false) // the copy takes what is visible; hidden again below, in the same frame
                 lens.destination(r.dest)
+                if (way.hide) document.documentElement.setAttribute("data-jw-through", "")
                 ready = elapsed
                 window.clearTimeout(r.timer)
                 r.timer = window.setTimeout(() => {
@@ -274,8 +336,7 @@ function commit(r: Run, navigate: () => void) {
             }
             const time = liquidTime(elapsed, ready)
             if (time >= DURATION) return finish(r)
-            // After the copy for the lens is taken (it reads what is visible), in the same frame.
-            under(r, ready !== null && time < CLEAR_AT)
+            under(r, time < CLEAR_AT)
             lens.draw(time, elapsed)
         } catch {
             fallback()
@@ -286,13 +347,35 @@ function commit(r: Run, navigate: () => void) {
     r.frame = requestAnimationFrame(tick)
 }
 function finish(r: Run) {
+    const { dest } = r
     const h1 = r.dest?.querySelector<HTMLElement>(".cr-title")
+    const back = r.way.kind === "back"
+    if (r.way.hide) document.documentElement.setAttribute("data-jw-through", "") // the frame goes next
     dispose(r)
+    if (back) {
+        if (dest) focusNext(dest)
+        return
+    }
     if (h1) {
         if (!h1.hasAttribute("tabindex")) h1.setAttribute("tabindex", "-1")
         h1.setAttribute("data-jw-focus", "")
         h1.focus({ preventScroll: true })
     }
+}
+
+/** Focus on the link the article was left by; its ring shows from the first key. */
+export function focusNext(root: HTMLElement) {
+    const link = root.querySelector<HTMLElement>("a[data-jw-next]")
+    if (!link) return
+    link.setAttribute("data-jw-focus", "")
+    const show = () => {
+        link.removeAttribute("data-jw-focus")
+        window.removeEventListener("keydown", show, true)
+        link.removeEventListener("blur", show)
+    }
+    link.focus({ preventScroll: true })
+    window.addEventListener("keydown", show, true)
+    link.addEventListener("blur", show)
 }
 
 // ------------------------------------------------------------------ destination / Back
@@ -301,7 +384,9 @@ export function arrive(slugPath: string, dest: HTMLElement): () => void {
     const r = run
     if (r && r.phase === "out" && r.target === slugPath) {
         r.dest = dest
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })
+        if (r.way.kind === "back") pin(r)
+        else if (!r.way.hide) window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })
+        if (r.way.kind === "list" && !r.way.hide) markEnd() // before the list asks how it was reached
         if (!r.lens) finish(r)
         // Only a real unmount (route left mid-journey) ends it; a dev re-run of effects keeps it.
         return () => {
@@ -313,18 +398,61 @@ export function arrive(slugPath: string, dest: HTMLElement): () => void {
     return () => {}
 }
 
-/** Where to put the reader back when they return with Back (null if not this page). */
-export function backPosition(path: string): number | null {
+onArrival(arrive)
+
+/** Whether a wave is on its way back to this article (it puts the reader in place itself). */
+export const goingBackTo = (path: string) => !!run && run.phase === "out" && run.way.kind === "back" && run.target === path
+
+// ------------------------------------------------------------------ places
+
+/** Where each article was left: the scroll, and how far its end was from the bottom of the screen. */
+export type Place = { y: number; end?: number; hash?: string; n?: string }
+const places = (): Record<string, Place> => {
     try {
-        const v = JSON.parse(sessionStorage.getItem(BACK_KEY) || "null") as {
-            path?: string
-            y?: number
-            to?: string
-        } | null
-        if (v?.to === path) return 0
-        if (v && v.path === path && typeof v.y === "number") return v.y
+        return JSON.parse(sessionStorage.getItem(PLACES_KEY) || "null") ?? {}
     } catch {
-        /* nothing kept */
+        return {}
     }
-    return null
+}
+export const placeOf = (path: string): Place | null => places()[path] ?? null
+
+function keepPlace(r: Run) {
+    const root = r.way.source.querySelector<HTMLElement>(".cr")
+    const more = root?.querySelector(".cr-more")
+    const title = root?.querySelector(".cr-title")?.textContent?.trim().slice(0, 6)
+    // A #heading opens its chapter; the full text says so with #all.
+    const hash = location.hash && root?.getAttribute("data-cr-mode") === "all" ? "#all" : location.hash
+    const all = places()
+    all[location.pathname] = {
+        y: window.scrollY,
+        end: more ? more.getBoundingClientRect().bottom - innerHeight : undefined,
+        hash,
+        n: r.way.from || title,
+    }
+    if (r.way.kind === "next") all[r.target] = { y: 0, n: r.way.label }
+    try {
+        sessionStorage.setItem(PLACES_KEY, JSON.stringify(all))
+    } catch {
+        /* storage blocked: Back just keeps the browser's own scroll */
+    }
+}
+
+/** Scrolls to where the article was left. True when it was there already. */
+export function putBack(place: Place, root: HTMLElement): boolean {
+    const end = place.end === undefined ? undefined : root.querySelector(".cr-more")?.getBoundingClientRect()
+    if (end && !end.height) return false // its chapter is not open yet
+    // From the end, not the top: pictures above may not have their height yet.
+    const y = Math.max(0, end ? window.scrollY + end.bottom - innerHeight - place.end! : place.y)
+    // A page still too short to scroll that far is not there yet, wherever it stops.
+    if (Math.abs(window.scrollY - y) <= 2) return true
+    window.scrollTo({ top: y, left: 0, behavior: "instant" as ScrollBehavior })
+    return false
+}
+
+function pin(r: Run) {
+    const place = placeOf(r.target)
+    // The chapter reader has laid out its pages once it says where it is.
+    if (!r.dest || !place) return
+    const still = putBack(place, r.dest)
+    r.held = still && r.dest.hasAttribute("data-cr-at") ? r.held + 1 : 0
 }

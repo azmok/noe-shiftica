@@ -199,7 +199,7 @@ export default async function BlogPostPage({
         ? await findAdjacentPosts("posts", post.publishedAt)
         : { prevPost: null, nextPost: null };
 
-    const numbers = post.slug && nextPost?.slug ? await journalNumbers(post.slug, nextPost.slug) : undefined;
+    const numbers = post.slug ? await journalNumbers(post.slug, nextPost?.slug ?? post.slug) : undefined;
 
     return (
         <div className="nt-scope min-h-screen bg-background-void selection:bg-neu-primary/30 selection:text-background-void flex flex-col font-sans antialiased relative overflow-clip">

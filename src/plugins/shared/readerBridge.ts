@@ -5,6 +5,11 @@
  *
  * frame → list  { jw: "follow", href }        the frame is about to show `href` (one history push, at the list)
  * list  → frame { jw: "goto", href, back }    Back / Forward at the list: show `href` in the frame
+ *
+ * After the newest article the wave ends on the list itself, which is right under the frame:
+ * frame → list  { jw: "list" }                go back to the list, under the frame
+ * list  → frame { jw: "listed" }              it is there (still hidden: READING), let it through
+ * frame → list  { jw: "done" }                the wave is over, take the frame away
  */
 
 /** Set on the reader's frame element: the list keeps the history when the frame moves on. */
@@ -12,6 +17,9 @@ export const FOLLOW_ATTR = "data-jw-follow"
 
 /** The reader's frame element. */
 export const READER_CLASS = "lj-reader"
+
+/** On the list's <html> while an article is read over it: the list is out of sight (transition.css). */
+export const READING = "data-lj-reading"
 
 /**
  * history.state of an article read in the list. Next copies its own screen (the list) into every
@@ -21,11 +29,19 @@ export const READER_CLASS = "lj-reader"
  */
 export const READER_STATE = 0
 
+/** On <html> while the journal wave itself goes back to the article before. */
+export const BACK_ATTR = "data-jw-back"
+
 export type ToReader = { jw: "follow"; href: string }
+export type Handover = { jw: "list" | "listed" | "done" }
 export type ToFrame = { jw: "goto"; href: string; back: boolean }
 
 export function isToReader(d: unknown): d is ToReader {
     return !!d && typeof d === "object" && (d as ToReader).jw === "follow" && typeof (d as ToReader).href === "string"
+}
+
+export function isHandover(d: unknown, jw: Handover["jw"]): boolean {
+    return !!d && typeof d === "object" && (d as Handover).jw === jw
 }
 
 export function isToFrame(d: unknown): d is ToFrame {

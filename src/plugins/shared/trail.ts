@@ -24,6 +24,14 @@ export type Trail = {
     went?: number
 }
 
+/**
+ * On the history entry of a list the wave went on to, after the newest article. The list may also be
+ * the page before the first article: same address, so only the entry itself can tell the two apart.
+ */
+const END = "jwEnd"
+export const markEnd = () => history.replaceState({ ...history.state, [END]: true }, "")
+export const atEnd = () => !!(history.state as Record<string, unknown> | null)?.[END]
+
 const clean = (path: string) => path.replace(/\/+$/, "") || "/"
 
 export function readTrail(): Trail | null {
@@ -47,7 +55,7 @@ export function writeTrail(t: Trail | null) {
 /** How many steps forward bring a Back that landed on `path` to the article one step back (0: it is right). */
 export function overshoot(t: Trail, path: string): number {
     const here = clean(path)
-    const i = here === t.base ? -1 : t.paths.indexOf(here)
+    const i = here === t.base && !atEnd() ? -1 : t.paths.indexOf(here)
     if (i < 0 && here !== t.base) return 0
     return Math.max(0, t.at - 1 - i)
 }
@@ -68,7 +76,7 @@ export function landed(path: string, traversed: boolean): boolean {
     const t = readTrail()
     if (!t) return false
     const here = clean(path)
-    if (t.paths[t.at] === here) {
+    if (t.paths[t.at] === here && (t.at === 0 || here !== t.base || atEnd())) {
         writeTrail({ ...t, left: undefined, tries: 0 })
         return false
     }
@@ -97,6 +105,12 @@ export function landedOnList(list: string, traversed: boolean, now = Date.now())
     // The list drawn in passing, on the way forward again: not a visit to it.
     if (!(traversed && fresh) && t.went != null && now - t.went < 5000) return true
     return landed(list, traversed && fresh)
+}
+
+/** The article one step back, when this one was reached from it (null: opened by itself). */
+export function previous(path: string): string | null {
+    const t = readTrail()
+    return t && t.at > 0 && t.paths[t.at] === clean(path) ? t.paths[t.at - 1] : null
 }
 
 /** How this document was opened: by Back / Forward or a reload (true), or by a link (false). */

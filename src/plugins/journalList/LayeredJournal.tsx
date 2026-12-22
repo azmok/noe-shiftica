@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { arrived } from "@/plugins/shared/arrival"
 import { useListTransition } from "@/plugins/cardTransition/useListTransition"
 import Lenis from "lenis"
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
@@ -497,6 +498,15 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             return { pic: front?.querySelector<HTMLElement>(".lj-card .lj-art") ?? null, title: front?.querySelector<HTMLElement>(".lj-f-title") ?? null }
         },
         close,
+        home: () => {
+            const s = st.current
+            s.snapTo = null
+            s.snapDest = null
+            s.savedScroll = 0
+            s.savedFocus = null
+            finishClose()
+            kick()
+        },
         reveal: (slug) => {
             const i = posts.findIndex((p) => p.slug === slug)
             const s = st.current
@@ -511,6 +521,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         },
     })
     useEffect(() => { morph.current = transition })
+    // The journal wave may end here, after the newest article.
+    useLayoutEffect(() => (rootRef.current ? arrived(window.location.pathname, rootRef.current) : undefined), [])
 
     // Once the front copy exists: measure the start and end poses, then play.
     useLayoutEffect(() => {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest"
-import { abort, arrive, backPosition, beginPull, busy } from "../controller"
+import { abort, arrive, beginPull, busy, linkWay, placeOf, type Journey } from "../controller"
 import { liquid } from "../liquid"
 
 vi.mock("../liquid", async (original) => ({
@@ -19,9 +19,9 @@ function start() {
     document.body.innerHTML = '<article id="article-page"><a href="/blog/027">Next</a></article>'
     const link = document.querySelector("a")!
     const navigate = vi.fn()
-    beginPull(link, "Next")!.commit(navigate)
+    beginPull(linkWay(link, "Next"))!.commit(navigate)
     expect(navigate).toHaveBeenCalledOnce()
-    expect(beginPull(link, "Next")).toBeNull()
+    expect(beginPull(linkWay(link, "Next"))).toBeNull()
     return link.parentElement!
 }
 
@@ -49,7 +49,7 @@ it.each(["unavailable", "lost", "exception"])("lands at top when WebGL is %s", (
     expect(document.querySelector(".jw-overlay")).toBeNull()
     arrive("/blog/027", root)
     expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
-    expect(backPosition("/blog/027")).toBe(0)
+    expect(placeOf("/blog/027")?.y).toBe(0)
     expect(busy()).toBe(false)
     if (mode !== "unavailable") expect(dispose).toHaveBeenCalledOnce()
 })
@@ -122,5 +122,65 @@ it("shows the next article again when the journey is cut short", () => {
     expect(root.hasAttribute("data-jw-under")).toBe(true)
     window.dispatchEvent(new Event("popstate"))
     expect(root.hasAttribute("data-jw-under")).toBe(false)
+    vi.useRealTimers()
+})
+
+const lens = () => ({
+    canvas: document.createElement("canvas"),
+    still: document.createElement("canvas"),
+    caption: document.createElement("div"),
+    dispose: vi.fn(),
+    reduce: vi.fn(),
+    destination: vi.fn(),
+    draw: vi.fn(),
+})
+const fake = () => vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout", "clearTimeout"] })
+const go = (way: Partial<Journey>) => {
+    document.body.innerHTML = '<article id="article-page"><div class="cr"></div></article>'
+    const source = document.querySelector<HTMLElement>("#article-page")!
+    const navigate = vi.fn()
+    beginPull({ kind: "next", href: "/blog/026", label: "026", at: () => ({ x: 0, y: 0 }), source, ...way })!.commit(navigate)
+    return { navigate, root: source.querySelector<HTMLElement>(".cr")! }
+}
+
+it("goes back to where the article was left, with its own Back not stopping it", () => {
+    fake()
+    vi.mocked(liquid).mockReturnValueOnce(lens())
+    sessionStorage.setItem("jw-places-v1", JSON.stringify({ "/blog/026": { y: 1234 } }))
+    const kept = sessionStorage.getItem("jw-places-v1")
+    history.replaceState(null, "", "/blog/027")
+    const { navigate, root } = go({ kind: "back" })
+    expect(document.documentElement.hasAttribute("data-jw-back")).toBe(true)
+    window.dispatchEvent(new Event("popstate")) // a #heading of the same article
+    expect(navigate).toHaveBeenCalledTimes(2)
+    history.replaceState(null, "", "/blog/026")
+    const scroll = vi.spyOn(window, "scrollTo")
+    arrive("/blog/026", root) // the router draws it inside the same popstate, before we hear of it
+    window.dispatchEvent(new Event("popstate"))
+    expect(busy()).toBe(true)
+    expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ top: 1234 }))
+    vi.advanceTimersByTime(9000)
+    expect(busy()).toBe(false)
+    expect(document.documentElement.hasAttribute("data-jw-back")).toBe(false)
+    expect(sessionStorage.getItem("jw-places-v1")).toBe(kept)
+    vi.useRealTimers()
+})
+
+it("ends on the list around the frame and gives the frame up once", () => {
+    fake()
+    const made = lens()
+    vi.mocked(liquid).mockReturnValueOnce(made)
+    const hide = vi.fn(),
+        done = vi.fn()
+    go({ kind: "list", href: "/blog", hide, done })
+    const list = document.createElement("div")
+    document.body.append(list)
+    arrive("/blog", list)
+    expect(done).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(9000)
+    expect(made.destination).toHaveBeenCalledWith(list)
+    expect(hide).toHaveBeenLastCalledWith(false)
+    expect(done).toHaveBeenCalledOnce()
+    document.documentElement.removeAttribute("data-jw-through")
     vi.useRealTimers()
 })

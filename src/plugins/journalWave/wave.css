@@ -60,11 +60,24 @@ html[data-theme="light"] .jw-overlay {
     color: var(--jw-ink);
     font: 700 clamp(11px, 1.5vw, 24px)/1.2 monospace;
 }
-#article-page .cr-title[data-jw-focus]:focus {
+#article-page [data-jw-focus]:focus {
     outline: none;
 }
-/* the next article, until the lens lets it through (controller.ts) */
-#article-page[data-jw-under],
-#article-page[data-jw-under] * {
+/* the wave ends on the list, which lies under this frame: only the lens is left of the page in it.
+   (a dark color-scheme in a frame would put an opaque sheet behind it) */
+html[data-jw-through] {
+    color-scheme: normal !important;
+}
+html[data-jw-through],
+html[data-jw-through] body {
+    background: transparent !important;
+}
+html[data-jw-through] body > :not(.jw-overlay),
+html[data-jw-through] body > :not(.jw-overlay) * {
+    visibility: hidden !important;
+}
+/* the next article (or the list), until the lens lets it through (controller.ts) */
+[data-jw-under],
+[data-jw-under] * {
     visibility: hidden !important;
 }
