@@ -74,6 +74,8 @@
     font-style: normal; font-weight: 500;
     text-emphasis: filled sesame; text-emphasis-color: var(--or); -webkit-text-emphasis: filled sesame; -webkit-text-emphasis-color: var(--or);
 }
+/* General (/blog) has no dots over emphasised words; Dev keeps them (#140) */
+#article-page[data-section="/blog"] .cr-body em:not(.cr-embed *) { -webkit-text-emphasis: none; text-emphasis: none; }
 #article-page .cr-body :is(cite, var, dfn):not(.cr-embed *) { font-style: normal; }
 #article-page .cr-body i:not(.cr-embed *) { font-family: var(--lat); font-style: italic; }
 #article-page .cr-body cite:not(.cr-embed *) { font-weight: 500; }

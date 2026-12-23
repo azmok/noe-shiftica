@@ -230,7 +230,7 @@ export const PostArticle: React.FC<{
     const waveOn = !isPreview
 
     return (
-        <main id="article-page" className="article-page grow w-full pt-0 pb-20 md:pb-32 relative z-10">
+        <main id="article-page" data-section={basePath} className="article-page grow w-full pt-0 pb-20 md:pb-32 relative z-10">
             {/* Card ⇄ article morph from the Layered Journal (cardTransition plugin). First, so it runs before the hero paints. */}
             <ArticleTransition />
             {/* Article → next article (the list after the newest), and back (journalWave plugin; it also takes the links to the list). */}
