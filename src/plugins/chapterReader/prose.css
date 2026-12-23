@@ -56,12 +56,14 @@
     color: var(--gr); text-decoration: underline; text-decoration-color: var(--or); text-decoration-thickness: 2px; text-underline-offset: 4px;
 }
 #article-page .cr-body a:not([class]):not(.cr-embed *):hover { text-decoration-thickness: 4px; }
+#article-page[data-section="/blog"] .cr-body a:not([class]):not(.cr-embed *) { text-decoration: none; }
 #article-page .cr-body a:not([class]):not(.cr-embed *):visited { color: color-mix(in srgb, var(--gr) 70%, var(--ink)); }
 #article-page .cr-body :is(strong, b):not(.cr-embed *) { font-weight: 700; color: inherit; }
 #article-page .cr-body em:not(.cr-embed *) {
     font-style: normal; font-weight: 500;
     text-emphasis: filled sesame; text-emphasis-color: var(--or); -webkit-text-emphasis: filled sesame; -webkit-text-emphasis-color: var(--or);
 }
+#article-page[data-section="/blog"] .cr-body em:not(.cr-embed *) { -webkit-text-emphasis: none; text-emphasis: none; }
 #article-page .cr-body :is(cite, var, dfn):not(.cr-embed *) { font-style: normal; }
 #article-page .cr-body i:not(.cr-embed *) { font-family: var(--lat); font-style: italic; }
 #article-page .cr-body cite:not(.cr-embed *) { font-weight: 500; }
