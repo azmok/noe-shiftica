@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
-import { isHandover, isToFrame, READER_CLASS, READING, whereShown, type Handover, type ToReader } from "../shared/readerBridge"
+import { isHandover, isToFrame, LIST_ATTR, READER_CLASS, READING, TO_LIST_ATTR, whereShown, type Handover, type ToReader } from "../shared/readerBridge"
 import { documentTraversed, landed, leaveTrail, previous, stepTrail } from "../shared/trail"
 import { abort, arrive, autoPull, beginPull, busy, focusNext, goingBackTo, linkWay, OWNER, placeOf, putBack, type Journey, type Pull } from "./controller"
 import { armed, intent, shouldCommit, startsAwayFromEdge, TOP_SLACK, velocity } from "./gesture"
@@ -97,7 +97,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 return
             }
             off()
-            if (place.y > 0) focusNext(root)
+            if (place.end !== undefined) focusNext(root)
         }
         frame = requestAnimationFrame(put)
         return stop
@@ -162,10 +162,16 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         const root = page?.querySelector<HTMLElement>(".cr")
         const link = page?.querySelector<HTMLAnchorElement>("a[data-jw-next]")
         if (!page || !root || !link) return
-        const href = nextHref
-        const toList = href === basePath
         const reader = shown === "reader"
-        const navigate = reader && toList
+        /** The other links to the list on this page (not in a reader over another list, a tag's: that link leaves it). */
+        const lists =
+            reader && window.frameElement?.getAttribute(LIST_ATTR) !== basePath
+                ? []
+                : Array.from(page.querySelectorAll<HTMLAnchorElement>("a[href]")).filter(
+                      (a) => a !== link && a.getAttribute("href") === basePath && (!a.target || a.target === "_self"),
+                  )
+        lists.forEach((a) => a.setAttribute(TO_LIST_ATTR, ""))
+        const navigator = (href: string) => reader && href === basePath
             ? () => window.parent.postMessage({ jw: "list" } satisfies Handover, window.location.origin)
             : reader
                 ? () => {
@@ -182,8 +188,15 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                       router.push(href, { scroll: false })
                   }
 
-        const onward = (): Journey => {
-            const way = linkWay(link, nextTitle, toList ? "list" : "next")
+        const navigate = navigator(nextHref)
+
+        const onward = (by = link): Journey => {
+            const toList = by !== link || nextHref === basePath
+            const way = linkWay(by, nextTitle, toList ? "list" : "next")
+            if (by !== link) {
+                way.label = "INDEX"
+                way.from = link.dataset.jwFrom
+            }
             if (!toList || !reader) return way
             return {
                 ...way,
@@ -239,7 +252,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             // Prefetch only this route, near the end (the router's own cache).
             if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && l.top < window.innerHeight * 2) {
                 prefetched = true
-                if (!(reader && toList)) router.prefetch(href)
+                if (!(reader && nextHref === basePath)) router.prefetch(nextHref)
                 unprepare ??= prepare()
             }
         }
@@ -355,7 +368,13 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             if (track) e.preventDefault()
         }
 
-        // Click / Enter on the next link: the short automatic pull. Modifier clicks stay native.
+        // A finger or the mouse on a link to the list: the list and the lens get ready while it is down.
+        const onListDown = () => {
+            if (!reader) router.prefetch(basePath)
+            if (!busy()) unprepare ??= prepare()
+        }
+
+        // Click / Enter on the next link or a link to the list: the short automatic pull. Modifier clicks stay native.
         const onClick = (e: MouseEvent) => {
             const target = e.target as Element | null
             // The click that ends a drag (anywhere) is not a page turn or a second journey.
@@ -365,18 +384,19 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 e.stopPropagation()
                 return
             }
-            if (!target || !(target === link || link.contains(target))) return
+            const by = target && [link, ...lists].find((a) => a.contains(target))
+            if (!by) return
             if (busy()) {
                 e.preventDefault()
                 e.stopPropagation()
                 return
             }
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-            if (link.target && link.target !== "_self") return
+            if (by.target && by.target !== "_self") return
             e.preventDefault()
             // Keep the router's own link handler, the page-load bar and the reader's click handler out of it.
             e.stopPropagation()
-            if (!autoPull(onward(), navigate)) window.location.assign(href)
+            if (!autoPull(onward(by), by === link ? navigate : navigator(basePath))) window.location.assign(by.href)
         }
 
         window.addEventListener("scroll", schedule, { passive: true })
@@ -390,6 +410,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         window.addEventListener("pointerup", onPointerUp)
         window.addEventListener("pointercancel", onPointerUp)
         link.addEventListener("dragstart", onDragStart)
+        lists.forEach((a) => a.addEventListener("pointerdown", onListDown))
         window.addEventListener("click", onClick, true)
         return () => {
             cancelAnimationFrame(frame)
@@ -409,6 +430,10 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             window.removeEventListener("pointercancel", onPointerUp)
             link.removeEventListener("dragstart", onDragStart)
             window.removeEventListener("click", onClick, true)
+            lists.forEach((a) => {
+                a.removeEventListener("pointerdown", onListDown)
+                a.removeAttribute(TO_LIST_ATTR)
+            })
         }
     }, [nextHref, nextTitle, router, basePath])
 
