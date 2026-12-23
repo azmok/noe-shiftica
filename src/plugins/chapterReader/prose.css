@@ -53,9 +53,21 @@
 
 /* ---------- inline (見本帳「文字の要素」) ---------- */
 #article-page .cr-body a:not([class]):not(.cr-embed *) {
-    color: var(--gr); text-decoration: underline; text-decoration-color: var(--or); text-decoration-thickness: 2px; text-underline-offset: 4px;
+    color: var(--gr); text-decoration: none; /* no underline: the colour and the mark below say "link" (Azuma 2026-12-24) */
 }
-#article-page .cr-body a:not([class]):not(.cr-embed *):hover { text-decoration-thickness: 4px; }
+#article-page .cr-body a:not([class]):not(.cr-embed *):hover { opacity: .7; }
+/* "Opens in a new tab" at the top right of the link (newTabLinks plugin). The no-break space keeps the mark on
+   the last word's line; its alt text is what a screen reader says. Not on picture links. */
+#article-page .cr-body a[target="_blank"]:not([class]):not(:has(img, picture, svg, video))::after {
+    content: "\a0";
+    font: 400 .7em / 0 var(--lat); letter-spacing: 0; vertical-align: .6em; margin-left: .15em; padding-left: .75em;
+    background: currentColor;
+    --new-tab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5'%3E%3Cpath d='M14 3h7v7M21 3 11 13M18 14v7H3V6h7'/%3E%3C/svg%3E");
+    -webkit-mask: var(--new-tab) no-repeat left center / 1em 1em; mask: var(--new-tab) no-repeat left center / 1em 1em;
+}
+@supports (content: "x" / "y") {
+    #article-page .cr-body a[target="_blank"]:not([class]):not(:has(img, picture, svg, video))::after { content: "\a0" / "（新しいタブで開く）"; }
+}
 #article-page .cr-body a:not([class]):not(.cr-embed *):visited { color: color-mix(in srgb, var(--gr) 70%, var(--ink)); }
 #article-page .cr-body :is(strong, b):not(.cr-embed *) { font-weight: 700; color: inherit; }
 #article-page .cr-body em:not(.cr-embed *) {

@@ -76,7 +76,7 @@ const readerHeadings = headings.filter((h) => h.level === 2 || h.level === 3)
 
 あずま「フォントサイズや余白、ラインハイト、レタースペーシング、表やフォント自体も全然違う」「見本帳を参考にして細かい要素すべて」。
 
-- `prose.css`（`editorial.css` の後に読む）：Article Editor の本文と「要素の見本帳」の規則を、`#article-page .cr-body` の下に写したもの。見出し h2〜h6、段落、リンク（主色・下線は副色）、強調（傍点）、mark・small・s/del/ins・u・abbr・q・code・kbd・samp・sub/sup・ruby、リスト（「–」の印）、引用、区切り線、表（横の細線・見出しの行は 2px）、整形済み（淡い地・左に 3px）、図とキャプション、フォーム。生の HTML のブロック（`.cr-embed`）には効かせない（記事ごとの CSS のまま）。
+- `prose.css`（`editorial.css` の後に読む）：Article Editor の本文と「要素の見本帳」の規則を、`#article-page .cr-body` の下に写したもの。見出し h2〜h6、段落、リンク（主色・下線なし・右上に「新しいタブ」の印。2026-12-24 あずま。前は副色の下線）、強調（傍点）、mark・small・s/del/ins・u・abbr・q・code・kbd・samp・sub/sup・ruby、リスト（「–」の印）、引用、区切り線、表（横の細線・見出しの行は 2px）、整形済み（淡い地・左に 3px）、図とキャプション、フォーム。生の HTML のブロック（`.cr-embed`）には効かせない（記事ごとの CSS のまま）。
 - `editorialLayout.ts`：Article Editor の `swiss-layout` と `snapSections` の移植。表・コード・画像の箱は画面の 62%（本文より狭くはしない）で、右端をいちばん近い段の端にそろえる（PC 1280px で 775px＝Studio と同じ）。h2・h3 の上端は半行（`--b`）の目盛りに乗せる。計算の部分は `fitBox`・`snapGap`（テストあり）。
 - 和文は **Noto Sans JP**（あずまが選んだ「記事だけ」）。最初は端末の字で出し、表示のあとで Google Fonts の CSS を足して、この記事で使う字の分だけ読み終わってから `.cr-jp` で一度に切り替える（`fonts.client.ts`）。前にサイト全体でやめた理由（最初の配置が数秒止まる）を避けるため。ビルドのときに Google から取る `next/font/google` は使わない（本番のビルドを壊したことがある。`homeFonts.ts`）。
 - 字間は Studio と同じく本文の大きさの .01em を px で受け継ぐ（表紙・表・コードも同じ値）。サイトの `header` の字間（.1em）が表紙に届かないようにした。
