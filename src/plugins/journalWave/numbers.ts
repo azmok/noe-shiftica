@@ -1,16 +1,16 @@
 import { getPayload } from "payload"
 import config from "@payload-config"
 
-// Mirror General's exact ordering, including the list's limit. Never infer
+// Mirror the list's exact ordering, including its limit. Never infer
 // adjacency from arithmetic (publication dates can be tied).
-export async function journalNumbers(from: string, to: string) {
+export async function journalNumbers(from: string, to: string, collection: "posts" | "tech-posts" = "posts") {
     try {
         const payload = await getPayload({ config })
         const { docs } = await payload.find({
-            collection: "posts",
+            collection,
             where: { _status: { equals: "published" } },
             sort: "-publishedAt",
-            limit: 1000,
+            limit: collection === "posts" ? 1000 : 100,
             depth: 0,
             select: { slug: true },
         })

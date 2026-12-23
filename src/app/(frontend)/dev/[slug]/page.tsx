@@ -1,3 +1,4 @@
+import { journalNumbers } from "@/plugins/journalWave/numbers";
 import Script from "next/script"
 import { BlogFallbackHero } from "../../components/BlogFallbackHero";
 import { getPayload } from "payload";
@@ -182,6 +183,8 @@ export default async function DevPostPage({
         ? await findAdjacentPosts("tech-posts", post.publishedAt)
         : { prevPost: null, nextPost: null };
 
+    const numbers = post.slug ? await journalNumbers(post.slug, nextPost?.slug ?? post.slug, "tech-posts") : undefined;
+
     return (
         <div className="nt-scope min-h-screen bg-background-void selection:bg-neu-primary/30 selection:text-background-void flex flex-col font-sans antialiased relative overflow-clip">
             {/* Premium Depth Background: static radial gradients. The previous blurred,
@@ -199,7 +202,7 @@ export default async function DevPostPage({
             />
 
             <BlogPostingJsonLd post={post} basePath="/dev" />
-            <PostArticle post={post as any} prevPost={prevPost as any} nextPost={nextPost as any} basePath="/dev" fallbackArt={await posterArtForPost(post)} />
+            <PostArticle numbers={numbers} post={post as any} prevPost={prevPost as any} nextPost={nextPost as any} basePath="/dev" fallbackArt={await posterArtForPost(post)} />
 
             {/* GLOBAL FAILSAFE: Force visibility for any images stuck at opacity: 0 */}
             <Script

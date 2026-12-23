@@ -423,9 +423,11 @@ function keepPlace(r: Run) {
     // A #heading opens its chapter; the full text says so with #all.
     const hash = location.hash && root?.getAttribute("data-cr-mode") === "all" ? "#all" : location.hash
     const all = places()
+    const end = more ? more.getBoundingClientRect().bottom - innerHeight : undefined
     all[location.pathname] = {
         y: window.scrollY,
-        end: more ? more.getBoundingClientRect().bottom - innerHeight : undefined,
+        // Left near its top (the link to the list there): the pictures below are still to come, not those above.
+        end: end !== undefined && end < window.scrollY ? end : undefined,
         hash,
         n: r.way.from || title,
     }

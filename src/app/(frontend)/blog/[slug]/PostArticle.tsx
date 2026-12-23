@@ -228,14 +228,14 @@ export const PostArticle: React.FC<{
     const firstH2 = readerHeadings.find((h) => h.level === 2)
     const startHref = hasIntroGuess || !firstH2 ? '#intro' : `#${firstH2.id}`
     const sectionLabel = basePath === '/dev' ? 'Dev' : 'Journal'
-    // Journal wave (#005): the General reader only, never the live preview.
-    const waveOn = basePath === '/blog' && !isPreview
+    // Journal wave (#005): General and Dev, never the live preview.
+    const waveOn = !isPreview
 
     return (
         <main id="article-page" className="article-page grow w-full pt-0 pb-20 md:pb-32 relative z-10">
             {/* Card ⇄ article morph from the Layered Journal (cardTransition plugin). First, so it runs before the hero paints. */}
             <ArticleTransition />
-            {/* Article → next article (the list after the newest), and back (journalWave plugin, General /blog only). */}
+            {/* Article → next article (the list after the newest), and back (journalWave plugin; it also takes the links to the list). */}
             {waveOn && (
                 <JournalWave
                     slug={post.slug ?? ''}

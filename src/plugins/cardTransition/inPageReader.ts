@@ -1,4 +1,4 @@
-import { FOLLOW_ATTR, READER_CLASS, READER_STATE, READING, isHandover, isToReader, type Handover, type ToFrame } from "../shared/readerBridge"
+import { FOLLOW_ATTR, isHandover, isToReader, LIST_ATTR, READER_CLASS, READER_STATE, READING, TO_LIST_ATTR, type Handover, type ToFrame } from "../shared/readerBridge"
 import { overshoot, writeTrail } from "../shared/trail"
 import { pathOf } from "./shared"
 
@@ -182,6 +182,7 @@ export class InPageReader {
         const f = document.createElement("iframe")
         f.className = READER_CLASS
         f.setAttribute(FOLLOW_ATTR, "")
+        f.setAttribute(LIST_ATTR, pathOf(this.listUrl) ?? "")
         f.title = ""
         f.setAttribute("aria-hidden", "true")
         f.tabIndex = -1
@@ -272,7 +273,7 @@ export class InPageReader {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
         const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
         if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return
-        if (a.hasAttribute("data-jw-next")) return // the journal wave takes it (and tells us: onMessage)
+        if (a.hasAttribute("data-jw-next") || a.hasAttribute(TO_LIST_ATTR)) return // the journal wave takes it (and tells us: onMessage)
         const act = linkAction(a.getAttribute("href"), this.frameHref(), this.listUrl)
         if (act === "stay" || act === "native") return
         e.preventDefault()

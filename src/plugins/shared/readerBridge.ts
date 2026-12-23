@@ -15,6 +15,12 @@
 /** Set on the reader's frame element: the list keeps the history when the frame moves on. */
 export const FOLLOW_ATTR = "data-jw-follow"
 
+/** Also there: the path of the list under the frame (a tag's list has its own). */
+export const LIST_ATTR = "data-jw-list-path"
+
+/** On links the journal wave takes by itself while it is up (besides the next link): they go to the list. */
+export const TO_LIST_ATTR = "data-jw-to-list"
+
 /** The reader's frame element. */
 export const READER_CLASS = "lj-reader"
 
