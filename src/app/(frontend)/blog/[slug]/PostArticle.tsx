@@ -19,7 +19,7 @@ import { renderMarkdownArticle, type MarkdownMedia } from "@/plugins/markdownPos
 import { MarkdownBody } from "@/plugins/markdownPostManager/MarkdownBody"
 import { TwitterEmbedLoader } from "@/plugins/twitterEmbed/TwitterEmbedLoader"
 import { hasTwitterEmbed } from "@/plugins/twitterEmbed/hasTwitterEmbed"
-import { toInternalHref } from "@/lib/articleLinks"
+import { linksInNewTab, newTabRel, opensNewTab } from "@/plugins/newTabLinks"
 import Prism from "prismjs"
 
 // Load Prism Tomorrow theme and required language grammars
@@ -113,19 +113,17 @@ const extractSvgDefs = (content: unknown): string[] => {
     return defs
 }
 
-// Payload renders body links as plain <a>, so links to other articles reloaded the whole
-// page. Same-site links (not opening a new tab) use next/link for client-side navigation.
-const asSiteLink = (rendered: React.ReactNode): React.ReactNode => {
+// Every web link in the body opens a new tab (newTabLinks plugin), whatever the editor's checkbox says.
+const inNewTab = (rendered: React.ReactNode): React.ReactNode => {
     if (!React.isValidElement<React.AnchorHTMLAttributes<HTMLAnchorElement>>(rendered)) return rendered
-    const { href, target, children } = rendered.props
-    const internalHref = target ? null : toInternalHref(href)
-    return internalHref ? <Link href={internalHref}>{children}</Link> : rendered
+    const { href } = rendered.props
+    return href && opensNewTab(href) ? React.cloneElement(rendered, { target: "_blank", rel: newTabRel(href) }) : rendered
 }
 
 const customConverters: JSXConvertersFunction = ({ defaultConverters }) => ({
     ...defaultConverters,
-    link: (args) => asSiteLink(typeof defaultConverters.link === 'function' ? defaultConverters.link(args) : null),
-    autolink: (args) => asSiteLink(typeof defaultConverters.autolink === 'function' ? defaultConverters.autolink(args) : null),
+    link: (args) => inNewTab(typeof defaultConverters.link === 'function' ? defaultConverters.link(args) : null),
+    autolink: (args) => inNewTab(typeof defaultConverters.autolink === 'function' ? defaultConverters.autolink(args) : null),
     // Body images open their original (full-size) file in a new tab
     // Videos play inline; images open their original in a new tab
     upload: withVideoEmbed(withOriginalImageLink(defaultConverters.upload)),
@@ -167,7 +165,7 @@ const customConverters: JSXConvertersFunction = ({ defaultConverters }) => ({
                 // symbol/gradient id.
                 if (isSvgDefsBlock(rawCode)) return null
                 // Raw HTML keeps its own look: prose.css leaves .cr-embed alone.
-                return <div className="cr-embed" dangerouslySetInnerHTML={{ __html: rawCode }} />
+                return <div className="cr-embed" dangerouslySetInnerHTML={{ __html: linksInNewTab(rawCode) }} />
             }
 
             const grammar = Prism.languages[rawLang] || Prism.languages.plaintext;
@@ -334,12 +332,12 @@ export const PostArticle: React.FC<{
                     <div className="cr-prose">
                     <div data-slot="body" data-cr-body className="article-body cr-body native-link-cursor">
                         {(() => {
-                            if (mdBody) return <MarkdownBody html={mdBody.html} />;
+                            if (mdBody) return <MarkdownBody html={linksInNewTab(mdBody.html)} />;
                             try {
                                 if (post.content && typeof post.content === 'object' && 'root' in post.content) {
                                     return <RichText data={post.content as any} converters={bodyConverters} />;
                                 } else if (post.content) {
-                                    return <div dangerouslySetInnerHTML={{ __html: post.content as any }} />;
+                                    return <div dangerouslySetInnerHTML={{ __html: linksInNewTab(String(post.content)) }} />;
                                 }
                             } catch (e) {
                                 return <div className="p-4 bg-red-50 text-red-500 rounded">Content failed to load.</div>;
@@ -352,7 +350,7 @@ export const PostArticle: React.FC<{
                     <div className="cr-after">
                         {(post as any).htmlEmbed?.bodyHtml && (
                             <HtmlEmbedBlock
-                                bodyHtml={(post as any).htmlEmbed.bodyHtml}
+                                bodyHtml={linksInNewTab((post as any).htmlEmbed.bodyHtml)}
                                 embedCss={(post as any).htmlEmbed.embedCss ?? ''}
                                 title={post.title}
                             />
