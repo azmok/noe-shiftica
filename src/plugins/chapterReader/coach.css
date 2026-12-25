@@ -1,0 +1,87 @@
+/* "How to turn pages" guide (ReaderCoach.tsx), in the panel of shared/guidePanel.css.
+   Light and shadow only, like the menu guide. One 5s loop: next page, then back. */
+.cr-coach {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; grid-template-columns: minmax(0, 1fr);
+  padding: max(12px, env(safe-area-inset-top)) max(5.5vw, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(5.5vw, env(safe-area-inset-left));
+  overflow: auto; box-sizing: border-box; background: rgba(6, 6, 9, .22);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  animation: cr-coach-in .45s cubic-bezier(.22, 1, .36, 1);
+}
+.cr-coach-ok {
+  appearance: none; display: block; width: 100%; height: 44px; margin: 18px 0 0; border: 0; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(222deg, #fff, #eceff7); color: #37308e; font: 500 14px/44px "Coach Zen", sans-serif; letter-spacing: .04em;
+  box-shadow: inset -1px 1px 2px #fff, -1px 2px 3px #23284638, -5px 8px 12px -4px #24274440, 4px -4px 9px #fff;
+}
+.cr-coach-ok:hover { background: linear-gradient(222deg, #fff, #e4e8f4); }
+.cr-coach-ok:active { box-shadow: inset -2px 3px 5px #535b7745, inset 2px -3px 4px #fff; }
+.cr-coach-ok:focus-visible { outline: 2px solid #37308e; outline-offset: 3px; }
+
+.cr-g-art { position: relative; height: clamp(158px, 100svh - 230px, 176px); display: flex; align-items: center; justify-content: center; gap: 34px; pointer-events: none; }
+:where(.cr-g-art) :where(i, b, span) { display: block; box-sizing: border-box; }
+.cr-g-screen { --w: 92px; --h: 122px; width: var(--w); }
+.cr-coach[data-device="tablet"] .cr-g-screen { --w: 168px; --h: 118px; }
+.cr-coach[data-device="pc"] .cr-g-screen { --w: 158px; --h: 108px; }
+.cr-g-page {
+  height: var(--h); border-radius: 10px; overflow: hidden; background: linear-gradient(222deg, #fff, #eef1f8);
+  box-shadow: inset -1px 1px 2px #fff, -2px 3px 4px #23284633, -8px 12px 16px -5px #24274447, 5px -5px 12px #fff;
+}
+.cr-g-sheet { display: flex; width: 200%; height: 100%; animation: cr-g-turn 5s cubic-bezier(.45, 0, .2, 1) infinite; }
+.cr-g-side { width: 50%; padding: 14px 12px; }
+/* The lines of text are grooves. */
+.cr-g-side i { height: 5px; margin: 0 0 8px; border-radius: 3px; box-shadow: inset -1px 1px 2px #535b7780, inset 1px -1px 1px #fff; }
+.cr-g-side i:nth-child(2) { width: 82%; }
+.cr-g-side i:nth-child(4) { width: 64%; }
+.cr-g-side + .cr-g-side i:first-child { width: 56%; height: 16px; }
+.cr-g-side + .cr-g-side i:nth-child(3) { width: 74%; }
+.cr-g-dots { position: relative; display: flex; justify-content: center; gap: 8px; margin: 14px auto 0; width: 34px; }
+.cr-g-dots i { flex: 0 0 6px; height: 6px; border-radius: 50%; box-shadow: inset -1px 1px 2px #535b7799, inset 1px -1px 1px #fff; }
+.cr-g-dots b { position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(222deg, #808494, #262a38); animation: cr-g-dot 5s cubic-bezier(.45, 0, .2, 1) infinite; }
+
+/* The finger: its pad is the origin of the swipe. */
+.cr-g-swipe { --dx: 56px; position: absolute; left: 50%; top: 56%; width: 0; height: 0; opacity: 0; }
+.cr-coach[data-device="tablet"] .cr-g-swipe { --dx: 92px; }
+.cr-g-next { --from: calc(var(--dx) / 2); --to: calc(var(--dx) / -2); animation: cr-g-next 5s cubic-bezier(.45, 0, .2, 1) infinite; }
+.cr-g-back { --from: calc(var(--dx) / -2); --to: calc(var(--dx) / 2); animation: cr-g-back 5s cubic-bezier(.45, 0, .2, 1) infinite; }
+.cr-g-hand { position: absolute; left: -13.8125px; top: -4.875px; width: 39px; transform-origin: 13.8125px 4.875px; rotate: -23deg; }
+/* The dent under the finger, light and shadow only. */
+.cr-g-swipe > i { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; box-shadow: -2px 3px 4px #535b773d, 2px -3px 4px #fff, inset -2px 3px 4px #fff, inset 2px -3px 4px #58617d42; }
+
+/* PC: the mouse buttons and the arrow keys sink in together. */
+.cr-g-tools { display: grid; justify-items: center; gap: 16px; }
+.cr-g-mouse {
+  position: relative; width: 54px; height: 84px; border-radius: 27px; overflow: hidden; background: linear-gradient(222deg, #fff, #e9ecf5);
+  box-shadow: inset -1px 1px 2px #fff, -2px 3px 4px #23284638, -8px 12px 16px -5px #2427444d, 5px -5px 12px #fff;
+}
+.cr-g-mouse i { position: absolute; top: 0; width: 50%; height: 36px; border-bottom: 1px solid #c3c8d8; }
+.cr-g-mouse i:first-child { left: 0; border-right: 1px solid #c3c8d8; }
+.cr-g-mouse i:last-child { right: 0; }
+.cr-g-keys { display: flex; gap: 10px; }
+.cr-g-keys i { width: 32px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(222deg, #fff, #eceff7); }
+.cr-g-keys svg { width: 14px; height: 14px; fill: none; stroke: #4a4f60; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cr-g-mouse .cr-g-p1 { animation: cr-g-btn1 5s ease infinite; }
+.cr-g-mouse .cr-g-p2 { animation: cr-g-btn2 5s ease infinite; }
+.cr-g-keys .cr-g-p1 { animation: cr-g-key1 5s ease infinite; }
+.cr-g-keys .cr-g-p2 { animation: cr-g-key2 5s ease infinite; }
+
+@keyframes cr-coach-in { from { opacity: 0; } }
+@keyframes cr-g-turn { 0%, 14% { transform: none; } 30%, 62% { transform: translateX(-50%); } 78%, 100% { transform: none; } }
+@keyframes cr-g-dot { 0%, 14% { transform: none; } 30%, 62% { transform: translateX(14px); } 78%, 100% { transform: none; } }
+@keyframes cr-g-next {
+  0% { opacity: 0; transform: translateX(var(--from)); } 8%, 14% { opacity: 1; transform: translateX(var(--from)); }
+  30% { opacity: 1; transform: translateX(var(--to)); } 38%, 100% { opacity: 0; transform: translateX(var(--to)); }
+}
+@keyframes cr-g-back {
+  0%, 48% { opacity: 0; transform: translateX(var(--from)); } 56%, 62% { opacity: 1; transform: translateX(var(--from)); }
+  78% { opacity: 1; transform: translateX(var(--to)); } 86%, 100% { opacity: 0; transform: translateX(var(--to)); }
+}
+@keyframes cr-g-btn1 { 0%, 8%, 24%, 100% { background: transparent; box-shadow: none; } 11%, 19% { background: #cfd4e2; box-shadow: inset -2px 4px 6px #535b7799; } }
+@keyframes cr-g-btn2 { 0%, 56%, 72%, 100% { background: transparent; box-shadow: none; } 59%, 67% { background: #cfd4e2; box-shadow: inset -2px 4px 6px #535b7799; } }
+@keyframes cr-g-key1 {
+  0%, 8%, 24%, 100% { box-shadow: -2px 3px 4px #2328463d, -5px 7px 9px -4px #24274440, 3px -3px 7px #fff, inset 0 0 0 #535b7700; }
+  11%, 19% { box-shadow: 0 0 0 #23284600, 0 0 0 #24274400, 1px -1px 1px #fff, inset -2px 3px 5px #535b7799; }
+}
+@keyframes cr-g-key2 {
+  0%, 56%, 72%, 100% { box-shadow: -2px 3px 4px #2328463d, -5px 7px 9px -4px #24274440, 3px -3px 7px #fff, inset 0 0 0 #535b7700; }
+  59%, 67% { box-shadow: 0 0 0 #23284600, 0 0 0 #24274400, 1px -1px 1px #fff, inset -2px 3px 5px #535b7799; }
+}

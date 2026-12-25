@@ -219,39 +219,6 @@ html:has(.sn-root) { touch-action: manipulation; }
 /* Done: the menu (z 100) shows above the guide, which clears its veil and then fades. */
 .sn-coach[data-done] { z-index: 99; opacity: 0; pointer-events: none; background: rgba(6, 6, 9, 0); transition: background-color 0.3s ease, opacity 0.7s ease 1.2s; }
 
-/* Subsets for the guide copy only. The browser requests them when the guide mounts. */
-@font-face {
-  font-family: "Coach Zen"; font-weight: 300; font-display: swap;
-  src: url("/fonts/menu-coach/zen-300.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Coach Zen"; font-weight: 500; font-display: swap;
-  src: url("/fonts/menu-coach/zen-500.ttf") format("truetype");
-}
-@font-face {
-  font-family: "Coach Mono"; font-weight: 100 700; font-display: swap;
-  src: url("/fonts/menu-coach/roboto-mono.ttf") format("truetype");
-}
-
-.sn-coach-card {
-  width: min(354px, 100%); box-sizing: border-box; padding: 16px 18px 28px;
-  border-radius: 16px; text-align: center; font-synthesis: none;
-  background: linear-gradient(222deg, #fcfdff, #f4f6fc 53%, #e7eaf3);
-  color: #16182c;
-  box-shadow: inset -2px 3px 5px #fff, inset 2px -3px 4px #bac0d455,
-    -2px 4px 6px -3px #23284640, -13px 21px 23px -11px #24274442,
-    -39px 53px 37px -17px #20233f59, -53px 61px 62px -18px #34385830,
-    16px -15px 38px var(--sn-glow, #ffffff24);
-}
-html[data-theme="light"] .sn-coach-card { --sn-glow: #fff9; }
-.sn-coach-kicker {
-  display: flex; align-items: center; gap: 10px; margin: 0; padding-bottom: 10px;
-  border-bottom: 1px solid #cdd0df; color: #37308e;
-  font: 500 12px/28px "Coach Mono", monospace; letter-spacing: .14em;
-}
-.sn-coach-kicker::before { content: ""; width: 4px; height: 4px; background: currentColor; }
-.sn-coach-title { margin: 0; font: 500 19px/1.6 "Coach Zen", sans-serif; letter-spacing: .01em; }
-.sn-coach-text { margin: 7px 0 0; font: 300 12px/1.85 "Coach Zen", sans-serif; letter-spacing: -.04em; }
 .sn-coach-art { position: relative; height: clamp(72px, 100svh - 190px, 154px); pointer-events: none; }
 .sn-coach-art > * { position: absolute; top: 50%; left: 50%; }
 .sn-wave {

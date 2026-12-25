@@ -12,7 +12,7 @@ for (const [name, width, height, touch] of [
         test("guide teaches the gesture, remembers success and reopens", async ({ page }) => {
             test.setTimeout(60000)
             await page.goto("/about")
-            const card = page.locator(".sn-coach-card")
+            const card = page.locator(".gp-card")
             const nav = page.locator(".sn-root")
             await expect(card).toBeVisible()
             await expect(card.getByRole("heading")).toHaveText(touch ? "余白をダブルタップ" : "余白をダブルクリック")
