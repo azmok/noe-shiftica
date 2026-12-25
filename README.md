@@ -2,6 +2,17 @@
 
 > **Design the Shift.** 本質を設計する。世界観を転換する。
 
+## Noe Shiftica 関連リンク
+
+| リポジトリ | ディレクトリ | 役割 |
+| --- | --- | --- |
+| [design-catalog ↗](https://github.com/azmok/design-catalog) | [`projects/noe-shiftica-redesign/`](https://github.com/azmok/design-catalog/tree/main/projects/noe-shiftica-redesign) | デザイン設計・実験 |
+| [ai-brains ↗](https://github.com/azmok/ai-brains) | [`projects/noe-shiftica/handoff/`](https://github.com/azmok/ai-brains/tree/main/projects/noe-shiftica/handoff) | 実装指示・共同作業（要アクセス権） |
+| [noe-shiftica ↗](https://github.com/azmok/noe-shiftica) | [`docs/renewal/`](https://github.com/azmok/noe-shiftica/tree/main/docs/renewal) | リニューアル資料 |
+| [noe-shiftica ↗](https://github.com/azmok/noe-shiftica) | [`src/plugins/`](https://github.com/azmok/noe-shiftica/tree/main/src/plugins) | 実装コード |
+
+[行送りとグリッドの復習](https://github.com/azmok/noe-shiftica/blob/main/docs/renewal/typography/gpt-type-lab.html) · [書体の比較条件](https://github.com/azmok/design-catalog/blob/main/projects/noe-shiftica-redesign/specs/README.md#typography)
+
 AIとデザインの力でビジネスの新たな次元を切り拓く、Noe Shifticaの公式ウェブ及びプラットフォームです。
 最新のフロントエンド技術（Next.js, Three.js）による没入感のあるユーザー体験と、堅牢なバックエンド（Payload CMS, PostgreSQL）によるシームレスなコンテンツ管理を統合しています。
 
