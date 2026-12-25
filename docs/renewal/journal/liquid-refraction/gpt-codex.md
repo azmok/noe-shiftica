@@ -20,8 +20,8 @@ General の個別記事末から次の記事に進むとき、既存の線の波
 
 このファイルと同じフォルダで次を開く。ファイル名だけ確認して進めない。
 
-1. [一覧画像](gpt-liquid-storyboard.jpg) で全体を把握し、[10枚の原寸PNG](frames/) を番号順に見る。特に [04](frames/gpt-04.png)、[06](frames/gpt-06.png)、[07](frames/gpt-07.png)、[08](frames/gpt-08.png) を拡大する。
-2. [8秒の動画](gpt-liquid-frames.mp4) を再生。再生できない環境では ffmpeg などで各0.8秒区間の中央を抽出して確認する。[HTML](gpt-liquid-frames.html) でコマを戻し、2秒設定でも見る。開き方は [README](README.md)。
+1. [一覧画像](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/gpt-liquid-storyboard.jpg) で全体を把握し、[10枚の原寸PNG](https://github.com/azmok/noe-shiftica/tree/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/frames) を番号順に見る。特に [04](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/frames/gpt-04.png)、[06](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/frames/gpt-06.png)、[07](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/frames/gpt-07.png)、[08](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/frames/gpt-08.png) を拡大する。
+2. [8秒の動画](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/gpt-liquid-frames.mp4) を再生。再生できない環境では ffmpeg などで各0.8秒区間の中央を抽出して確認する。[HTML](gpt-liquid-frames.html) でコマを戻し、2秒設定でも見る。開き方は [README](README.md)。
 3. 参考素材の数字、文章、改行はサンプル。生成画像にある文字の揺れや突然の位置ずれは再現しない。PNG・動画・HTMLは制作専用で、配信物・アニメーションのフレーム・背景テクスチャには使わない。資料が不足したら最新 main からこのディレクトリ一式を取得する。
 
 ## 2. 画面の変化
