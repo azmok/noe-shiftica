@@ -2,6 +2,14 @@
 
 > **Design the Shift.** 本質を設計する。世界観を転換する。
 
+## Textastic 用リンク（ローカル）
+
+Working Copy の最上位を Textastic に外部フォルダとして追加し、そこから開いて使う。GitHub 上では開けない。
+
+- **ai-brains**：[トップ](../ai-brains/README.md) · [全案件の進捗ボード](../ai-brains/project-map.html)
+- **design-catalog**：[トップ](../design-catalog/README.md) · [Project Map](../design-catalog/project-map.html) · [Noe Shiftica リデザイン仕様](../design-catalog/projects/noe-shiftica-redesign/specs/README.md)
+- **noe-posts**：[トップ](../noe-posts/README.md)
+
 ## Noe Shiftica 関連リンク
 
 | リポジトリ | ディレクトリ | 役割 |
