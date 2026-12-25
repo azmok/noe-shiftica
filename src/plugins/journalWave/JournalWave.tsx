@@ -8,6 +8,7 @@ import { documentTraversed, landed, leaveTrail, previous, stepTrail } from "../s
 import { abort, arrive, autoPull, beginPull, busy, focusNext, goingBackTo, linkWay, OWNER, placeOf, putBack, type Journey, type Pull } from "./controller"
 import { armed, intent, shouldCommit, startsAwayFromEdge, TOP_SLACK, velocity } from "./gesture"
 import { DROP_AT, prepare } from "./liquid"
+import { clearReturning, isReturning, setReturning } from "./returning"
 import "./wave.css"
 
 // Liquid Refraction (#006, lens of #007) uses the same #005 gesture and reader navigation contract.
@@ -20,17 +21,19 @@ const CONTROLS =
     'a, button, input, textarea, select, label, summary, video, audio, iframe, object, embed, [role="button"], [role="tab"], [contenteditable=""], [contenteditable="true"]'
 const NO_START = ".cr-bar, .cr-toc, .cr-coach, [data-site-nav], .jw-overlay"
 
-let lastPop = 0
 /** The page Back / Forward went to last; the article that then mounts there is already accounted for. */
 let poppedTo = ""
 let firstArticle = true
-if (typeof window !== "undefined")
+if (typeof window !== "undefined") {
     window.addEventListener("popstate", () => {
-        lastPop = Date.now()
         poppedTo = window.location.pathname
+        setReturning(poppedTo)
         // Here and not in the component: Next may have swapped the article already. The list's reader keeps its own.
         if (whereShown() === "top" && !document.querySelector("." + READER_CLASS)) landed(poppedTo, true)
     })
+    // A tap after Back (on a link, say) is a new way to go: what it opens starts at its top.
+    window.addEventListener("click", clearReturning, true)
+}
 
 function inHorizontalScroller(target: Element): boolean {
     for (let el: Element | null = target; el && el !== document.documentElement; el = el.parentElement) {
@@ -67,8 +70,8 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
 
     // ---- Back to the page we left: the reader where they were, focus on the next link ----
     useEffect(() => {
-        if (Date.now() - lastPop > 1500) return
         const path = `${basePath}/${slug}`
+        if (!isReturning(path)) return
         const place = placeOf(path)
         const root = anchor.current?.closest("#article-page")?.querySelector<HTMLElement>(".cr")
         if (!place || !root || goingBackTo(path)) return
@@ -141,7 +144,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             if (!isToFrame(e.data)) return
             const path = new URL(e.data.href, window.location.href).pathname
             if (!goingBackTo(path)) abort()
-            lastPop = Date.now() // Back restores the source, Forward opens at the top.
+            setReturning(path) // Back restores the source, Forward opens at the top.
             // The address bar is the list's, so the chapter it was left at comes from here.
             router.replace(path + (placeOf(path)?.hash ?? ""), { scroll: false })
         }

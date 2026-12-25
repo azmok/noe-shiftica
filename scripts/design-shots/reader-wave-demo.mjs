@@ -98,11 +98,13 @@ check(st.len === len0 + 2, `one entry for the article + one for the wave (histor
 check(fs1.path === TO && !fs1.overlay && fs1.y < 5, `frame shows 027 at the top, overlay gone (${fs1.path}, y=${fs1.y})`)
 check(frame() === f, "same frame (no reload of the tab)")
 
-// Back: the frame returns to 026 where the reader was.
+// Back: the frame returns to 026 where the reader was, also when the article takes seconds to come.
+await f.evaluate(() => { window.__navDelay = 3000 })
 await p.evaluate(() => history.back())
 // 026 comes over the network (the stand-in router fetches the real page), then the restore holds up to 1.2 s.
 await f.waitForFunction((from) => location.pathname === from, FROM, { timeout: 15000 }).catch(() => {})
 await p.waitForTimeout(1500)
+await f.evaluate(() => { delete window.__navDelay })
 const b1 = await f.evaluate(() => { const r = document.querySelector("a[data-jw-next]")?.getBoundingClientRect(); return { path: location.pathname, y: scrollY, onScreen: !!r && r.top >= 0 && r.bottom <= innerHeight } })
 check((await p.evaluate(() => location.pathname)) === FROM && b1.path === FROM, `Back → 026 in the frame (${b1.path})`)
 // Pictures above can still be loading, so the same y is not exact: the next link back on screen is.
