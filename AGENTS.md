@@ -65,6 +65,9 @@ AI の共通ルール・教訓・ミスの記録・引き継ぎは、非公開�
 Destructive operations on the production DB / Storage are forbidden.
 Strictly follow the pre-deploy backup-branch workflow.
 
+## Renewal typography
+Before designing or reviewing Latin typography for the LP or Journal, read the [type direction](docs/renewal/journal/gpt-art-direction-20261225.md#欧文タイポグラフィ). Keep the Helvetica-led and monospace options distinct from production defaults. Preserve existing Japanese settings during comparisons.
+
 ## Journal renewal
 
 For Journal visuals, navigation, gesture guidance or transitions, read [Renewal](docs/renewal/README.md) and the Journal visual references section in the existing private project rules before proposing changes. Keep reference images and private review notes out of this public repository. Concept studies alone do not authorize changes to production.
