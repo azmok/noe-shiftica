@@ -57,8 +57,8 @@ function drawPull(r: Run, p: number) {
     r.drop.style.top = y + "px"
     r.drop.style.transform = "translate(-50%,-50%) scale(" + p + ")"
 }
-/** On with the link at the end of an article: the drop hangs on its top rule. */
-export function linkWay(link: HTMLAnchorElement, title: string, kind: "next" | "list" = "next"): Journey {
+/** On with the link at the end of an article: the drop hangs on its top rule, or level with the finger when that is off screen. */
+export function linkWay(link: HTMLAnchorElement, title: string, kind: "next" | "list" = "next", fingerY?: number): Journey {
     return {
         kind,
         href: link.href,
@@ -66,7 +66,9 @@ export function linkWay(link: HTMLAnchorElement, title: string, kind: "next" | "
         from: link.dataset.jwFrom,
         at: () => {
             const r = link.getBoundingClientRect()
-            return { x: r.left + r.width * DROP_AT, y: r.top }
+            const x = r.left + r.width * DROP_AT
+            if (fingerY === undefined || (r.top >= 0 && r.top < innerHeight)) return { x, y: r.top }
+            return { x, y: Math.min(Math.max(fingerY, innerHeight * 0.25), innerHeight * 0.75) }
         },
         source: link.closest<HTMLElement>("#article-page") ?? link,
     }

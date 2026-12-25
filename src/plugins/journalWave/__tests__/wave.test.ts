@@ -56,14 +56,21 @@ describe("gesture rules", () => {
         expect(startsAwayFromEdge(390 - 20, 390)).toBe(false)
     })
 
-    it("arms only at the end of the last chapter with the next link on screen", () => {
-        const base = { lastChapter: true, next: { top: 600, bottom: 690 }, endBottom: 840, viewportH: 844 }
+    it("full text: arms only at the end, with the next link on screen", () => {
+        const base = { lastChapter: true, pageMode: false, next: { top: 600, bottom: 690 }, endBottom: 840, viewportH: 844 }
         expect(armed(base)).toBe(true)
         expect(armed({ ...base, endBottom: 844 + 24 })).toBe(true)
         expect(armed({ ...base, endBottom: 844 + 25 })).toBe(false)
         expect(armed({ ...base, lastChapter: false })).toBe(false)
         expect(armed({ ...base, next: null })).toBe(false) // newest article: list link only
         expect(armed({ ...base, next: { top: -4, bottom: 80 } })).toBe(false)
+    })
+
+    it("page by page: arms anywhere on the last page, the next link far below", () => {
+        const top = { lastChapter: true, pageMode: true, next: { top: 3000, bottom: 3090 }, endBottom: 3300, viewportH: 844 }
+        expect(armed(top)).toBe(true)
+        expect(armed({ ...top, lastChapter: false })).toBe(false)
+        expect(armed({ ...top, next: null })).toBe(false)
     })
 
     it("measures velocity over the last ~80ms", () => {

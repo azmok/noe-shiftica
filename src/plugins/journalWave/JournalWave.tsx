@@ -190,9 +190,9 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
 
         const navigate = navigator(nextHref)
 
-        const onward = (by = link): Journey => {
+        const onward = (by = link, fingerY?: number): Journey => {
             const toList = by !== link || nextHref === basePath
-            const way = linkWay(by, nextTitle, toList ? "list" : "next")
+            const way = linkWay(by, nextTitle, toList ? "list" : "next", fingerY)
             if (by !== link) {
                 way.label = "INDEX"
                 way.from = link.dataset.jwFrom
@@ -233,6 +233,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
 
         // Armed state, kept fresh on scroll / resize.
         let isArmed = false
+        const pageMode = () => root.getAttribute("data-cr-mode") === "page"
         let prefetched = false
         let unprepare: (() => void) | undefined
         let frame = 0
@@ -243,6 +244,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             const end = more ? more.getBoundingClientRect().bottom : l.bottom
             isArmed = armed({
                 lastChapter: root.hasAttribute("data-cr-last"),
+                pageMode: pageMode(),
                 next: l.height > 0 ? { top: l.top, bottom: l.bottom } : null,
                 endBottom: end,
                 viewportH: window.innerHeight,
@@ -250,7 +252,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             // At the top of an article reached by a swipe: the way back is ready too (once this wave is over).
             if (!unprepare && !busy() && before()) unprepare = prepare()
             // Prefetch only this route, near the end (the router's own cache).
-            if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && l.top < window.innerHeight * 2) {
+            if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && (isArmed || l.top < window.innerHeight * 2)) {
                 prefetched = true
                 if (!(reader && nextHref === basePath)) router.prefetch(nextHref)
                 unprepare ??= prepare()
@@ -268,11 +270,12 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         let track: { id: number; x: number; y: number; claimed: boolean; next: boolean; prev: string | null; back: boolean; samples: [number, number][] } | null = null
         let suppressClick = 0
 
-        const startOk = (target: Element, x: number) => {
+        /** `links`: a swipe may start on a link, as it may for the page turns (sources and related articles fill many last pages). */
+        const startOk = (target: Element, x: number, links = false) => {
             if (busy()) return false
             if (!startsAwayFromEdge(x, document.documentElement.clientWidth || window.innerWidth)) return false
             const control = target.closest(CONTROLS)
-            if (control && control !== link && !link.contains(control)) return false
+            if (control && control !== link && !link.contains(control) && !(links && control.matches("a[href]"))) return false
             if (target.closest(NO_START) || inHorizontalScroller(target) || inFullScreenLayer(target, page)) return false
             if (window.getSelection()?.toString()) return false
             return true
@@ -292,7 +295,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                     return
                 }
                 track.claimed = true
-                pull = beginPull(track.back ? backward(track.prev!) : onward())
+                pull = beginPull(track.back ? backward(track.prev!) : onward(link, track.y))
                 if (!pull) {
                     releaseGesture(OWNER)
                     track = null
@@ -329,7 +332,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             }
             const t = e.touches[0]
             const prev = before()
-            if ((!isArmed && !prev) || !startOk(e.target as Element, t.clientX)) return
+            if ((!isArmed && !prev) || !startOk(e.target as Element, t.clientX, isArmed && pageMode())) return
             track = { id: t.identifier, x: t.clientX, y: t.clientY, claimed: false, next: isArmed, prev, back: false, samples: [[performance.now(), t.clientX]] }
         }
         const onTouchMove = (e: TouchEvent) => {

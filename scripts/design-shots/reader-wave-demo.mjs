@@ -122,7 +122,7 @@ const swipeRight = async (fr) => {
   const lens = await fr.evaluate(() => !!document.querySelector(".jw-lens"))
   for (let i = 0; i < 9; i++) { await p.waitForTimeout(420); await p.screenshot({ path: path.join(OUT, `reader-6-back-${i}.png`) }) }
   await fr.waitForFunction((from) => location.pathname === from && !document.querySelector(".jw-overlay"), FROM, { timeout: 45000 })
-  const r = await fr.evaluate(() => { const m = document.querySelector(".cr-more").getBoundingClientRect(), c = document.querySelector(".cr"); return { end: Math.round(m.bottom - innerHeight), mode: c.getAttribute("data-cr-mode"), last: c.hasAttribute("data-cr-last"), hash: location.hash, focus: document.activeElement?.className } })
+  const r = await fr.evaluate(() => { const m = document.querySelector(".cr-more").getBoundingClientRect(), c = document.querySelector(".cr"); return { end: Math.round(m.bottom - innerHeight), mode: c.getAttribute("data-cr-mode"), last: c.hasAttribute("data-cr-last"), y: Math.round(scrollY), hash: location.hash, focus: document.activeElement?.className } })
   return { lens, grew: await p.evaluate(() => history.length) - len, path: await p.evaluate(() => location.pathname), ...r }
 }
 await p.evaluate(() => history.forward())
@@ -149,16 +149,33 @@ const f2 = frame()
 await f2.evaluate(() => { const tabs = document.querySelectorAll(".cr-tabs button, .cr-tab"); tabs[tabs.length - 1]?.click() })
 await p.waitForTimeout(400)
 check(await f2.evaluate(() => document.querySelector(".cr")?.getAttribute("data-cr-mode") === "page" && document.querySelector(".cr")?.hasAttribute("data-cr-last")), "second run: page by page, on the last page")
-await f2.evaluate(() => { const m = document.querySelector(".cr-more"); scrollTo({ top: m.getBoundingClientRect().bottom + scrollY - innerHeight + 8, behavior: "instant" }) })
+// From the very top of the last page (made long), the finger on a link: the next link is far below.
+const box2 = await f2.evaluate(() => {
+  document.querySelector(".cr-more").style.marginTop = "150vh"
+  scrollTo({ top: 0, behavior: "instant" })
+  const a = [...document.querySelectorAll(".cr-body a[href]:not([class])")].find((x) => { const r = x.getBoundingClientRect(); return r.height && r.top > 80 && r.bottom < innerHeight && r.right > 200 })
+  const r = a?.getBoundingClientRect()
+  return { x: r ? Math.min(r.right - 10, 340) : 320, y: r ? r.top + 12 : 420, link: !!a, next: document.querySelector("a[data-jw-next]").getBoundingClientRect().top / innerHeight }
+})
 await p.waitForTimeout(300)
-const box2 = await f2.evaluate(() => { const r = document.querySelector("a[data-jw-next]").getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height / 2 } })
+check(box2.next > 1, `at the top of the last page, next link below the screen (${JSON.stringify(box2)})`)
+// A vertical scroll there stays a scroll.
+await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 600 }] })
+for (let i = 1; i <= 5; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200 - 2 * i, y: 600 - 20 * i }] }); await p.waitForTimeout(16) }
+await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+await p.waitForTimeout(300)
+check(await f2.evaluate(() => !document.querySelector(".jw-overlay") && scrollY > 0), "a vertical swipe on the last page only scrolls")
+await f2.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
+await p.waitForTimeout(700)
 await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box2.x, y: box2.y }] })
 for (let i = 1; i <= 10; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box2.x - 20 * i, y: box2.y }] }); await p.waitForTimeout(16) }
+check(await f2.evaluate(() => { const r = document.querySelector(".jw-drop")?.getBoundingClientRect(); return !!r && r.top > 0 && r.bottom < innerHeight }), "the drop shows on screen")
+await p.screenshot({ path: path.join(OUT, "reader-7-top-pull.png") })
 await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 await landed(f2)
 check((await p.evaluate(() => location.pathname)) === TO && (await f2.evaluate(() => location.pathname)) === TO, "left swipe on the last page moves on inside the frame")
 const r2 = await swipeRight(f2)
-check(r2.lens && r2.path === FROM && r2.grew === 0 && r2.mode === "page" && r2.last && Math.abs(r2.end + 8) <= 3, `page by page: right swipe → the last page of 026, where it was left (${JSON.stringify(r2)})`)
+check(r2.lens && r2.path === FROM && r2.grew === 0 && r2.mode === "page" && r2.last && r2.y <= 2, `page by page: right swipe → the last page of 026, at its top, where it was left (${JSON.stringify(r2)})`)
 await p.evaluate(() => history.forward())
 await p.waitForTimeout(1500)
 const listHref = await f2.evaluate(() => [...document.querySelectorAll("#article-page a[href]")].map((a) => a.getAttribute("href")).find((h) => h === "/blog" || h === "/blog/"))
