@@ -64,3 +64,7 @@ AI の共通ルール・教訓・ミスの記録・引き継ぎは、非公開�
 ## DB / Storage Sanctuary
 Destructive operations on the production DB / Storage are forbidden.
 Strictly follow the pre-deploy backup-branch workflow.
+
+## Journal renewal
+
+For Journal visuals, navigation, gesture guidance or transitions, read [Renewal](docs/renewal/README.md) and the Journal visual references section in the existing private project rules before proposing changes. Keep reference images and private review notes out of this public repository. Concept studies alone do not authorize changes to production.
