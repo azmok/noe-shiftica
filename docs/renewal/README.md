@@ -2,6 +2,17 @@
 
 リニューアルのデザイン資料と実装指示を機能別に保存します。公開可能な制作資料のみを扱い、実行時に読み込む素材はアプリ側で管理します。
 
+## Noe Shiftica 関連リンク
+
+| リポジトリ | ディレクトリ | 役割 |
+| --- | --- | --- |
+| [design-catalog ↗](https://github.com/azmok/design-catalog) | [`projects/noe-shiftica-redesign/`](https://github.com/azmok/design-catalog/tree/main/projects/noe-shiftica-redesign) | デザイン設計・実験 |
+| [ai-brains ↗](https://github.com/azmok/ai-brains) | [`projects/noe-shiftica/handoff/`](https://github.com/azmok/ai-brains/tree/main/projects/noe-shiftica/handoff) | 実装指示・共同作業（要アクセス権） |
+| [noe-shiftica ↗](https://github.com/azmok/noe-shiftica) | [`docs/renewal/`](https://github.com/azmok/noe-shiftica/tree/main/docs/renewal) | リニューアル資料 |
+| [noe-shiftica ↗](https://github.com/azmok/noe-shiftica) | [`src/plugins/`](https://github.com/azmok/noe-shiftica/tree/main/src/plugins) | 実装コード |
+
+[行送りとグリッドの復習](https://github.com/azmok/noe-shiftica/blob/main/docs/renewal/typography/gpt-type-lab.html) · [書体の比較条件](https://github.com/azmok/design-catalog/blob/main/projects/noe-shiftica-redesign/specs/README.md#typography)
+
 ## 組版を試す
 
 [行送りとグリッドの復習（HTML）](typography/gpt-type-lab.html) をブラウザで開くと、本文16px × 1.75 → 行送り28px → 4分割で1B 7px の関係を操作できます。教材の初期値は本番の指定値とは独立しています。
