@@ -2,7 +2,7 @@
 
 対象は azmok/noe-shiftica の General 記事末→次記事。Codex Cloud / CLI または Claude Code（Web含む）の一担当で実施。AI Brains の最新 #006 と作業ツリー、PRを照合し、明示された実装依頼に従って進める。初版 PR #131 はマージ済み。既存の実装を調整する。通常の記事表示、一覧→記事、記事データ、/devには変更を広げない。
 
-先に [全24コマ](README.md)、[動画](gpt-immersive.mp4)、[時刻表](gpt-timeline.json) を開く。動画が見られない環境では表の各PNGを順に開く。[初版](../gpt-codex.md)の操作・履歴・実DOM要件を維持。時間・画面進行・検証点は本書優先。素材をランタイムに配信しない。絵の日本語、027、画角を固定しない。
+先に [全24コマ](README.md)、[動画](https://github.com/azmok/noe-shiftica/blob/85cd3fd36dc25e7fea32b214fc0c58786937ef90/docs/renewal/journal/liquid-refraction/immersive/gpt-immersive.mp4)、[時刻表](gpt-timeline.json) を開く。動画が見られない環境では表の各PNGを順に開く。[初版](../gpt-codex.md)の操作・履歴・実DOM要件を維持。時間・画面進行・検証点は本書優先。素材をランタイムに配信しない。絵の日本語、027、画角を固定しない。
 
 ## 動きと描画
 
