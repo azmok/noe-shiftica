@@ -5,6 +5,11 @@
 AIとデザインの力でビジネスの新たな次元を切り拓く、Noe Shifticaの公式ウェブ及びプラットフォームです。
 最新のフロントエンド技術（Next.js, Three.js）による没入感のあるユーザー体験と、堅牢なバックエンド（Payload CMS, PostgreSQL）によるシームレスなコンテンツ管理を統合しています。
 
+## リニューアルとタイポグラフィ
+
+- [リニューアルの設計資料と実装指示](docs/renewal/README.md) — Journal の比較案と記事遷移の資料
+- [行送りとグリッドの復習（操作できるHTML）](docs/renewal/typography/gpt-type-lab.html) — ブラウザで開き、文字サイズ、行の倍率、字間、基準線のずれを比較できます。
+
 ## ✨ 特徴 (Features)
 - **Immersive 3D Background**: Three.js と React Three Fiber を用いたダイナミックなパーティクル・アニメーション
 - **Smooth Animations**: Framer Motion によるスクロールに応じたシームレスな要素のフェードイン体験

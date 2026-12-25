@@ -1,0 +1,51 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>行送りとグリッドの復習 | Noe Shiftica</title><style>*{box-sizing:border-box}body{--b:#2443c4;--ink:#15171e;--bg:#fafaf7;--sub:#565d6b;--rule:#c9ccd3;--wash:#e9edff;background:var(--bg);color:var(--ink);font:16px/1.8 "Helvetica Neue",Arial,"Hiragino Sans","Yu Gothic",sans-serif;margin:0}main{width:min(1120px,90%);margin:auto;padding-bottom:80px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-top:6px solid var(--ink);padding:16px 0}header,nav,.tag,code,button,output,select{font:500 13px/1.6 ui-monospace,monospace}h1{font-size:clamp(52px,10vw,136px);letter-spacing:-.075em;line-height:.94;margin:44px 0 24px}em{color:var(--b);font-style:normal}h2{font-weight:500;font-size:clamp(23px,3.4vw,38px);letter-spacing:-.04em;line-height:1.4;margin:10px 0 22px}h3{font-size:18px;margin:5px 0}a{color:var(--b);text-underline-offset:4px}nav{justify-content:flex-start;gap:10px 24px;margin:28px 0}section{border-top:1px solid var(--ink);padding:28px 0 38px}.tag{color:var(--b);letter-spacing:.05em}.duo{display:grid;grid-template-columns:1fr 1fr;gap:28px}p{max-width:46em;margin:8px 0 16px}aside{background:var(--wash);padding:20px;margin:16px 0}small,.sub{color:var(--sub);font-size:14px}code{overflow-wrap:anywhere}details,article{border-top:1px solid var(--rule);padding:14px 0}summary{cursor:pointer;font-weight:600}button,select{background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:4px;padding:9px 12px;cursor:pointer}button:hover{border-color:var(--b)}input{accent-color:var(--b)}:focus-visible{outline:3px solid var(--b);outline-offset:3px}mark{background:#ffe650;color:#111;padding:2px 6px}footer{border-top:4px solid;padding-top:20px} @media(max-width:720px){.duo{grid-template-columns:1fr;gap:8px}body{font-size:15px}h1{margin-top:24px}header{font-size:11px}}@media(prefers-color-scheme:dark){body{--b:#a9b7ff;--ink:#f1f1f3;--bg:#14151b;--sub:#b9bece;--rule:#494e5e;--wash:#222b48}}</style><main id="top"><header><b>NOE SHIFTICA　/　TYPE STUDY　01</b><span>2026.12.25　•　GPT</span></header><style>.lab{display:grid;grid-template-columns:300px 1fr;gap:32px}.lab>*{min-width:0}label{display:block;font-size:14px}input[type=range]{width:100%;margin:8px 0 14px}output{float:right;color:var(--b)}#formula{font-size:clamp(17px,2.5vw,28px);letter-spacing:-.03em;margin:12px 0}#stage{position:relative;overflow:hidden;background:var(--bg);margin:10px 0;border-block:1px solid var(--rule);padding:24px 0 32px}#sample{position:relative;font-family:Arial,sans-serif}#sample div{position:relative;white-space:nowrap}#sample i{display:inline-block;vertical-align:baseline;width:0;height:0}#sample b{font-weight:400}#stage.grid{background-image:linear-gradient(to bottom,#8892ab88 1px,transparent 1px);background-size:100% var(--step);background-position:0 var(--start)}.boxes #sample div:nth-child(odd){background:#477bef24;box-shadow:inset 4px 0 #477bef}.base i:after{position:absolute;content:'';border-top:1px solid #049e80;left:0;width:100%}.em b{outline:1px solid #ef7035;background:#f9793526;display:inline-block;vertical-align:middle;width:1em;height:1em;line-height:1;position:absolute;right:8%;top:50%;transform:translateY(-50%);text-align:center}.em b:after{content:'字'}.opts{display:flex;gap:6px 15px;flex-wrap:wrap}.opts label{padding:6px 0}#sample div{padding-left:10px}#sample i{position:relative}#sample i:after{width:100vw}#read{overflow-wrap:anywhere}.lab aside{padding:12px 14px} @media(max-width:800px){.lab{grid-template-columns:1fr;gap:10px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.controls>*{min-width:0}.controls label:last-of-type{grid-column:1/-1}}</style>
+<h1>Line <em>height.</em></h1><h2>文字の大きさと、次の行までの距離</h2>
+<p>本文を16pxにして、行の高さを1.75倍にすると、1行は28px。その高さを4分割したとき、横罫線の間隔は7pxです。ここではこの1目盛りを <mark>1B</mark> と呼びます。</p>
+<nav><a href="#lab">01　動かしてみる</a><a href="#terms">02　寸法を読む</a><a href="#design">03　組み方</a><a href="#quiz">04　復習</a></nav>
+<section id="lab"><div class="tag">01　/　LIVE SPECIMEN</div><h2>行の高さを変えて、罫線を追う</h2>
+<div class="lab"><div class="controls">
+<label>本文サイズ <output id="of"></output><input type="range" id="f" min="12" max="22" value="16"></label>
+<label>行の倍率 <output id="or"></output><input type="range" id="r" min="1.25" max="2.25" step=".025" value="1.75"></label>
+<label>字間 <output id="ot"></output><input type="range" id="t" min="-.04" max=".12" step=".01" value="0"></label>
+<label>先頭行のずれ <output id="oo"></output><input type="range" id="o" min="0" max="7" step=".5" value="0"></label>
+<label class="row">罫線の間隔<select id="d"><option value="4">自動　¼ 行</option><option value="2">自動　½ 行</option><option value="1">自動　1 行</option><option value="8">自動　⅛ 行</option><option value="0">固定　14px</option></select></label></div>
+<div><div class="tag">FONT × RATIO → LINE → GRID</div><div id="formula"></div><div id="stage"><div id="sample"></div></div>
+<div class="opts"><label><input type="checkbox" id="grid" checked>灰色の罫線</label><label><input type="checkbox" id="base" checked>緑の基準線</label><label><input type="checkbox" id="boxes" checked>青い行の帯</label><label><input type="checkbox" id="em" checked>橙の1em枠</label></div>
+<aside id="read" aria-live="polite"></aside></div></div>
+<div class="opts"><button id="reset">初期値に戻す</button><button id="offset">4Bでも3pxずれる例</button><button id="half">1.5Bの例</button><button id="frac">小数の例</button></div>
+<p class="sub">緑は各行の先頭に置いた高さゼロのマーカーが示す基準線。右の橙色は大きさを比べるための1em角の見本です。青い帯は奇数行の高さを示します。字間だけを動かすと、横方向の変化が分かります。</p></section>
+<section id="terms"><div class="tag">02　/　ANATOMY</div><h2>どこからどこまで測る？</h2>
+<div class="duo"><div><h3>01　文字サイズ　16px</h3><p>フォントの設計に使う1emの寸法。同じ16pxでも「一」「国」「A」「g」のインクが占める高さは異なります。この見える部分が字面です。</p>
+<h3>02　基準線　baseline</h3><p>欧文の A の足元を通る線です。g や p の下部は線の下へ出ます。和文を揃える際には仮想ボディの中心や字面の位置も見ます。</p></div>
+<div><h3>03　行の高さ　28px</h3><p>同じ書体・サイズで続く普通の本文では、1行分の帯の上端から下端まで。隣り合う基準線の距離も通常はこの値です。大きな文字や画像、ルビが混ざると実際の行は広がることがあります。</p>
+<h3>04　横罫線の間隔　7px</h3><p>ページの縦方向に繰り返す寸法。B はこの教材とStudioで使う記号です。CSSでは長さを px や rem などで指定します。</p></div></div>
+<aside><b>28 − 16 ＝ 12px。この12pxはどこにある？</b><br>文字サイズと行送りの差です。単純な図なら上下6pxずつと描けます。実際の空白は書体の上下の寸法や字面で変わり、黒い部分の隙間が12pxになる保証はありません。</aside>
+<p><code>font-size: 16px; line-height: 1.75; letter-spacing: 0;</code></p>
+<p>倍率の指定なら本文を18pxにすると行送りは31.5px。行の高さを28pxと直接指定した場合は、本文サイズを変えても指定値は28pxのままです。</p></section>
+<section id="design"><div class="tag">03　/　VERTICAL RHYTHM</div><h2>本文を先に読み、余白を決める</h2>
+<p>書体とサイズを選び、スマホ幅と広い画面で改行を確認します。次の行の頭を目で追いやすい高さが決まったら、それを基本単位に分けます。4分割は見出しと余白を細かく調整しやすい一例です。</p>
+<div class="duo"><article><h3>縦のリズム</h3><p>1Bが7pxなら段落の追加余白2Bは14px、本文4Bは28px、見出し6Bは42px。本文が32pxに変わると1Bは8px、連動中の余白は16pxに。固定した余白は14pxを保ちます。</p><p>Studioでは自動・固定・停止を選び、見出しや余白を個別に連動できます。基準線を表示して、吸着の前後も比較しましょう。</p></article>
+<article><h3>横の密度</h3><p>日本語の本文は、文字枠の間に余分な間隔を加えないベタ組みから試します。16pxで字間を0.025em加えると0.4px。大見出しの詰め具合は別に調整します。字間で改行位置が変わると、段落全体の高さも変わります。</p><p>罫線は複数の段を整列させる手段。整数倍だけで読みやすさや美しさは決まりません。</p></article></div>
+<h3>Journalで比べるとき</h3><p>同じ原稿・幅・和文の太さで、欧文をHelvetica系中心、番号と日付だけ等幅、欧文全体を等幅の3通りで比較。改行、和欧文の高さ、番号の揃いを見ます。これは比較案です。この教材は端末の書体で表示します。</p></section>
+<section id="quiz"><div class="tag">04　/　SELF CHECK</div><h2>自分で答えてから開く</h2>
+<details><summary>1.208B と表示されたら、何の倍率？</summary>行送り ÷ 罫線間隔。1Bが14pxなら、行送りは約16.91px。文字サイズに対する倍率は、別に行送りを文字サイズで割って求めます。</details>
+<details><summary>4Bなのに基準線が揃わないのはなぜ？</summary>最初の位置も確認します。7px刻みで先頭が3pxずれていれば、28pxずつ進んでもずれは3pxのまま。「4Bでも3pxずれる例」で確認できます。</details>
+<details><summary>1.5Bなら何行ごとに揃う？</summary>先頭が罫線に乗っていれば2行分進むと3B。1、3、5行目が揃います。先頭位置によっては一度も罫線に乗りません。</details>
+<details><summary>18px × 1.75 を4分割したら？</summary>31.5 ÷ 4 ＝ 7.875px。先に8pxに丸めると本文の行送りと4目盛りに0.5pxの差が生まれます。</details></section>
+<footer><b>さらに読む</b><p><a href="https://www.w3.org/TR/CSS22/visudet.html#line-height">W3C　行ボックスと行高</a> ／ <a href="https://www.w3.org/TR/jlreq/">日本語組版処理の要件</a> ／ <a href="https://helpx.adobe.com/indesign/desktop/layout-and-grid-tools/grids/use-a-baseline-grid.html">Adobe　段を揃える</a> ／ <a href="https://pubmed.ncbi.nlm.nih.gov/11923275/">Chung（2002）欧文の字間と読書速度</a></p><p class="sub">Chungの実験ではCourierの標準に近い字間を超えて広げても読書速度は向上しませんでした。日本語本文や美しさへの直接の検証は含まれません。</p><a href="#top">↑ 先頭へ</a></footer></main><script>
+const el=id=>document.getElementById(id),n=id=>+el(id).value,fmt=x=>+x.toFixed(4);
+el('sample').innerHTML=['Ag　光と影','By　紙の白','Up　行を読む','Ag　光と影','By　紙の白','Up　行を読む'].map(x=>'<div><i></i>'+x+'<b aria-hidden="true"></b></div>').join('');
+function draw(){
+ const F=n('f'),L=F*n('r'),D=n('d'),B=D?L/D:14,O=n('o'),stage=el('stage'),sample=el('sample');
+ for(const k of ['f','r','t','o'])el('o'+k).value=n(k)+(k==='r'?'倍':k==='t'?'em':'px');
+ for(const k of ['grid','base','boxes','em'])stage.classList.toggle(k,el(k).checked);
+ sample.style.cssText='font-size:'+F+'px;line-height:'+L+'px;letter-spacing:'+n('t')+'em;top:'+O+'px';
+ const y=sample.querySelector('i').getBoundingClientRect().top-stage.getBoundingClientRect().top-1-O;
+ stage.style.setProperty('--start',y+'px');stage.style.setProperty('--step',B+'px');
+ el('formula').textContent=F+' × '+n('r')+' = '+fmt(L)+'px'+(D?'　÷ '+D+' → ':'　固定 ')+fmt(B)+'px';
+ el('read').textContent='1B = '+fmt(B)+'px　行送り = '+fmt(L/B)+'B　先頭の移動量 +'+O+'px。'+(Math.abs(L/B-Math.round(L/B))<.00001?(Math.abs(O/B-Math.round(O/B))<.00001?'各行の基準線が罫線に重なります。':'各行のずれが一定です。'):'行ごとに罫線との位置関係が変わります。');
+}
+function set(f,r,d,o){for(const [k,v] of Object.entries({f,r,d,o,t:0}))el(k).value=v;for(const k of ['grid','base','boxes','em'])el(k).checked=true;draw()}
+el('offset').onclick=()=>set(16,1.75,4,3);el('reset').onclick=()=>set(16,1.75,4,0);el('half').onclick=()=>set(14,1.5,0,0);el('frac').onclick=()=>set(18,1.75,4,0);
+document.addEventListener('input',draw);window.addEventListener('resize',draw);draw();
+</script></html>
