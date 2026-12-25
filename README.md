@@ -1,89 +1,68 @@
 # Noe Shiftica
 
-> **Design the Shift.** 本質を設計する。世界観を転換する。
+> Design the Shift. — 本質を設計する。世界観を転換する。
 
-## Textastic 用リンク（ローカル）
+公式ウェブサイトとコンテンツ管理基盤。[公開サイト](https://noe-shiftica.com) · [Blog](https://noe-shiftica.com/blog) · [Dev Journal](https://noe-shiftica.com/dev)
 
-Working Copy の最上位を Textastic に外部フォルダとして追加し、そこから開いて使う。GitHub 上では開けない。
+## 進捗を見る
 
-- **ai-brains**：[トップ](../ai-brains/README.md) · [全案件の進捗ボード](../ai-brains/project-map.html)
-- **design-catalog**：[トップ](../design-catalog/README.md) · [Project Map](../design-catalog/project-map.html) · [Noe Shiftica リデザイン仕様](../design-catalog/projects/noe-shiftica-redesign/specs/README.md)
-- **noe-posts**：[トップ](../noe-posts/README.md)
+- **[Project Map — 全案件の工程](../ai-brains/project-map.html)** · [MD](../ai-brains/project-map.md)
+- **[Layered Atlas — 階層・共同作業](../ai-brains/layered-atlas.html)** · [MD](../ai-brains/layered-atlas.md)
 
-## Noe Shiftica 関連リンク
+## プロジェクトを移動
 
-| リポジトリ | ディレクトリ | 役割 |
-| --- | --- | --- |
-| [design-catalog ↗](https://github.com/azmok/design-catalog) | [`projects/noe-shiftica-redesign/`](https://github.com/azmok/design-catalog/tree/main/projects/noe-shiftica-redesign) | デザイン設計・実験 |
-| [ai-brains ↗](https://github.com/azmok/ai-brains) | [`projects/noe-shiftica/handoff/`](https://github.com/azmok/ai-brains/tree/main/projects/noe-shiftica/handoff) | 実装指示・共同作業（要アクセス権） |
-| [noe-shiftica ↗](https://github.com/azmok/noe-shiftica) | [`docs/renewal/`](https://github.com/azmok/noe-shiftica/tree/main/docs/renewal) | リニューアル資料 |
-| [noe-shiftica ↗](https://github.com/azmok/noe-shiftica) | [`src/plugins/`](https://github.com/azmok/noe-shiftica/tree/main/src/plugins) | 実装コード |
+| プロジェクト | 役割 |
+| --- | --- |
+| [AI Brains](../ai-brains/README.md) | AIの共通ルール・記憶・引き継ぎ |
+| [Design Catalog](../design-catalog/README.md) | 情報・視覚デザインの研究と制作ツール |
+| **Noe Shiftica（現在地）** | 公式サイト・CMS・実装 |
+| [Noe Posts](../noe-posts/README.md) | 記事の執筆・プレビュー・公開 |
 
-[行送りとグリッドの復習](https://github.com/azmok/noe-shiftica/blob/main/docs/renewal/typography/gpt-type-lab.html) · [書体の比較条件](https://github.com/azmok/design-catalog/blob/main/projects/noe-shiftica-redesign/specs/README.md#typography)
+Textastic：Working Copy の最上位（Repositories）を外部フォルダとして開く。HTML はローカルのプレビュー／ブラウザで見る。
 
-AIとデザインの力でビジネスの新たな次元を切り拓く、Noe Shifticaの公式ウェブ及びプラットフォームです。
-最新のフロントエンド技術（Next.js, Three.js）による没入感のあるユーザー体験と、堅牢なバックエンド（Payload CMS, PostgreSQL）によるシームレスなコンテンツ管理を統合しています。
+## サイトを設計する
 
-## リニューアルとタイポグラフィ
+- **[Renewal — リデザイン資料](docs/renewal/README.md)**
+- [Journal の設計思想](docs/renewal/journal/gpt-art-direction-20261225.md)
+- [Liquid Refraction — 記事遷移](docs/renewal/journal/liquid-refraction/README.md)
+- [デザイン実験](../design-catalog/projects/noe-shiftica-redesign/specs/README.md) · [書体の比較条件](../design-catalog/projects/noe-shiftica-redesign/specs/README.md#typography)
+- [行送りとグリッドの復習](docs/renewal/typography/gpt-type-lab.html)
 
-- [リニューアルの設計資料と実装指示](docs/renewal/README.md) — Journal の比較案と記事遷移の資料
-- [行送りとグリッドの復習（操作できるHTML）](docs/renewal/typography/gpt-type-lab.html) — ブラウザで開き、文字サイズ、行の倍率、字間、基準線のずれを比較できます。
+## 記事を管理する
 
-## ✨ 特徴 (Features)
-- **Immersive 3D Background**: Three.js と React Three Fiber を用いたダイナミックなパーティクル・アニメーション
-- **Smooth Animations**: Framer Motion によるスクロールに応じたシームレスな要素のフェードイン体験
-- **Modern Typography**: "PP Neue Montreal", "Space Grotesk", "Noto Serif JP" 等を用いた洗練されたタイポグラフィ
-- **Advanced Theming**: Acid Lime (`#CCDD00`) をアクセントカラーとし、完全な黒基調と白テキストによるハイコントラストなデザイン
-- **Headless CMS Integration**: Payload CMS (v3) によって、ブログ（Posts / Categories）等の高度なコンテンツ管理機能を内部統合
+- [Noe Posts の執筆・公開手順](../noe-posts/README.md)
+- [Markdown表示仕様](docs/markdown-render-mode.md) · [記事スタイル管理](docs/markdown-post-manager-and-style-editor.md)
 
-## 🛠 テクノロジースタック (Technology Stack)
-- **Framework**: Next.js (App Router)
-- **Headless CMS**: Payload CMS 3
-- **Database**: PostgreSQL (Docker経由)
-- **Styling**: Tailwind CSS v4, Vanilla CSS Variables
-- **3D & Animation**: Three.js, React Three Fiber, Framer Motion
-- **Language**: TypeScript
+## 開発
 
-## 🚀 開発環境のセットアップ (Getting Started)
+Next.js / TypeScript / Payload CMS / PostgreSQL / Tailwind CSS / Three.js
 
-### 1. リポジトリのクローン
+Node.js 20以上、pnpm 9.12.3（package.json に準拠）。開発用の PostgreSQL を用意し、`DATABASE_URL` と `PAYLOAD_SECRET` を環境変数に設定する。本番DBの接続情報は使わない。
+
 ```bash
-git clone https://github.com/azmok/Noe_Shiftica.git
-cd NS_v3.1
+git clone https://github.com/azmok/noe-shiftica.git
+cd noe-shiftica
+pnpm install
+pnpm dev
 ```
 
-### 2. 依存関係のインストール
-```bash
-npm install
-```
+[サイト（localhost:3000）](http://localhost:3000) · [CMS 管理画面](http://localhost:3000/admin)
 
-### 3. 環境変数の設定
-プロジェクトルートに `.env` ファイルを作成し、以下の設定を行ってください。
-```env
-DATABASE_URL=postgres://azuma:mysecretpassword@127.0.0.1:5432/myblogdb
-PAYLOAD_SECRET=YOUR_SECRET_KEY
-```
+| ディレクトリ | 役割 |
+| --- | --- |
+| [src/app](src/app/) | ページ・管理画面 |
+| [src/plugins](src/plugins/) | 機能モジュール |
+| [src/components](src/components/) | 共通UI |
+| [src/collections](src/collections/) | データ定義（保護対象） |
 
-### 4. データベースの起動
-Payload CMSはPostgreSQLと接続します。提供されている `docker-compose.yml` を使用してコンテナを起動してください。
-```bash
-docker-compose up -d
-```
-*(※既にホスト側の 5432 ポートが別のpostgresで使われている場合は適宜停止・再構築してください)*
+[AGENTS.md](AGENTS.md) · [実装指示・共同作業](../ai-brains/projects/noe-shiftica/handoff/)（非公開）
 
-### 5. 開発サーバーの起動
-```bash
-npm run dev
-```
-- **フロントエンド:** [http://localhost:3000](http://localhost:3000) にアクセスしてサイトを確認します。
-- **管理画面 (CMS):** [http://localhost:3000/admin](http://localhost:3000/admin) にアクセスし、初回は初期ユーザー（Admin）を作成してから利用します（PostsやCategoriesの管理が可能です）。
+All rights reserved.
 
-## 📁 主要なディレクトリ構成 (Project Structure)
-- `src/app/(frontend)`: ユーザー向けフロントエンドページ、レイアウト、スタイルの一元管理
-- `src/app/(payload)`: Payload CMS の管理画面用エンドポイント
-- `src/components`: ヘッダー、フッター、ボタン、Three.jsなどの再利用可能なUIコンポーネント
-- `src/collections`: Payload CMSのデータベーススキーマ（Users, Media, Posts, Categories 等）
+## GitHub から開く
 
-## 📜 ライセンス (License)
-This project is specifically built for Noe Shiftica. All rights reserved.
+[AI Brains](https://github.com/azmok/ai-brains/blob/main/README.md) · [Design Catalog](https://github.com/azmok/design-catalog/blob/main/README.md) · [Noe Shiftica](https://github.com/azmok/noe-shiftica/blob/main/README.md) · [Noe Posts](https://github.com/azmok/noe-posts/blob/main/README.md)
 
+[Project Map](https://github.com/azmok/ai-brains/blob/main/project-map.md) · [Layered Atlas](https://github.com/azmok/ai-brains/blob/main/layered-atlas.md)
+
+AI Brains と Noe Posts は非公開（アクセス権が必要）。GitHub ではリポジトリ間の相対リンクは使えない。
