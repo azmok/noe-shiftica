@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types"
 import { KEY, NAME_PIC, NAME_TITLE, PIC_KEY, parseHand, pathOf, returnedFromArticle, type Hand, type HandPic } from "./shared"
 import { atEnd, documentTraversed, landedOnList, leaveTrail } from "../shared/trail"
 import { preloadHero } from "./heroImage"
@@ -82,11 +83,18 @@ export function useListTransition(api: ListTransition) {
         if (title) title.style.viewTransitionName = on && which.title ? NAME_TITLE : ""
     }, [])
 
+    /** A card has come to rest at the reading line: its article is fetched before anyone taps it. */
+    const nearby = useCallback((href: string) => {
+        const to = pathOf(href, location.href)
+        const net = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+        if (to && !net?.saveData) router.prefetch(to, { kind: PrefetchKind.FULL })
+    }, [router])
+
     const opened = useCallback((slug: string, href: string, hero?: string | null) => {
         const to = pathOf(href, location.href)
         if (!to) return
         write({ list: pathOf(location.href) ?? location.pathname, to, slug, at: Date.now() })
-        router.prefetch(to)
+        router.prefetch(to, { kind: PrefetchKind.FULL })
         heroRef.current = hero ? preloadHero(hero) : null
     }, [router])
 
@@ -203,5 +211,5 @@ export function useListTransition(api: ListTransition) {
         return stop
     }, [name])
 
-    return { opened, closed, leaving }
+    return { nearby, opened, closed, leaving }
 }

@@ -47,3 +47,5 @@ html[data-lj-vt~="title"] #article-page .cr-title { view-transition-name: lj-tit
 /* (opacity too: the site's picture failsafe writes visibility: visible !important on pictures) */
 [data-lj-list="under"], [data-lj-staged] { opacity: 0 !important; }
 [data-lj-staged], [data-lj-staged] * { visibility: hidden !important; }
+/* Until the reader has said which page it shows, only its cover is laid out: the whole text at once holds a phone for seconds. */
+[data-lj-staged] #article-page .cr:not([data-cr-mode]) .cr-main { display: none; }

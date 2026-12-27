@@ -91,3 +91,35 @@ test("the wave to the next article adds one entry; Back returns, then the list",
     await expect(html(page)).not.toHaveAttribute("data-lj-reading", "")
     await expect.poll(() => y(page)).toBe(at)
 })
+
+test("a tap is answered at once while the article is slow, and the card still turns into it", async ({ page }) => {
+    await page.route((u) => u.searchParams.has("_rsc") && /^\/blog\/[^/]+$/.test(u.pathname), async (r) => {
+        await new Promise((f) => setTimeout(f, 6000)) // longer than the router used to be given
+        await r.continue().catch(() => {})
+    })
+    await page.addInitScript(() => {
+        const w = window as unknown as { __names: string[]; __doc: number }
+        w.__names = []
+        w.__doc = Math.random()
+        const start = document.startViewTransition.bind(document)
+        document.startViewTransition = ((f: () => void) => {
+            const vt = start(f)
+            void vt.ready.then(() => w.__names.push(...document.getAnimations().map((a) => (a.effect as KeyframeEffect).pseudoElement ?? "")))
+            return vt
+        }) as typeof document.startViewTransition
+    })
+    await page.goto("/blog")
+    await page.waitForSelector("[data-lj-ready]")
+    const doc = await page.evaluate(() => (window as unknown as { __doc: number }).__doc)
+    await page.locator(".lj-slot[data-focus] .lj-hit").evaluate((a: HTMLElement) => a.click())
+    await page.locator(".lj-front-link").evaluate((a: HTMLElement) => a.click())
+    await expect(page.locator(".lj-wait")).toBeVisible({ timeout: 300 })
+    await expect(html(page)).toHaveAttribute("data-lj-reading", "", { timeout: 15000 })
+    await expect(page.locator(".lj-wait")).toHaveCount(0)
+    const after = await page.evaluate(() => {
+        const w = window as unknown as { __doc: number; __names: string[] }
+        return { doc: w.__doc, names: w.__names }
+    })
+    expect(after.doc, "the page itself was never loaded again").toBe(doc)
+    expect(after.names).toContain("::view-transition-new(lj-pic)")
+})

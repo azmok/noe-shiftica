@@ -5,6 +5,8 @@
 // shows in the device's font; after mount this adds Google Fonts' stylesheet, loads the chunks the
 // article's own characters need, and only then switches the reader over (.cr-jp in reader.css) in one go.
 
+import { articleSettled } from "../cardTransition/reading"
+
 const SHEET_ID = "noe-jp-font"
 const SHEET_URL = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap"
 const WEIGHTS = [400, 500, 700, 900]
@@ -48,9 +50,20 @@ export function loadJapaneseFont(root: HTMLElement): () => void {
     }
     // The characters on this page (deduplicated): only their chunks are fetched.
     const chars = Array.from(new Set(Array.from(root.textContent ?? ""))).join("") || "あ"
-    const giveUp = window.setTimeout(on, GIVE_UP_MS)
-    sheet()
-        .then(() => Promise.all(WEIGHTS.map((w) => document.fonts.load(`${w} 16px "Noto Sans JP"`, chars))))
+    const link = document.getElementById(SHEET_ID)
+    if (link?.dataset.loaded === "1" && WEIGHTS.every((w) => document.fonts.check(`${w} 16px "Noto Sans JP"`, chars))) {
+        on() // an earlier article brought them all: no change of type later
+        return () => {}
+    }
+    let giveUp = 0
+    // Every chunk that arrives lays the page out again: not while a card is turning into this article.
+    articleSettled()
+        .then(() => {
+            if (done) return
+            giveUp = window.setTimeout(on, GIVE_UP_MS)
+            return sheet()
+        })
+        .then(() => done ? undefined : Promise.allSettled(WEIGHTS.map((w) => document.fonts.load(`${w} 16px "Noto Sans JP"`, chars))))
         .then(on, on)
         .finally(() => window.clearTimeout(giveUp))
     return () => {

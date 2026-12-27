@@ -3,14 +3,10 @@ import { ReaderSlot } from "@/plugins/cardTransition"
 
 // The same article page as /dev/<slug>, shown over the list it was opened from (cardTransition README).
 // A direct visit, a reload or a new tab gets the page itself, never this.
-export { generateMetadata } from "../../../[slug]/page"
+// Built ahead like the page itself: only then does the router fetch it whole before the tap.
+export { generateMetadata, generateStaticParams } from "../../../[slug]/page"
 
 export const revalidate = 60
-
-// Built on its first visit, then served from the cache like the page itself.
-export async function generateStaticParams() {
-    return []
-}
 
 export default async function ArticleOverList({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params

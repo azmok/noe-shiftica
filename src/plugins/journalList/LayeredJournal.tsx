@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { arrived } from "@/plugins/shared/arrival"
 import { useListTransition } from "@/plugins/cardTransition/useListTransition"
-import { listParked, subscribeReading } from "@/plugins/cardTransition/reading"
+import { articleComing, listParked, subscribeReading } from "@/plugins/cardTransition/reading"
 import Lenis from "lenis"
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { offerSmoothScroll, smoothScrollOn, subscribeSmoothScroll } from "@/plugins/shared/smoothScroll"
@@ -88,7 +88,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     /** Large pictures asked for ahead of a tap (kept so the cache holds them). */
     const prefetched = useRef(new Map<string, HTMLImageElement>())
     // The card ⇄ article morph's handles (set below, once the hook exists).
-    const morph = useRef<{ opened: (slug: string, href: string, hero?: string | null) => void; closed: () => void } | null>(null)
+    const morph = useRef<{ nearby: (href: string) => void; opened: (slug: string, href: string, hero?: string | null) => void; closed: () => void } | null>(null)
     const [indexOpen, setIndexOpen] = useState(false)
 
     useBakedArt(colRef, DUOS)
@@ -113,7 +113,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         mode: "browse" as Mode, t: 0, dir: 0,
         centers: [] as number[], active: 0,
         /** The card at the reading line (-1: none; a tap on it opens it), and the stop a snap is gliding to (null: none). */
-        focus: -1, snapTo: null as number | null,
+        focus: -1, near: 0, snapTo: null as number | null,
         /** When the last snap started (the pace of the reader's scrolling sets the glide's speed). */
         lastSnap: 0,
         /** Counts snaps: what a tap does after its glide (open the card) only if no newer one came. */
@@ -249,7 +249,12 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (!col) return
         col.querySelector("[data-lj-slot][data-focus]")?.removeAttribute("data-focus")
         s.focus = i
-        if (i >= 0) col.querySelector(`[data-lj-slot="${i}"]`)?.setAttribute("data-focus", "")
+        const slot = i >= 0 ? col.querySelector(`[data-lj-slot="${i}"]`) : null
+        slot?.setAttribute("data-focus", "")
+        // Resting here, not passing by: have the article ready before the tap.
+        window.clearTimeout(s.near)
+        const href = slot?.querySelector<HTMLAnchorElement>("a.lj-hit")?.getAttribute("href")
+        if (href) s.near = window.setTimeout(() => { if (s.focus === i) morph.current?.nearby(href) }, 400)
     }, [])
 
     /**
@@ -602,6 +607,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const smooth = useSyncExternalStore(subscribeSmoothScroll, smoothScrollOn, () => true)
     // While an article is read over it the list neither listens nor scrolls: the page is the article's.
     const parked = useSyncExternalStore(subscribeReading, listParked, () => false)
+    const coming = useSyncExternalStore(subscribeReading, articleComing, () => false)
     useEffect(() => (parked ? undefined : offerSmoothScroll()), [parked])
     useEffect(() => {
         if (parked) return
@@ -888,6 +894,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                             <CardPlane post={pickedPost} fallback={fallbackArt[pickedPost.slug]} under={pickedUnder}>
                                 {/* The whole picture opens the article (Azuma 2026-12-20); the dark around it closes. */}
                                 <a className="lj-front-link" href={`${basePath}/${pickedPost.slug}`} onClick={transition.leaving} data-lj-link aria-label={`${pickedPost.title} を読む`} />
+                                {coming && <span className="lj-wait" role="status"><i aria-hidden="true" /><b lang="en">Loading</b></span>}
                                 <button type="button" className="lj-close" aria-label="Close" data-lj-ui data-lj-close onClick={close}>
                                     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="1.6" fill="none" /></svg>
                                 </button>
