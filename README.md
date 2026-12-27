@@ -6,7 +6,6 @@
 
 ## 進捗を見る
 
-- **[Project Map — 全案件の工程](../ai-brains/project-map.html)** · [MD](../ai-brains/project-map.md)
 - **[Layered Atlas — 階層・共同作業](../ai-brains/layered-atlas.html)** · [MD](../ai-brains/layered-atlas.md)
 
 ## プロジェクトを移動
@@ -63,6 +62,6 @@ All rights reserved.
 
 [AI Brains](https://github.com/azmok/ai-brains/blob/main/README.md) · [Design Catalog](https://github.com/azmok/design-catalog/blob/main/README.md) · [Noe Shiftica](https://github.com/azmok/noe-shiftica/blob/main/README.md) · [Noe Posts](https://github.com/azmok/noe-posts/blob/main/README.md)
 
-[Project Map](https://github.com/azmok/ai-brains/blob/main/project-map.md) · [Layered Atlas](https://github.com/azmok/ai-brains/blob/main/layered-atlas.md)
+[Layered Atlas](https://github.com/azmok/ai-brains/blob/main/layered-atlas.md)
 
 AI Brains と Noe Posts は非公開（アクセス権が必要）。GitHub ではリポジトリ間の相対リンクは使えない。
