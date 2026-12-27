@@ -6,7 +6,6 @@
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
 import { commitDistance, pullProgress } from "./gesture"
 import { onArrival } from "../shared/arrival"
-import { BACK_ATTR } from "../shared/readerBridge"
 import { markEnd } from "../shared/trail"
 import { clamp, easeInOut, TIMING } from "./wave"
 import { CLEAR_AT, DROP_AT, DURATION, liquid, liquidTime } from "./liquid"
@@ -25,12 +24,8 @@ export type Journey = {
     /** Where the drop hangs. */
     at: () => { x: number; y: number }
     source: HTMLElement
-    /** Hides / shows the page we go to, when it is not the page itself (the list around the reader's frame). */
-    hide?: (on: boolean) => void
-    /** Back landed on an entry the router leaves alone. */
-    landed?: () => void
-    /** The list around the frame can take over. */
-    done?: () => void
+    /** To the list the article was opened from: its own history entry, reached by going back. */
+    returns?: boolean
 }
 
 type Run = {
@@ -105,7 +100,6 @@ function dispose(r: Run) {
     releaseGesture(OWNER)
     r.phase = "gone"
     if (run === r) run = null
-    if (r.dest) r.way.done?.()
 }
 
 // The real page under the lens. Safari 26 does not draw a fixed layer behind its toolbars, but the
@@ -114,8 +108,7 @@ function dispose(r: Run) {
 const UNDER = "data-jw-under"
 function under(r: Run, hide: boolean) {
     if (!r.dest) return
-    if (r.way.hide) r.way.hide(hide)
-    else (r.dest.closest("#article-page") ?? r.dest).toggleAttribute(UNDER, hide)
+    ;(r.dest.closest("#article-page") ?? r.dest).toggleAttribute(UNDER, hide)
 }
 
 /** Stop everything at once (Back, unmount, error). */
@@ -259,18 +252,14 @@ function commit(r: Run, navigate: () => void) {
         if (run !== r) return
         // Going back is the way itself, once (the router may have drawn the article already, in this
         // same event); entries of the article we leave (its #links) are passed.
-        if (back && !popped) {
+        if ((back || way.returns) && !popped) {
             if (location.pathname === r.target) {
                 popped = true
-                return way.landed?.()
+                return
             }
-            if (location.pathname === here && tries++ < 5) return navigate()
+            if (back && location.pathname === here && tries++ < 5) return navigate()
         }
         stop()
-    }
-    if (back) {
-        document.documentElement.setAttribute(BACK_ATTR, "")
-        r.cleanups.push(() => document.documentElement.removeAttribute(BACK_ATTR))
     }
     window.addEventListener("popstate", onPop)
     window.addEventListener("orientationchange", fallback)
@@ -291,9 +280,8 @@ function commit(r: Run, navigate: () => void) {
         if (run !== r) return
         if (r.dest) return finish(r)
         stop()
-        const tab = way.done ? window.parent.location : location // the list, not inside the frame
-        if (location.pathname === r.target) tab.replace(href)
-        else tab.assign(href)
+        if (location.pathname === r.target) location.replace(href)
+        else location.assign(href)
     }, TIMING.timeout)
     const start = performance.now()
     try {
@@ -329,7 +317,6 @@ function commit(r: Run, navigate: () => void) {
             if (r.dest && ready === null && (elapsed - came >= SHAPE_WAIT[way.kind] || (back && r.held >= 3))) {
                 under(r, false) // the copy takes what is visible; hidden again below, in the same frame
                 lens.destination(r.dest)
-                if (way.hide) document.documentElement.setAttribute("data-jw-through", "")
                 ready = elapsed
                 window.clearTimeout(r.timer)
                 r.timer = window.setTimeout(() => {
@@ -352,7 +339,6 @@ function finish(r: Run) {
     const { dest } = r
     const h1 = r.dest?.querySelector<HTMLElement>(".cr-title")
     const back = r.way.kind === "back"
-    if (r.way.hide) document.documentElement.setAttribute("data-jw-through", "") // the frame goes next
     dispose(r)
     if (back) {
         if (dest) focusNext(dest)
@@ -387,8 +373,8 @@ export function arrive(slugPath: string, dest: HTMLElement): () => void {
     if (r && r.phase === "out" && r.target === slugPath) {
         r.dest = dest
         if (r.way.kind === "back") pin(r)
-        else if (!r.way.hide) window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })
-        if (r.way.kind === "list" && !r.way.hide) markEnd() // before the list asks how it was reached
+        else window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })
+        if (r.way.kind === "list" && !r.way.returns) markEnd() // before the list asks how it was reached
         if (!r.lens) finish(r)
         // Only a real unmount (route left mid-journey) ends it; a dev re-run of effects keeps it.
         return () => {

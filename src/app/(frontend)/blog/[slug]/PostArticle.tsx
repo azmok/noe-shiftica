@@ -30,12 +30,8 @@ import "prismjs/components/prism-json"
 import "prismjs/components/prism-sql"
 import "prismjs/components/prism-python"
 import { ArticleTransition } from "@/plugins/cardTransition"
+import { HERO_QUALITY, HERO_SIZES } from "@/plugins/cardTransition/heroImage"
 import { JournalWave } from "@/plugins/journalWave"
-
-// Hero renders up to the 7xl container (~1216px; 2x on Retina), so it must not use the
-// 800px `medium` variant. Must be listed in next.config.ts `images.qualities`.
-const HERO_QUALITY = 90
-const HERO_SIZES = "(min-width: 1280px) 1200px, 100vw"
 
 // Date+time formatting in JST. The site is Japan-facing and the hosting runtime
 // is UTC, so we pin the timezone to Asia/Tokyo to show correct local時刻.

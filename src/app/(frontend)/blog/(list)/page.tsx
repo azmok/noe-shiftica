@@ -1,5 +1,5 @@
 import React from "react"
-import { Footer } from "../components/Footer";
+import { Footer } from "../../components/Footer";
 import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import { JournalList, fromPayloadDoc, tagCountsOf } from "@/plugins/journalList";

@@ -1,5 +1,5 @@
 import React from "react";
-import { Footer } from "../../../components/Footer";
+import { Footer } from "../../../../components/Footer";
 import { getPayload } from "payload";
 import configPromise from "@payload-config";
 import type { Metadata } from "next";
@@ -30,12 +30,12 @@ export async function generateMetadata({
         // Self-referencing canonical. Without this, the page inherits the root
         // layout's `canonical: "/"` and looks like a duplicate of the homepage.
         alternates: {
-            canonical: `/dev/tag/${encodeURIComponent(decodedTag)}`,
+            canonical: `/blog/tag/${encodeURIComponent(decodedTag)}`,
         },
     };
 }
 
-export default async function DevTagPage({
+export default async function TagPage({
     params,
 }: {
     params: Promise<{ tag: string }>;
@@ -44,9 +44,10 @@ export default async function DevTagPage({
     const decodedTag = typeof tag === 'string' ? decodeURIComponent(tag) : '';
     const payload = await getPayload({ config: configPromise });
 
-    // Fetch published tech-posts and filter by tag in-memory
+    // Fetch published posts and filter by tag in-memory 
+    // to avoid Payload/Postgres JSON path query compatibility issues
     const postsRes = await payload.find({
-        collection: "tech-posts",
+        collection: "posts",
         where: {
             _status: {
                 equals: 'published',
@@ -70,6 +71,7 @@ export default async function DevTagPage({
     const posts = postsRes.docs.filter((post) => {
         const meta = post.customMetaData as Record<string, any> | undefined;
         if (meta && Array.isArray(meta.tags)) {
+            // Case-insensitive match for tags
             return meta.tags.some((t: any) =>
                 String(t).toLowerCase() === decodedTag.toLowerCase()
             );
@@ -79,10 +81,10 @@ export default async function DevTagPage({
 
     return (
         <JournalList
-            section="Developer"
-            switchTo={{ label: "General", href: "/blog" }}
-            title="Dev Journal"
-            basePath="/dev"
+            section="General"
+            switchTo={{ label: "Developer", href: "/dev" }}
+            title="Journal"
+            basePath="/blog"
             posts={posts.map(fromPayloadDoc)}
             fallbackArt={await posterArtMap(posts)}
             tags={tagCountsOf(postsRes.docs)}

@@ -14,6 +14,7 @@ noe-posts の `.md` を、ローカルプレビュー（Textastic など）と�
 | `scopeCss.ts` | `article.css`（上書き）の全セレクタに `#article-page` を付ける（`html`/`body`/`:root` → `#article-page`）。ID 付きなのでサイトの CSS より必ず強く、ナビ・フッターには届かない |
 | `build-md-assets.ts` | `pnpm md-assets:build` → `public/md-assets/md/article.scoped.css`（コミットする。ズレはテストが検出） |
 | `MarkdownBody.tsx` | 本文コンテナ（`.md-render` / `data-md-root`）と共通 JS の読み込み。サイト本物の本文の囲み（prose / postContent）の中に置かれる |
+| `ArticleScripts.tsx` | 共通 JS を、本文が出るたびに動かす。記事は同じページの中で次々に替わるので、1ページに1回しか読まない `next/script` では2本目の記事からコピーボタンなどが付かない。`term-note.js` は document で待つ作りなので1回だけ |
 
 ## 共通アセット（`public/md-assets/`）
 

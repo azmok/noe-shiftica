@@ -81,6 +81,7 @@ export const metadata = {
 import { JsonLd } from "./components/JsonLd";
 import { MobileMenuProvider } from "@/context/MobileMenuContext";
 import { SiteNav } from "@/plugins/siteNav";
+import { PopGate } from "@/plugins/shared/PopGate";
 import { ThemeScript } from "@/plugins/siteTheme/ThemeScript";
 
 import GoogleAnalytics from "./components/GoogleAnalytics";
@@ -104,6 +105,7 @@ export default async function RootLayout(props: { children: React.ReactNode }) {
       </head>
       <body suppressHydrationWarning className="selection:bg-(--color-neu-primary)/30">
         <GoogleAnalytics />
+        <PopGate />
         <MobileMenuProvider>
           <ProgressBar />
           <JsonLd />
