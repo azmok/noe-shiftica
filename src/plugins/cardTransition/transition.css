@@ -1,7 +1,8 @@
 /*
  * Card ⇄ article morph (noe-shiftica #003). Loaded by the Layered Journal (list) and the article
- * page: both documents must opt in for the browser to morph across the navigation. Which navigations
- * actually morph is decided in script (articleScript.ts, useListTransition.ts); every other one is skipped.
+ * page. In one document the script starts the transition itself (reading.ts); across a page load both
+ * documents must opt in here, and the script decides which navigations morph (articleScript.ts,
+ * useListTransition.ts); every other one is skipped.
  */
 @view-transition { navigation: auto; }
 
@@ -27,10 +28,22 @@ html[data-lj-vt~="title"] #article-page .cr-title { view-transition-name: lj-tit
 /* The title: the card's line fades as the article's grows in its place. */
 ::view-transition-old(lj-title) { animation-duration: 300ms; animation-timing-function: ease-out; }
 ::view-transition-new(lj-title) { animation-duration: 640ms; animation-timing-function: cubic-bezier(0.45, 0.05, 0.2, 1); }
+::view-transition-group(lj-title) { z-index: 1; } /* over the picture, as on the card */
+/* The card's own sheet and × would stay behind as an empty plate while its picture is on the way. */
+[data-lj-flying] { background: none !important; box-shadow: none !important; }
+[data-lj-flying] > :not(.lj-art) { visibility: hidden; }
 /* The rest of the page: the old one leaves first, the new one comes up behind the picture. */
 ::view-transition-old(root) { animation-duration: 360ms; animation-timing-function: ease-in; }
 ::view-transition-new(root) { animation-duration: 560ms; animation-delay: 140ms; animation-fill-mode: both; animation-timing-function: ease-out; }
 
-/* The list under the in-page reader (inPageReader.ts): out of sight while an article is read. */
-html[data-lj-reading] body > :not(.lj-reader),
-html[data-lj-reading] body > :not(.lj-reader) * { visibility: hidden !important; }
+/*
+ * The article read over the list, in the same document (#008, reading.ts).
+ * held: the list still on screen but out of the page's flow, at the very place it is (its own scroll
+ *       offset, no transform: its fixed parts stay where they are). The article below it is laid out unseen.
+ * under: the list out of sight while the article is read; it keeps its layout and pictures for the way back.
+ */
+[data-lj-list="held"], [data-lj-list="under"] { position: fixed; inset: 0; overflow: hidden; }
+[data-lj-list="under"], [data-lj-list="under"] * { visibility: hidden !important; pointer-events: none !important; }
+/* (opacity too: the site's picture failsafe writes visibility: visible !important on pictures) */
+[data-lj-list="under"], [data-lj-staged] { opacity: 0 !important; }
+[data-lj-staged], [data-lj-staged] * { visibility: hidden !important; }

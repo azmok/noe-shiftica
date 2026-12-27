@@ -1,5 +1,5 @@
 import React from 'react'
-import Script from 'next/script'
+import { ArticleScripts } from './ArticleScripts'
 import { MD_ROOT_CLASS } from './scopeCss'
 
 /**
@@ -10,15 +10,14 @@ import { MD_ROOT_CLASS } from './scopeCss'
  * `data-md-root` は共通 JS が「ここが本文」と分かるための目印。
  *
  * 見た目の上書き（article.scoped.css）は記事ページ全体で読み込む（PostArticle）。
- * 共通 JS は描画が落ち着いてから（afterInteractive）読む。ハイドレーション前に DOM を
+ * 共通 JS は描画が落ち着いてから、記事が出るたびに動かす（ArticleScripts）。ハイドレーション前に DOM を
  * 書き換えると不一致になるため。
  */
 export function MarkdownBody({ html }: { html: string }) {
   return (
     <>
       <div className={MD_ROOT_CLASS} data-md-root dangerouslySetInnerHTML={{ __html: html }} />
-      <Script src="/md-assets/md/term-note.js" strategy="afterInteractive" />
-      <Script src="/md-assets/md/md-ui.js" strategy="afterInteractive" />
+      <ArticleScripts />
     </>
   )
 }

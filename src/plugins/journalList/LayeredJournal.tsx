@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { arrived } from "@/plugins/shared/arrival"
 import { useListTransition } from "@/plugins/cardTransition/useListTransition"
+import { listParked, subscribeReading } from "@/plugins/cardTransition/reading"
 import Lenis from "lenis"
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { offerSmoothScroll, smoothScrollOn, subscribeSmoothScroll } from "@/plugins/shared/smoothScroll"
@@ -87,7 +88,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     /** Large pictures asked for ahead of a tap (kept so the cache holds them). */
     const prefetched = useRef(new Map<string, HTMLImageElement>())
     // The card ⇄ article morph's handles (set below, once the hook exists).
-    const morph = useRef<{ opened: (slug: string, href: string) => void; closed: () => void } | null>(null)
+    const morph = useRef<{ opened: (slug: string, href: string, hero?: string | null) => void; closed: () => void } | null>(null)
     const [indexOpen, setIndexOpen] = useState(false)
 
     useBakedArt(colRef, DUOS)
@@ -122,6 +123,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         snapDest: null as number | null,
         /** The captions turned toward the viewer, by card: their skew now (deg). */
         capSk: new Map<number, number>(),
+        /** The stack was not measured because a card was open (the archive stands back then: its boxes are smaller). */
+        stale: false,
         savedScroll: 0, savedFocus: null as HTMLElement | null,
         card0: null as CardPose | null, card1: null as CardPose | null,
         capB0: null as CapPose | null, capB1: null as CapPose | null,
@@ -418,6 +421,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         })
     }, [])
 
+    const kickRef = useRef<() => void>(() => {})
     const finishClose = useCallback(() => {
         const s = st.current
         s.mode = "browse"; s.dir = 0; s.t = 0
@@ -426,14 +430,17 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         rootRef.current?.removeAttribute("data-lj-mode")
         morph.current?.closed()
         s.lock(false)
+        // Put away under an article (Forward while it was closing): the page's scroll and focus are the article's.
+        if (listParked()) { s.savedFocus = null; setPicked(null); return }
         if (s.lenis) { s.lenis.scrollTo(s.savedScroll, { immediate: true, force: true }); s.lenis.start() }
-        else window.scrollTo(0, s.savedScroll)
+        else window.scrollTo({ top: s.savedScroll, left: 0, behavior: "instant" as ScrollBehavior })
         s.target = s.display = s.savedScroll
+        if (s.stale) { s.stale = false; measure(); s.active = -1; kickRef.current() }
         setPicked(null)
         const f = s.savedFocus
         s.savedFocus = null
         if (f) requestAnimationFrame(() => f.focus({ preventScroll: true }))
-    }, [applySelection])
+    }, [applySelection, measure])
 
     /* ---------- the frame loop (runs only while something moves) ---------- */
     const frameRef = useRef<(now: number) => void>(() => {})
@@ -469,6 +476,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         if (!s.raf) s.raf = requestAnimationFrame((n) => frameRef.current(n))
     }, [])
 
+    useLayoutEffect(() => { kickRef.current = kick })
+
     /* ---------- open / close ---------- */
     const open = useCallback((i: number, from: HTMLElement | null) => {
         const s = st.current
@@ -498,12 +507,12 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             return { pic: front?.querySelector<HTMLElement>(".lj-card .lj-art") ?? null, title: front?.querySelector<HTMLElement>(".lj-f-title") ?? null }
         },
         close,
-        home: () => {
+        root: () => rootRef.current,
+        drop: (top) => {
             const s = st.current
             s.snapTo = null
             s.snapDest = null
-            s.savedScroll = 0
-            s.savedFocus = null
+            if (top) { s.savedScroll = 0; s.savedFocus = null }
             finishClose()
             kick()
         },
@@ -516,7 +525,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
                 const y = Math.max(0, s.centers[i] - window.innerHeight * 0.42)
                 if (Math.abs(y - window.scrollY) < window.innerHeight * 0.25) return
                 if (s.lenis) s.lenis.scrollTo(y, { immediate: true, force: true })
-                else window.scrollTo(0, y)
+                else window.scrollTo({ top: y, left: 0, behavior: "instant" as ScrollBehavior })
             })
         },
     })
@@ -583,7 +592,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         kick()
         front.querySelector<HTMLElement>("[data-lj-close]")?.focus({ preventScroll: true })
         const href = front.querySelector<HTMLAnchorElement>("a.lj-front-link")?.href
-        if (href) morph.current?.opened(posts[picked].slug, href)
+        if (href) morph.current?.opened(posts[picked].slug, href, posts[picked].heroUrl || posts[picked].coverUrl)
     }, [picked, applySelection, kick, posts])
 
     /* ---------- scroll input, resize, keys ---------- */
@@ -591,8 +600,11 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     // page scrolls as the browser does, with no glide and no snapping; the card nearest the reading
     // line still faces the viewer.
     const smooth = useSyncExternalStore(subscribeSmoothScroll, smoothScrollOn, () => true)
-    useEffect(() => offerSmoothScroll(), [])
+    // While an article is read over it the list neither listens nor scrolls: the page is the article's.
+    const parked = useSyncExternalStore(subscribeReading, listParked, () => false)
+    useEffect(() => (parked ? undefined : offerSmoothScroll()), [parked])
     useEffect(() => {
+        if (parked) return
         const s = st.current
         rootRef.current?.setAttribute("data-lj-ready", "")
         // Smooth scrolling for wheel, trackpad and touch (Azuma 2026-12-20: "ぬるぬる"). The page
@@ -650,14 +662,16 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         })
         s.lenis = lenis
         s.target = s.display = window.scrollY
-        measure()
-        s.active = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
-        markMonth(s.active)
-        reveal(s.active)
-        drawConnector(s.active)
-        cull(s.active, true)
+        if (s.mode === "browse") {
+            measure()
+            s.active = activeIndex(s.centers, s.display, window.innerHeight * 0.42)
+            markMonth(s.active)
+            reveal(s.active)
+            drawConnector(s.active)
+            cull(s.active, true)
+        } else s.stale = true
         const onScroll = () => {
-            if (s.mode !== "browse") { if (window.scrollY !== s.savedScroll) window.scrollTo(0, s.savedScroll); return }
+            if (s.mode !== "browse") { if (window.scrollY !== s.savedScroll) window.scrollTo({ top: s.savedScroll, left: 0, behavior: "instant" as ScrollBehavior }); return }
             s.target = window.scrollY
             kick()
         }
@@ -686,7 +700,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             if (e.key === "Escape") { e.preventDefault(); close() }
             else if ([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) && !(e.target as HTMLElement)?.closest?.("a,button")) e.preventDefault()
         }
-        const onResize = () => { measure(); drawConnector(s.active); kick() }
+        const onResize = () => { if (s.mode !== "browse") { s.stale = true; return } measure(); drawConnector(s.active); kick() }
         // Safari's toolbars change the window height on almost every change of scroll direction.
         // The stack is laid out from the width only, so a height-only resize needs no re-measure.
         let lastW = window.innerWidth
@@ -710,6 +724,8 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
         // Focus rings only for keyboard users: a tap or click marks the input as "pointer"
         // (the × got a yellow box and the card a yellow frame after a tap — Azuma 2026-12-20).
         const root = rootRef.current
+        // Back from the article: the card is still open (it lies down next).
+        if (s.mode !== "browse") { s.lock(true); lenis?.stop() }
         const onPointer = () => root?.setAttribute("data-lj-input", "pointer")
         const onKeyInput = (e: KeyboardEvent) => { if (!e.metaKey && !e.ctrlKey && !e.altKey) root?.setAttribute("data-lj-input", "key") }
         window.addEventListener("pointerdown", onPointer, { passive: true, capture: true })
@@ -736,7 +752,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             window.removeEventListener("resize", onWinResize)
             ro.disconnect()
         }
-    }, [measure, cull, drawConnector, markMonth, reveal, kick, close, snapStep, stops, smooth])
+    }, [measure, cull, drawConnector, markMonth, reveal, kick, close, snapStep, stops, smooth, parked])
 
     /* ---------- the cards' fluid waves (experimental, fx.ts) ---------- */
     // Each card near the reading line waves like a liquid sheet; the card facing the viewer calms
@@ -755,7 +771,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
             const dt = last ? Math.min(0.1, (now - last) / 1000) : 0
             last = now
             const s = st.current
-            if (s.mode !== "browse") return
+            if (s.mode !== "browse" || listParked()) return
             cards.forEach((c, i) => {
                 if (!c.el) return
                 if (i < s.active - BEHIND || i > s.active + AHEAD) {
@@ -803,7 +819,7 @@ export function LayeredJournal({ section, switchTo, title, basePath, blogHref = 
     const pickedPost = picked != null ? posts[picked] : null
 
     return (
-        <div ref={rootRef} className="lj" style={{ ["--lj-sk" as string]: `${SKEW.toFixed(2)}deg` }}>
+        <div ref={rootRef} className="lj" data-lj-path={activeTag ? `${basePath}/tag/${encodeURIComponent(activeTag)}` : basePath} style={{ ["--lj-sk" as string]: `${SKEW.toFixed(2)}deg` }}>
             <div className="lj-view">
                 <div ref={worldRef} className="lj-world">
                     <div ref={stackRef} className="lj-stack">

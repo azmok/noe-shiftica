@@ -3,9 +3,10 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { claimGesture, releaseGesture } from "../shared/gestureOwner"
-import { isHandover, isToFrame, LIST_ATTR, READER_CLASS, READING, TO_LIST_ATTR, whereShown, type Handover, type ToReader } from "../shared/readerBridge"
+import { listUnder, returnToList } from "../cardTransition/reading"
+import { beforeRouter } from "../shared/popGate"
 import { documentTraversed, landed, leaveTrail, previous, stepTrail } from "../shared/trail"
-import { abort, arrive, autoPull, beginPull, busy, focusNext, goingBackTo, linkWay, OWNER, placeOf, putBack, type Journey, type Pull } from "./controller"
+import { arrive, autoPull, beginPull, busy, focusNext, goingBackTo, linkWay, OWNER, placeOf, putBack, type Journey, type Pull } from "./controller"
 import { armed, intent, shouldCommit, startsAwayFromEdge, TOP_SLACK, velocity } from "./gesture"
 import { DROP_AT, prepare } from "./liquid"
 import { clearReturning, isReturning, setReturning } from "./returning"
@@ -25,14 +26,23 @@ const NO_START = ".cr-bar, .cr-toc, .cr-coach, [data-site-nav], .jw-overlay"
 let poppedTo = ""
 let firstArticle = true
 if (typeof window !== "undefined") {
-    window.addEventListener("popstate", () => {
+    beforeRouter(() => {
         poppedTo = window.location.pathname
         setReturning(poppedTo)
-        // Here and not in the component: Next may have swapped the article already. The list's reader keeps its own.
-        if (whereShown() === "top" && !document.querySelector("." + READER_CLASS)) landed(poppedTo, true)
+        // Here and not in the component: the router swaps the article right after this.
+        if (!framed()) landed(poppedTo, true)
     })
     // A tap after Back (on a link, say) is a new way to go: what it opens starts at its top.
     window.addEventListener("click", clearReturning, true)
+}
+
+/** Shown inside another page: no wave there, and its history is not ours. */
+function framed(): boolean {
+    try {
+        return window.self !== window.top
+    } catch {
+        return true
+    }
 }
 
 function inHorizontalScroller(target: Element): boolean {
@@ -108,7 +118,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
 
     // ---- A page of its own: Back goes to the article before, also where the browser skips it ----
     useEffect(() => {
-        if (whereShown() !== "top") return
+        if (framed()) return
         const path = `${basePath}/${slug}`
         const opened = firstArticle && documentTraversed()
         firstArticle = false
@@ -130,66 +140,37 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
         }
     }, [slug, basePath])
 
-    // ---- Inside the list's in-page reader: Back / Forward at the list move this frame ----
-    useEffect(() => {
-        if (whereShown() !== "reader") return
-        const onMessage = (e: MessageEvent) => {
-            if (e.source !== window.parent || e.origin !== window.location.origin) return
-            if (isHandover(e.data, "listed")) {
-                const list = window.parent.document.querySelector<HTMLElement>(".lj") ?? window.parent.document.body
-                if (busy()) arrive(basePath, list)
-                else window.parent.postMessage({ jw: "done" } satisfies Handover, window.location.origin)
-                return
-            }
-            if (!isToFrame(e.data)) return
-            const path = new URL(e.data.href, window.location.href).pathname
-            if (!goingBackTo(path)) abort()
-            setReturning(path) // Back restores the source, Forward opens at the top.
-            // The address bar is the list's, so the chapter it was left at comes from here.
-            router.replace(path + (placeOf(path)?.hash ?? ""), { scroll: false })
-        }
-        window.addEventListener("message", onMessage)
-        return () => window.removeEventListener("message", onMessage)
-    }, [router, basePath])
-
     // ---- Source side: arm at the end, pull, commit ----
     const nextHref = next?.href ?? null
     const nextTitle = next?.title ?? ""
     useEffect(() => {
         if (!nextHref) return
-        // Inside the list's in-page reader (cardTransition #122, an iframe) the frame moves on in place and
-        // the list keeps the address bar and history (one push there). Any other frame: no wave.
-        const shown = whereShown()
-        if (shown === "frame") return
+        if (framed()) return
         const page = anchor.current?.closest<HTMLElement>("#article-page")
         const root = page?.querySelector<HTMLElement>(".cr")
         const link = page?.querySelector<HTMLAnchorElement>("a[data-jw-next]")
         if (!page || !root || !link) return
-        const reader = shown === "reader"
-        /** The other links to the list on this page (not in a reader over another list, a tag's: that link leaves it). */
+        // The list this article is read over (cardTransition), if any.
+        const under = listUnder()
+        const inPlace = under === basePath
+        /** The other links to the list on this page (not over another list, a tag's: that link leaves it). */
         const lists =
-            reader && window.frameElement?.getAttribute(LIST_ATTR) !== basePath
+            under && !inPlace
                 ? []
                 : Array.from(page.querySelectorAll<HTMLAnchorElement>("a[href]")).filter(
                       (a) => a !== link && a.getAttribute("href") === basePath && (!a.target || a.target === "_self"),
                   )
-        lists.forEach((a) => a.setAttribute(TO_LIST_ATTR, ""))
-        const navigator = (href: string) => reader && href === basePath
-            ? () => window.parent.postMessage({ jw: "list" } satisfies Handover, window.location.origin)
-            : reader
-                ? () => {
-                      window.parent.postMessage({ jw: "follow", href } satisfies ToReader, window.location.origin)
-                      router.replace(href, { scroll: false })
-                  }
-                : () => {
-                      // The list before it, unless the article was opened from somewhere else. (The reader's
-                      // fallback replaces its own entry: then the referrer is the article itself.)
-                      const from = document.referrer ? new URL(document.referrer) : null
-                      const own = !from || (from.origin === window.location.origin && from.pathname === window.location.pathname)
-                      const base = own ? basePath : from.origin === window.location.origin ? from.pathname : null
-                      stepTrail(window.location.pathname, href, base)
-                      router.push(href, { scroll: false })
-                  }
+        const navigator = (href: string) => inPlace && href === basePath
+            ? () => returnToList((list) => void arrive(basePath, list))
+            : () => {
+                  // The list before it, unless the article was opened from somewhere else. (The reader's
+                  // fallback replaces its own entry: then the referrer is the article itself.)
+                  const from = document.referrer ? new URL(document.referrer) : null
+                  const own = !from || (from.origin === window.location.origin && from.pathname === window.location.pathname)
+                  const base = under ?? (own ? basePath : from.origin === window.location.origin ? from.pathname : null)
+                  stepTrail(window.location.pathname, href, base)
+                  router.push(href, { scroll: false })
+              }
 
         const navigate = navigator(nextHref)
 
@@ -200,12 +181,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                 way.label = "INDEX"
                 way.from = link.dataset.jwFrom
             }
-            if (!toList || !reader) return way
-            return {
-                ...way,
-                hide: (on) => window.parent.document.documentElement.toggleAttribute(READING, on),
-                done: () => window.parent.postMessage({ jw: "done" } satisfies Handover, window.location.origin),
-            }
+            return toList && inPlace ? { ...way, returns: true } : way
         }
 
         // Back to the article this one was reached from: at its top, by a swipe to the right.
@@ -227,10 +203,6 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
                     return { x: document.documentElement.clientWidth * (1 - DROP_AT), y: Math.min(Math.max(t, h * 0.25), h * 0.75) }
                 },
                 source: page,
-                // An entry the list's reader made, after a reload: the router does not know it.
-                landed: () => {
-                    if (!window.history.state) router.replace(to + (place?.hash ?? ""), { scroll: false })
-                },
             }
         }
 
@@ -257,7 +229,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             // Prefetch only this route, near the end (the router's own cache).
             if (!prefetched && root.hasAttribute("data-cr-last") && l.height > 0 && (isArmed || l.top < window.innerHeight * 2)) {
                 prefetched = true
-                if (!(reader && nextHref === basePath)) router.prefetch(nextHref)
+                if (!(inPlace && nextHref === basePath)) router.prefetch(nextHref)
                 unprepare ??= prepare()
             }
         }
@@ -376,7 +348,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
 
         // A finger or the mouse on a link to the list: the list and the lens get ready while it is down.
         const onListDown = () => {
-            if (!reader) router.prefetch(basePath)
+            if (!inPlace) router.prefetch(basePath)
             if (!busy()) unprepare ??= prepare()
         }
 
@@ -400,7 +372,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
             if (by.target && by.target !== "_self") return
             e.preventDefault()
-            // Keep the router's own link handler, the page-load bar and the reader's click handler out of it.
+            // Keep the router's own link handler, the page-load bar and the way back to the list (cardTransition) out of it.
             e.stopPropagation()
             if (!autoPull(onward(by), by === link ? navigate : navigator(basePath))) window.location.assign(by.href)
         }
@@ -436,10 +408,7 @@ export function JournalWave({ slug, basePath = "/blog", next }: { slug: string; 
             window.removeEventListener("pointercancel", onPointerUp)
             link.removeEventListener("dragstart", onDragStart)
             window.removeEventListener("click", onClick, true)
-            lists.forEach((a) => {
-                a.removeEventListener("pointerdown", onListDown)
-                a.removeAttribute(TO_LIST_ATTR)
-            })
+            lists.forEach((a) => a.removeEventListener("pointerdown", onListDown))
         }
     }, [nextHref, nextTitle, router, basePath])
 

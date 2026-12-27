@@ -1,9 +1,10 @@
 "use client"
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { KEY, NAME_PIC, NAME_TITLE, PIC_KEY, parseHand, pathOf, returnedFromArticle, type Hand, type HandPic } from "./shared"
-import { READER_STATE } from "../shared/readerBridge"
 import { atEnd, documentTraversed, landedOnList, leaveTrail } from "../shared/trail"
-import { InPageReader, canReadInPage } from "./inPageReader"
+import { preloadHero } from "./heroImage"
+import { listParked, openArticle, registerList } from "./reading"
 
 /* The browser's types are newer than this project's lib.dom: only what is used here. */
 interface VT { finished: Promise<void>; skipTransition(): void }
@@ -51,28 +52,29 @@ export interface ListTransition {
     close: () => void
     /** Bring a card to the reading line without animation (used after a fresh load). */
     reveal: (slug: string) => void
-    /** The open card down at once, and the list at its top (the wave after the newest article). */
-    home?: () => void
+    /** The open card down at once; `top`: and the list at its top (the wave after the newest article). */
+    drop: (top?: boolean) => void
+    /** The list's element. */
+    root: () => HTMLElement | null
 }
 
 /**
- * The list side of the card ⇄ article morph (noe-shiftica #003).
+ * The list side of the card ⇄ article morph (noe-shiftica #003, in one document since #008).
  *
- * - `opened(slug, href)` when a card has been opened: remember it, and ask the browser to get the
- *   article ready (speculation rules, prerender) so the morph starts at once.
- * - `leaving()` from the open card's links (plain left click): name the picture and title.
- *   `pageswap` keeps the morph only then; any other way out of the list is not morphed.
- * - Coming back from that article: the picture and title take the names again, the browser shrinks
- *   the article into the open card, then the card lies back into the stack ("一覧まで戻す").
- *   If the list was not kept in the back/forward cache it loads fresh, at that card, without a morph.
+ * - `opened(slug, href, hero)` when a card has been opened: the router gets the article, the browser
+ *   its hero, so a tap finds both ready.
+ * - `leaving()` from the open card's links (plain left click): the article is read over the list
+ *   (reading.ts), and Back shrinks it into the card again.
+ * - If the article cannot be shown there, the link opens it as a page of its own, with the browser's
+ *   cross-document transition where it has one; that is also how a list that had to load again finds
+ *   its card (`reveal`).
  */
 export function useListTransition(api: ListTransition) {
     const apiRef = useRef(api)
     useEffect(() => { apiRef.current = api })
     const leavingRef = useRef(false)
-    const rulesRef = useRef<HTMLScriptElement | null>(null)
-    /** The open card's article, read in place over the list (inPageReader.ts). */
-    const readerRef = useRef<InPageReader | null>(null)
+    const heroRef = useRef<HTMLImageElement | null>(null)
+    const router = useRouter()
 
     const name = useCallback((on: boolean, which: { pic?: boolean; title?: boolean } = { pic: true, title: true }) => {
         const { pic, title } = apiRef.current.parts()
@@ -80,65 +82,61 @@ export function useListTransition(api: ListTransition) {
         if (title) title.style.viewTransitionName = on && which.title ? NAME_TITLE : ""
     }, [])
 
-    const dropRules = useCallback(() => {
-        rulesRef.current?.remove()
-        rulesRef.current = null
-    }, [])
-
-    const opened = useCallback((slug: string, href: string) => {
+    const opened = useCallback((slug: string, href: string, hero?: string | null) => {
         const to = pathOf(href, location.href)
         if (!to) return
         write({ list: pathOf(location.href) ?? location.pathname, to, slug, at: Date.now() })
-        dropRules()
-        readerRef.current?.dispose()
-        readerRef.current = null
-        // Read in place (Azuma 2026-12-21): the article loads now, behind the list, and Back plays the
-        // way in backwards. Otherwise (and for a reload of the article) the cross-document morph below.
-        if (canReadInPage()) {
-            readerRef.current = new InPageReader(href, { parts: () => apiRef.current.parts(), returned: () => apiRef.current.close(), home: () => (apiRef.current.home ?? apiRef.current.close)() })
-            return
-        }
-        // Chromium: render the article in the background, so the morph does not wait for the network.
-        if (typeof HTMLScriptElement !== "undefined" && "supports" in HTMLScriptElement && HTMLScriptElement.supports("speculationrules")) {
-            const s = document.createElement("script")
-            s.type = "speculationrules"
-            s.textContent = JSON.stringify({ prerender: [{ urls: [to], eagerness: "immediate" }] })
-            document.head.appendChild(s)
-            rulesRef.current = s
-        }
-    }, [dropRules])
+        router.prefetch(to)
+        heroRef.current = hero ? preloadHero(hero) : null
+    }, [router])
 
     const closed = useCallback(() => {
-        dropRules()
-        // The wave still runs in the frame, over the list: it takes the frame away itself.
-        if (!readerRef.current?.handingOver) {
-            readerRef.current?.dispose()
-            readerRef.current = null
-        }
+        heroRef.current = null
         leavingRef.current = false
         name(false)
-    }, [dropRules, name])
+    }, [name])
 
-    const leaving = useCallback((e: React.MouseEvent) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-        const reader = readerRef.current
-        if (reader?.usable) {
-            e.preventDefault()
-            e.stopPropagation()
-            e.nativeEvent.stopImmediatePropagation()
-            void reader.enter()
-            return
-        }
+    /** The next navigation is a page load that morphs from the open card. */
+    const leaveDocument = useCallback(() => {
         leavingRef.current = true
         name(true)
         const h = read()
         if (h) keepPicture(apiRef.current.parts().pic, h.slug)
+    }, [name])
+
+    const leaving = useCallback((e: React.MouseEvent<HTMLAnchorElement>) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
         // No page-load bar over the morph (Azuma 2026-12-20: seamless without it). nextjs-toploader
         // starts on any link click at `document`; React's listener there runs first, so stopping the
-        // rest of `document`'s listeners keeps it quiet. The link itself still navigates.
+        // rest of `document`'s listeners keeps it quiet.
         e.stopPropagation()
         e.nativeEvent.stopImmediatePropagation()
-    }, [name])
+        const href = e.currentTarget.getAttribute("href")
+        if (href && openArticle(href, (to) => router.push(to, { scroll: false }))) {
+            e.preventDefault()
+            return
+        }
+        leaveDocument() // the link itself still navigates
+    }, [router, leaveDocument])
+
+    // Before the first paint: the article of this list may already be there (Back from another page).
+    useLayoutEffect(() => {
+        const path = pathOf(location.href) ?? location.pathname
+        const root = apiRef.current.root()
+        // Under an article the address is the article's: the list knows its own.
+        const own = root?.getAttribute("data-lj-path") ?? path
+        return registerList({
+            path: own,
+            push: (href) => router.push(href),
+            parts: () => apiRef.current.parts(),
+            close: () => apiRef.current.close(),
+            home: () => apiRef.current.drop(true),
+            drop: () => apiRef.current.drop(),
+            reveal: (article) => apiRef.current.reveal(decodeURIComponent(article.slice(article.lastIndexOf("/") + 1))),
+            fallback: leaveDocument,
+            root: () => apiRef.current.root(),
+        })
+    }, [router, leaveDocument])
 
     useEffect(() => {
         const onSwap = (ev: Event) => {
@@ -148,6 +146,7 @@ export function useListTransition(api: ListTransition) {
         }
         const onReveal = (ev: Event) => {
             const vt = (ev as RevealEvent).viewTransition
+            if (listParked()) { vt?.skipTransition(); return } // an article is being read over the list
             const h = read()
             const back = returnedFromArticle(h, location.href, Date.now())
             const { pic } = apiRef.current.parts()
@@ -167,39 +166,41 @@ export function useListTransition(api: ListTransition) {
         }
         // Browsers without `pagereveal` (no morph): still lay the open card down when coming back.
         const onShow = (ev: PageTransitionEvent) => {
+            if (listParked()) return
             if (ev.persisted && landedOnList(location.pathname, true)) return
             if (!ev.persisted || "onpagereveal" in window) return
             leavingRef.current = false
             name(false)
             apiRef.current.close()
         }
-        // Forward again onto an article that was read in place: the list cannot show it any more,
-        // so load the article as a page of its own (its URL is already in the address bar).
-        const onPop = (ev: PopStateEvent) => {
-            if (ev.state === READER_STATE && !readerRef.current?.active) location.reload()
-        }
         const onHide = () => { if (atEnd()) leaveTrail() }
         addEventListener("pagehide", onHide)
-        addEventListener("popstate", onPop)
         addEventListener("pageswap", onSwap)
         addEventListener("pagereveal", onReveal)
         addEventListener("pageshow", onShow)
-        // Loaded fresh after going back (no back/forward cache): start at that card.
-        const skipped = landedOnList(location.pathname, documentTraversed())
-        const h = read()
-        if (!skipped && h && returnedFromArticle(h, location.href, Date.now())) {
-            write({ ...h, back: undefined })
-            apiRef.current.reveal(h.slug)
-        }
-        return () => {
+        const stop = () => {
             removeEventListener("pagehide", onHide)
-            removeEventListener("popstate", onPop)
-            readerRef.current?.dispose()
-            readerRef.current = null
             removeEventListener("pageswap", onSwap)
             removeEventListener("pagereveal", onReveal)
             removeEventListener("pageshow", onShow)
         }
+        // Loaded fresh after going back (no back/forward cache): start at that card.
+        if (listParked()) return stop
+        const skipped = landedOnList(location.pathname, documentTraversed())
+        const h = read()
+        // Left for an article and loaded again since: the browser was told to leave the scroll alone.
+        const again = !skipped && history.scrollRestoration === "manual"
+        if (again) {
+            history.scrollRestoration = "auto"
+            window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })
+            if (h && pathOf(location.href) === pathOf(h.list)) apiRef.current.reveal(h.slug)
+            return stop
+        }
+        if (!skipped && h && returnedFromArticle(h, location.href, Date.now())) {
+            write({ ...h, back: undefined })
+            apiRef.current.reveal(h.slug)
+        }
+        return stop
     }, [name])
 
     return { opened, closed, leaving }

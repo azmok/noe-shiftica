@@ -21,8 +21,8 @@ html[data-theme="light"] .lj {
     --duo: url(#lj-duo-l);
     color-scheme: light;
 }
-html:has(.lj), html:has(.lj) body { background: #0B0A18; }
-html[data-theme="light"]:has(.lj), html[data-theme="light"]:has(.lj) body { background: #F4F3FB; }
+html:not([data-lj-reading]):has(.lj), html:not([data-lj-reading]):has(.lj) body { background: #0B0A18; }
+html[data-theme="light"]:not([data-lj-reading]):has(.lj), html[data-theme="light"]:not([data-lj-reading]):has(.lj) body { background: #F4F3FB; }
 
 /* ---------- type + geometry ---------- */
 .lj {
@@ -279,55 +279,55 @@ a.lj-fcap { color: inherit; text-decoration: none; cursor: pointer; pointer-even
 /* ---------- the site chrome on this page: page-load bar and nav (2026-12-20, Azuma) ----------
  * Same palette and type as the list. The nav loses its glass blur here (flat panels, which is
  * also lighter for the GPU while the stack moves). Other pages keep their own look. */
-html:has(.lj) #nprogress .bar {
+html:not([data-lj-reading]):has(.lj) #nprogress .bar {
     top: 0 !important; bottom: auto !important; height: 3px !important;
     background: #F7D700 !important;
 }
-html:has(.lj) #nprogress .peg { box-shadow: none !important; display: none; }
+html:not([data-lj-reading]):has(.lj) #nprogress .peg { box-shadow: none !important; display: none; }
 
-html:has(.lj) .sn-root {
+html:not([data-lj-reading]):has(.lj) .sn-root {
     --sn-paper: #14132A; --sn-ink: #E3E3E3; --sn-ink2: #B9B8D4; --sn-line: rgb(227 227 227 / .18); --sn-hover: rgb(164 171 255 / .14);
     font-family: var(--font-jb-mono, "JetBrains Mono"), ui-monospace, Menlo, "Hiragino Sans", "Noto Sans JP", sans-serif;
     color: var(--sn-ink);
 }
-html[data-theme="light"]:has(.lj) .sn-root {
+html[data-theme="light"]:not([data-lj-reading]):has(.lj) .sn-root {
     --sn-paper: #FBFAFF; --sn-ink: #111111; --sn-ink2: #4B4A66; --sn-line: rgb(17 17 17 / .16); --sn-hover: rgb(55 48 142 / .1);
 }
-html:has(.lj) .sn-glass {
+html:not([data-lj-reading]):has(.lj) .sn-glass {
     background: var(--sn-paper); -webkit-backdrop-filter: none; backdrop-filter: none;
     border: 1.5px solid var(--sn-ink); box-shadow: none;
 }
-html:has(.lj) .sn-rail, html:has(.lj) .sn-deskbar, html:has(.lj) .sn-sub, html:has(.lj) .sn-panel,
-html:has(.lj) .sn-tab, html:has(.lj) .sn-subitem, html:has(.lj) .sn-subicon, html:has(.lj) .sn-item,
-html:has(.lj) .sn-field, html:has(.lj) .sn-round { border-radius: 0; }
-html:has(.lj) .sn-tab {
+html:not([data-lj-reading]):has(.lj) .sn-rail, html:not([data-lj-reading]):has(.lj) .sn-deskbar, html:not([data-lj-reading]):has(.lj) .sn-sub, html:not([data-lj-reading]):has(.lj) .sn-panel,
+html:not([data-lj-reading]):has(.lj) .sn-tab, html:not([data-lj-reading]):has(.lj) .sn-subitem, html:not([data-lj-reading]):has(.lj) .sn-subicon, html:not([data-lj-reading]):has(.lj) .sn-item,
+html:not([data-lj-reading]):has(.lj) .sn-field, html:not([data-lj-reading]):has(.lj) .sn-round { border-radius: 0; }
+html:not([data-lj-reading]):has(.lj) .sn-tab {
     color: var(--sn-ink2); font-size: 9px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
 }
-html:has(.lj) .sn-tab:hover { color: var(--sn-ink); background: var(--sn-hover); }
-html:has(.lj) .sn-tab[aria-current="page"], html:has(.lj) .sn-deskbar .sn-tab[aria-current="page"] { background: var(--sn-ink); color: var(--sn-paper); }
-html:has(.lj) .sn-tab[data-open], html:has(.lj) .sn-deskbar .sn-tab[data-open] { background: var(--sn-hover); color: var(--sn-ink); }
-html:has(.lj) .sn-tab-cta, html:has(.lj) .sn-tab-cta:hover,
-html:has(.lj) .sn-deskbar .sn-tab-cta, html:has(.lj) .sn-deskbar .sn-tab-cta:hover { background: #F7D700; color: #111; box-shadow: none; }
-html:has(.lj) .sn-sep { background: var(--sn-line); }
-html:has(.lj) .sn-brand { color: var(--sn-ink); text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }
-html:has(.lj) .sn-brand span { color: inherit; }
+html:not([data-lj-reading]):has(.lj) .sn-tab:hover { color: var(--sn-ink); background: var(--sn-hover); }
+html:not([data-lj-reading]):has(.lj) .sn-tab[aria-current="page"], html:not([data-lj-reading]):has(.lj) .sn-deskbar .sn-tab[aria-current="page"] { background: var(--sn-ink); color: var(--sn-paper); }
+html:not([data-lj-reading]):has(.lj) .sn-tab[data-open], html:not([data-lj-reading]):has(.lj) .sn-deskbar .sn-tab[data-open] { background: var(--sn-hover); color: var(--sn-ink); }
+html:not([data-lj-reading]):has(.lj) .sn-tab-cta, html:not([data-lj-reading]):has(.lj) .sn-tab-cta:hover,
+html:not([data-lj-reading]):has(.lj) .sn-deskbar .sn-tab-cta, html:not([data-lj-reading]):has(.lj) .sn-deskbar .sn-tab-cta:hover { background: #F7D700; color: #111; box-shadow: none; }
+html:not([data-lj-reading]):has(.lj) .sn-sep { background: var(--sn-line); }
+html:not([data-lj-reading]):has(.lj) .sn-brand { color: var(--sn-ink); text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }
+html:not([data-lj-reading]):has(.lj) .sn-brand span { color: inherit; }
 /* Blog → General / Developer and the search results. */
-html:has(.lj) .sn-subitem { color: var(--sn-ink); }
-html:has(.lj) .sn-subitem:hover, html:has(.lj) .sn-item.on { background: var(--sn-hover); }
-html:has(.lj) .sn-subitem[aria-current="page"] { color: var(--sn-ink); box-shadow: inset 3px 0 0 #F7D700; }
-html:has(.lj) .sn-subicon { background: transparent; border: 1px solid var(--sn-line); }
-html:has(.lj) .sn-subnote, html:has(.lj) .sn-head, html:has(.lj) .sn-desc, html:has(.lj) .sn-empty { color: var(--sn-ink2); }
-html:has(.lj) .sn-item, html:has(.lj) .sn-round, html:has(.lj) .sn-field input { color: var(--sn-ink); }
-html:has(.lj) .sn-field { color: var(--sn-ink2); }
-html:has(.lj) .sn-kind { color: var(--sn-ink2); }
-html:has(.lj) .sn-root a:focus-visible, html:has(.lj) .sn-root button:focus-visible { outline-color: #F7D700; }
+html:not([data-lj-reading]):has(.lj) .sn-subitem { color: var(--sn-ink); }
+html:not([data-lj-reading]):has(.lj) .sn-subitem:hover, html:not([data-lj-reading]):has(.lj) .sn-item.on { background: var(--sn-hover); }
+html:not([data-lj-reading]):has(.lj) .sn-subitem[aria-current="page"] { color: var(--sn-ink); box-shadow: inset 3px 0 0 #F7D700; }
+html:not([data-lj-reading]):has(.lj) .sn-subicon { background: transparent; border: 1px solid var(--sn-line); }
+html:not([data-lj-reading]):has(.lj) .sn-subnote, html:not([data-lj-reading]):has(.lj) .sn-head, html:not([data-lj-reading]):has(.lj) .sn-desc, html:not([data-lj-reading]):has(.lj) .sn-empty { color: var(--sn-ink2); }
+html:not([data-lj-reading]):has(.lj) .sn-item, html:not([data-lj-reading]):has(.lj) .sn-round, html:not([data-lj-reading]):has(.lj) .sn-field input { color: var(--sn-ink); }
+html:not([data-lj-reading]):has(.lj) .sn-field { color: var(--sn-ink2); }
+html:not([data-lj-reading]):has(.lj) .sn-kind { color: var(--sn-ink2); }
+html:not([data-lj-reading]):has(.lj) .sn-root a:focus-visible, html:not([data-lj-reading]):has(.lj) .sn-root button:focus-visible { outline-color: #F7D700; }
 /* The bookmark (しおり): a flat yellow tab. */
 /* The sphere the nav grows from (siteNav navMorph, a child of body): the nav's paper and ink here. */
-html:has(.lj) .sn-orb {
+html:not([data-lj-reading]):has(.lj) .sn-orb {
     background: radial-gradient(120% 120% at 32% 26%, rgb(255 255 255 / .16), rgb(255 255 255 / 0) 46%), #14132A;
     border: 1.5px solid #E3E3E3; box-shadow: 0 10px 30px rgb(0 0 0 / .3);
 }
-html[data-theme="light"]:has(.lj) .sn-orb {
+html[data-theme="light"]:not([data-lj-reading]):has(.lj) .sn-orb {
     background: radial-gradient(120% 120% at 32% 26%, rgb(255 255 255 / .9), rgb(255 255 255 / 0) 46%), #FBFAFF;
     border-color: #111111; box-shadow: 0 10px 30px rgb(17 17 17 / .16);
 }
