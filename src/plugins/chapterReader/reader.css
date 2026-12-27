@@ -229,7 +229,8 @@
    use Inter Tight (chapterReader/fonts.ts).
    ========================================================================== */
 #article-page .cr {
-  --jp: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+  /* Not "Noto Sans JP" here: once its sheet is in the page, devices without Hiragino would swap it in chunk by chunk. */
+  --jp: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
   --lat: var(--font-inter-tight, "Inter Tight"), var(--jp);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

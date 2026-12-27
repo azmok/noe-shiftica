@@ -53,9 +53,9 @@ export const STAGED_ATTR = "data-lj-staged"
 export const VT_ATTR = "data-lj-vt"
 
 /** How long the article may take to arrive before the tap goes to the page itself. */
-export const ARRIVE_WAIT = 5000
+export const ARRIVE_WAIT = 20000
 /** How long to wait for the hero and the first layout once it is there. */
-export const READY_WAIT = 1200
+export const READY_WAIT = 600
 /** The router puts the list back from what it has; never freeze the page on it for longer. */
 export const RETURN_WAIT = 1200
 
@@ -97,6 +97,18 @@ export const subscribeReading = (f: () => void) => {
 export const listParked = () => phase === "staged" || phase === "entering" || phase === "reading" || (phase === "leaving" && !!article)
 export const readingPhase = () => phase
 
+/** The card was tapped and its article is on the way: the card says so (LayeredJournal's bar). */
+export const articleComing = () => phase === "asked" || phase === "staged"
+
+/** Resolves once no article is on its way in: heavy work that can wait (fonts) would stall the motion. */
+export function articleSettled(): Promise<void> {
+    const moving = () => phase === "asked" || phase === "staged" || phase === "entering"
+    return new Promise((r) => {
+        if (!moving()) { r(); return }
+        const stop = subscribeReading(() => { if (!moving()) { stop(); r() } })
+    })
+}
+
 /** The path of the list under the article, when there is one. */
 export const listUnder = (): string | null => (host && article ? host.path : null)
 
@@ -120,6 +132,24 @@ function seen(el: Element | null | undefined): boolean {
     if (!el) return false
     const r = el.getBoundingClientRect()
     return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
+}
+
+/**
+ * On screen or just outside it. A long title pushes the article's hero below the fold of a phone:
+ * the picture still flies there, instead of vanishing where it was.
+ */
+function near(el: Element | null | undefined): boolean {
+    if (!el) return false
+    const r = el.getBoundingClientRect()
+    return r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight * 1.75
+}
+
+/** After the next paint (or soon, in a tab that paints nothing). */
+function painted(f: () => void) {
+    let done = false
+    const go = () => { if (!done) { done = true; f() } }
+    requestAnimationFrame(() => requestAnimationFrame(go))
+    setTimeout(go, 120)
 }
 
 function nameCard(on: boolean, pic = true, title = true) {
@@ -209,7 +239,8 @@ export function openArticle(href: string, push: (href: string) => void): boolean
     setPhase("asked")
     const mine = ++turn
     writeTrail(null)
-    push(href)
+    // The bar on the card first: putting the article together can hold the page for a moment.
+    painted(() => { if (mine === turn && phase === "asked") push(href) })
     arriveTimer = window.setTimeout(() => {
         if (mine !== turn || article) return
         phase = "list"
@@ -288,7 +319,7 @@ async function ready(el: HTMLElement) {
         await hero.decode?.().catch(() => {})
     }
     const layout = async () => { while (!el.querySelector(".cr[data-cr-at]") && left() > 0) await wait(16) }
-    await Promise.race([Promise.all([picture(), layout(), document.fonts?.ready]), wait(READY_WAIT)])
+    await Promise.race([Promise.all([picture(), layout()]), wait(READY_WAIT)])
     if (hero && !(hero.complete && hero.naturalWidth > 0)) under(hero)
 }
 
@@ -328,7 +359,7 @@ function enter() {
         hideList()
         jump(0)
         const a = articleParts()
-        nameArticle(pic && seen(a.pic), title && seen(a.title))
+        nameArticle(pic && near(a.pic), title && seen(a.title))
     }
     const settled = () => {
         if (run === vt) run = null
@@ -407,7 +438,7 @@ function leave(state: unknown) {
     const a = articleParts()
     // Read on past the hero: it has no picture to shrink. The card's comes up in its own place instead
     // of dragging the reader to the top first.
-    nameArticle(seen(a.pic), seen(a.title))
+    nameArticle(near(a.pic), seen(a.title))
     let told = false
     const tellRouter = () => { if (!told) { told = true; replay(state) } }
     const vt = startTransition(() => {
