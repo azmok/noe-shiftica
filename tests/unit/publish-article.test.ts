@@ -5,8 +5,8 @@
  * /api/ai/posts (see src/plugins/ai-api/__tests__/unit.test.ts).
  */
 
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -172,4 +172,49 @@ it('dry-run lists the HTML page and the body link target without uploading', () 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+describe("What's New", () => {
+  const SLUG = 'my-feature'
+  const script = fileURLToPath(new URL('../../scripts/publish-article.mjs', import.meta.url))
+  const run = (front: string, files: string[], args: string[] = [], body = 'Body') => {
+    const root = mkdtempSync(join(tmpdir(), 'whats-new-'))
+    try {
+      const dir = join(root, 'whats-new', SLUG)
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, `${SLUG}.md`), `---\ntitle: T\n${front}\n---\n${body}`)
+      for (const f of files) writeFileSync(join(dir, f), 'fixture')
+      const argv = [script, 'draft', join(dir, `${SLUG}.md`), '--collection', 'whats-new', '--render', 'markdown', '--dry-run', ...args]
+      const r = spawnSync(process.execPath, argv, { encoding: 'utf8' })
+      return { code: r.status, err: r.stderr, json: r.status === 0 ? JSON.parse(r.stdout) : null }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+  const front = `slug: "${SLUG}"   # URL\nhero: ./${SLUG}-hero.webp`
+
+  it('goes to its own endpoint with the hero and body images', () => {
+    const { json } = run(front, [`${SLUG}-hero.webp`, `${SLUG}-01.webp`], ['--status', 'published'], `![a](./${SLUG}-01.webp)`)
+    expect(json).toMatchObject({ status: 'published', heroImage: `${SLUG}-hero.webp` })
+    expect(json.endpoint).toMatch(/\/api\/ai\/whats-new$/)
+    expect(json.images).toHaveLength(2)
+    expect(json).not.toHaveProperty('renderMode')
+  })
+
+  it('stops publishing without the hero file or the hero line; a draft goes without it', () => {
+    expect(run(front, [], ['--status', 'published']).err).toContain('Hero 画像が見つかりません')
+    expect(run(`slug: ${SLUG}`, [], ['--status', 'published']).err).toContain('ヒーロー画像が必要です')
+    expect(run(`slug: ${SLUG}\nhero:`, [], ['--status', 'published']).err).toContain('ヒーロー画像が必要です')
+    const draft = run(front, [])
+    expect(draft.code).toBe(0)
+    expect(draft.json).not.toHaveProperty('heroImage')
+    expect(draft.err).toContain('まだ無い')
+  })
+
+  it('stops on a wrong image name or a slug that differs from the folder', () => {
+    expect(run(`slug: ${SLUG}\nhero: ./hero.webp`, ['hero.webp']).err).toContain('画像の名前は')
+    expect(run(`slug: ${SLUG}`, ['a.png'], [], '![a](./a.png)').err).toContain('画像の名前は')
+    expect(run('slug: other', []).err).toContain('フォルダ名')
+    expect(run('status: draft', []).err).toContain('slug がありません')
+  })
 })

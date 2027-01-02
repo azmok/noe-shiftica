@@ -26,6 +26,7 @@ vi.mock('@/lib/translateToSlug', () => ({ translateToSlug: vi.fn(async () => 'tr
 
 import { aiApiPlugin } from '@/plugins/ai-api'
 import { aiPostsCreateHandler, aiPostsDeleteHandler } from '@/plugins/ai-api/endpoints/posts'
+import { aiWhatsNewHandler } from '@/plugins/ai-api/endpoints/whatsNew'
 import { openLinksInNewTab, prepareArticleMarkdown, replaceImagePlaceholders } from '@/plugins/ai-api/markdown'
 
 type Perms = Record<string, Record<string, boolean>>
@@ -137,6 +138,7 @@ describe('aiApiPlugin', () => {
     expect(config.endpoints.slice(1)).toEqual([
       { path: '/ai/posts', method: 'post', handler: aiPostsCreateHandler },
       { path: '/ai/posts', method: 'delete', handler: aiPostsDeleteHandler },
+      { path: '/ai/whats-new', method: 'post', handler: aiWhatsNewHandler },
     ])
     const logs = config.collections[1]
     expect(logs.admin.components.beforeListTable).toEqual([
