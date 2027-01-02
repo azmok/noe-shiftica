@@ -178,26 +178,18 @@ export const aiWhatsNewHandler: PayloadHandler = async (req) => {
       return fail(400, "What's New のページは、コードの囲み（```）と HTML のかたまりを表示できません。文章か画像に直してください")
     }
 
-    // 同じ名前で中身が違う画像は、作り直し。送るたびに media が増えるので、-v2 の名前にしてもらう
-    const heroRefs = heroImage && !standalone.has(heroImage) ? [{ src: heroImage, alt: title }] : []
-    const allRefs = [...refs, ...heroRefs]
-    for (const name of new Set(allRefs.map((r) => r.src))) {
-      const sent = images.find((i) => typeof i?.filename === 'string' && baseName(i.filename) === name)
-      if (typeof sent?.data !== 'string') continue
-      const same = await payload.find({
-        collection: 'media',
-        where: { filename: { equals: name } },
-        limit: 1,
-        depth: 0,
-      })
-      const size = Buffer.from(sent.data.replace(/^data:[^;,]+;base64,/, ''), 'base64').length
-      if (same.docs[0] && same.docs[0].filesize !== size) {
-        return fail(409, `同じ名前で中身の違う画像があります。作り直した画像は名前に -v2 を付けてください: ${name}`)
-      }
-    }
     // 同じ画像を2回使っていても1回だけ取り込む
-    const unique = [...new Map(allRefs.map((r) => [r.src, r])).values()]
-    const uploaded = await resolveImages(payload, user, unique, images)
+    const heroRefs = heroImage && !standalone.has(heroImage) ? [{ src: heroImage, alt: title }] : []
+    const unique = [...new Map([...refs, ...heroRefs].map((r) => [r.src, r])).values()]
+    // media に同じ名前があれば、必ず使い回す。Payload は取り込みで画像を圧縮し直すので、サイズが違っても
+    // 別の画像とは言えない（送るたびに media が増える）。名前は記事ごとに固有で、作り直しは -v2 にする決まり
+    const reusedImages: string[] = []
+    for (const { src } of unique) {
+      const found = await payload.find({ collection: 'media', where: { filename: { equals: src } }, limit: 1, depth: 0 })
+      if (found.docs[0]) reusedImages.push(src)
+    }
+    const toUpload = images.filter((i) => typeof i?.filename !== 'string' || !reusedImages.includes(baseName(i.filename)))
+    const uploaded = await resolveImages(payload, user, unique, toUpload)
     if ('error' in uploaded) return fail(uploaded.status, uploaded.error)
     const idOf = new Map(unique.map((r, i) => [r.src, uploaded.mediaIds[i]]))
 
@@ -244,6 +236,7 @@ export const aiWhatsNewHandler: PayloadHandler = async (req) => {
         url: `/whats-new/${stored.slug}`,
         adminUrl: `/admin/collections/whats-new/${stored.id}`,
         mediaIds: refs.map((r) => idOf.get(r.src)),
+        reusedImages,
         ...(heroImageId !== undefined ? { heroImageId } : {}),
       },
       { status: responseStatus },
