@@ -3,6 +3,7 @@
  * 最後に、What's New のページと同じ標準の RichText で、本文の画像が表示されることを見る。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 
@@ -137,14 +138,11 @@ describe('frontmatter と画像', () => {
     expect(wrote()).toBe(0)
   })
 
-  it('同じ名前で中身が違う画像は -v2 を求める。同じ中身なら使い回す', async () => {
+  it('同じ名前の画像は、取り込みで圧縮されてサイズが変わっていても使い回す（再送で media を増やさない）', async () => {
     media = [{ id: 7, filename: `${SLUG}-hero.webp`, filesize: 1 }]
     const res = await post(full)
-    expect(res.status).toBe(409)
-    expect(res.json.error).toContain('-v2')
-    expect(wrote()).toBe(0)
-    media = [{ id: 7, filename: `${SLUG}-hero.webp`, filesize: `${SLUG}-hero.webp`.length }]
-    expect((await post(full)).json.heroImageId).toBe(7)
+    expect(res.json).toMatchObject({ heroImageId: 7, reusedImages: [`${SLUG}-hero.webp`] })
+    expect(calls(db.create, 'media').map((c) => c.file.name)).toEqual([`${SLUG}-01.webp`])
   })
 
   it.each([
@@ -239,7 +237,7 @@ it("What's New のページと同じ標準の RichText は、本文の画像を�
     root: { type: 'root', children: [{ type: 'upload', relationTo: 'media', value, fields: null, format: '', version: 3 }] },
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const html = renderToStaticMarkup(<RichText data={data as any} />)
+  const html = renderToStaticMarkup(createElement(RichText, { data: data as any }))
   expect(html).toContain('<img alt="画面"')
   expect(html).toContain('src="https://example.com/a.webp"')
 })

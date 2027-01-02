@@ -396,6 +396,9 @@ async function draft(mdPath, opts) {
   const published = body.status === 'published'
   console.log(`${published ? '公開' : res.operation === 'create' ? '下書きを作成' : '下書きを更新'}しました: ${res.slug}`)
   if (res.heroImageId !== undefined) console.log(`  Hero 画像: media #${res.heroImageId}`)
+  if (res.reusedImages?.length) {
+    console.log(`  前に送った画像を使い回しました（作り直したなら、名前に -v2 を付けてください）: ${res.reusedImages.join(', ')}`)
+  }
   console.log(`  管理画面: ${BASE}${res.adminUrl}`)
   console.log(`  公開URL（公開後）: ${BASE}${res.url}`)
   // noe-posts の publish Action が読む1行（DB に入ったことの確認用。公開済み＋版の印があれば、Git から消してよい）
